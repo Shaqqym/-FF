@@ -1,0 +1,127 @@
+// ÜFF veri modeli: ilk taslak. İş mantığı ve migration'lar sonraki adımda.
+// Tutarlar kuruş (Int) cinsindendir.
+
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum UserRole {
+  CUSTOMER
+  RESTAURANT_OWNER
+  RESTAURANT_COURIER
+  ADMIN
+}
+
+enum OrderStatus {
+  PENDING
+  ACCEPTED
+  PREPARING
+  ON_THE_WAY
+  DELIVERED
+  CANCELLED
+  REJECTED
+}
+
+enum PaymentMethod {
+  ONLINE_CARD
+  CASH_ON_DELIVERY
+  CARD_ON_DELIVERY
+}
+
+model City {
+  id          String       @id @default(cuid())
+  plateCode   Int          @unique
+  slug        String       @unique
+  name        String
+  active      Boolean      @default(false)
+  districts   District[]
+  restaurants Restaurant[]
+}
+
+model District {
+  id     String @id @default(cuid())
+  name   String
+  cityId String
+  city   City   @relation(fields: [cityId], references: [id])
+
+  @@unique([cityId, name])
+}
+
+model User {
+  id           String      @id @default(cuid())
+  phone        String      @unique
+  name         String?
+  email        String?     @unique
+  role         UserRole    @default(CUSTOMER)
+  createdAt    DateTime    @default(now())
+  orders       Order[]
+  restaurant   Restaurant? @relation("RestaurantStaff", fields: [restaurantId], references: [id])
+  restaurantId String?
+}
+
+model Restaurant {
+  id             String     @id @default(cuid())
+  name           String
+  slug           String     @unique
+  cityId         String
+  city           City       @relation(fields: [cityId], references: [id])
+  address        String
+  // Konum ve teslimat bölgesi için PostGIS kolonları migration'da eklenecek.
+  latitude       Float?
+  longitude      Float?
+  minOrderAmount Int        @default(0)
+  deliveryFee    Int        @default(0)
+  // Ödeme sağlayıcısındaki alt üye işyeri anahtarı (pazaryeri / bölünmüş ödeme)
+  subMerchantKey String?
+  isOpen         Boolean    @default(false)
+  createdAt      DateTime   @default(now())
+  staff          User[]     @relation("RestaurantStaff")
+  menuItems      MenuItem[]
+  orders         Order[]
+}
+
+model MenuItem {
+  id           String      @id @default(cuid())
+  restaurantId String
+  restaurant   Restaurant  @relation(fields: [restaurantId], references: [id])
+  name         String
+  description  String?
+  price        Int
+  available    Boolean     @default(true)
+  orderItems   OrderItem[]
+}
+
+model Order {
+  id              String        @id @default(cuid())
+  customerId      String
+  customer        User          @relation(fields: [customerId], references: [id])
+  restaurantId    String
+  restaurant      Restaurant    @relation(fields: [restaurantId], references: [id])
+  status          OrderStatus   @default(PENDING)
+  paymentMethod   PaymentMethod
+  subtotal        Int
+  deliveryFee     Int
+  total           Int
+  deliveryAddress String
+  note            String?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+  items           OrderItem[]
+}
+
+model OrderItem {
+  id         String   @id @default(cuid())
+  orderId    String
+  order      Order    @relation(fields: [orderId], references: [id])
+  menuItemId String
+  menuItem   MenuItem @relation(fields: [menuItemId], references: [id])
+  quantity   Int
+  unitPrice  Int
+}
