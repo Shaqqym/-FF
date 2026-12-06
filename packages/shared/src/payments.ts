@@ -24,3 +24,9 @@ export const PAYMENT_METHOD_LABELS_TR: Record<PaymentMethod, string> = {
   CASH_ON_DELIVERY: 'Kapıda nakit',
   CARD_ON_DELIVERY: 'Kapıda kartla',
 };
+
+/** Şu an kabul edilen ödeme yöntemleri. Online ödeme sağlayıcı seçilince eklenecek. */
+export const ENABLED_PAYMENT_METHODS: readonly PaymentMethod[] = [
+  PaymentMethod.CASH_ON_DELIVERY,
+  PaymentMethod.CARD_ON_DELIVERY,
+];

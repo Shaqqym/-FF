@@ -29,3 +29,39 @@ export const SocketEvents = {
   ORDER_CREATED: 'order:created',
   ORDER_STATUS_CHANGED: 'order:status-changed',
 } as const;
+
+/** Sipariş hâlâ sürüyor mu (restoran panelinde "aktif" listede görünür) */
+export const ACTIVE_ORDER_STATUSES: readonly OrderStatus[] = [
+  OrderStatus.PENDING,
+  OrderStatus.ACCEPTED,
+  OrderStatus.PREPARING,
+  OrderStatus.ON_THE_WAY,
+];
+
+/**
+ * Restoranın bir siparişi hangi duruma geçirebileceği.
+ * Teslim edilen, iptal edilen ve reddedilen siparişler kapanmıştır.
+ */
+export const RESTAURANT_STATUS_TRANSITIONS: Record<OrderStatus, readonly OrderStatus[]> = {
+  PENDING: [OrderStatus.ACCEPTED, OrderStatus.REJECTED],
+  ACCEPTED: [OrderStatus.PREPARING, OrderStatus.CANCELLED],
+  PREPARING: [OrderStatus.ON_THE_WAY, OrderStatus.CANCELLED],
+  ON_THE_WAY: [OrderStatus.DELIVERED],
+  DELIVERED: [],
+  CANCELLED: [],
+  REJECTED: [],
+};
+
+export function canRestaurantTransition(from: OrderStatus, to: OrderStatus): boolean {
+  return RESTAURANT_STATUS_TRANSITIONS[from].includes(to);
+}
+
+/** Restoran panelindeki butonların yazısı */
+export const ORDER_ACTION_LABELS_TR: Partial<Record<OrderStatus, string>> = {
+  ACCEPTED: 'Onayla',
+  REJECTED: 'Reddet',
+  PREPARING: 'Hazırlamaya başla',
+  ON_THE_WAY: 'Kuryeye verildi',
+  DELIVERED: 'Teslim edildi',
+  CANCELLED: 'İptal et',
+};

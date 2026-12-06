@@ -5,7 +5,7 @@ import {
   WebSocketGateway,
   WebSocketServer,
 } from '@nestjs/websockets';
-import { SocketEvents, type OrderStatus } from '@uff/shared';
+import { SocketEvents, type OrderDto, type OrderStatus } from '@uff/shared';
 import type { Server, Socket } from 'socket.io';
 
 /**
@@ -32,7 +32,18 @@ export class OrdersGateway {
     return { joined: orderId };
   }
 
-  emitStatusChanged(orderId: string, restaurantId: string, status: OrderStatus) {
+  /** Yeni sipariş restoran paneline düşer. */
+  emitOrderCreated(order: OrderDto) {
+    this.server
+      .to(`restaurant:${order.restaurant.id}`)
+      .emit(SocketEvents.ORDER_CREATED, order);
+  }
+
+  emitStatusChanged(
+    orderId: string,
+    restaurantId: string,
+    status: OrderStatus,
+  ) {
     this.server
       .to([`order:${orderId}`, `restaurant:${restaurantId}`])
       .emit(SocketEvents.ORDER_STATUS_CHANGED, { orderId, status });

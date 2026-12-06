@@ -4,7 +4,9 @@
 Restoranlar teslimatı **kendi kuryeleriyle** yapar. Ödeme: lisanslı bir ödeme kuruluşunun
 pazaryeri / bölünmüş ödeme ürünü (PayTR veya iyzico, henüz kesinleşmedi) + kapıda ödeme.
 
-> Bu depo şu an bir **iskelet**: uygulamalar ayağa kalkıyor, gerçek iş mantığı henüz yok.
+> **Durum:** Temel sipariş akışı çalışıyor: müşteri uygulamasında restoran ve menüye göz atma,
+> sepet, kapıda ödemeyle sipariş ve canlı takip; restoran panelinde siparişin anında düşmesi ve
+> durumunun ilerletilmesi. Giriş (kimlik doğrulama), online ödeme ve kurye uygulaması henüz yok.
 
 ## Yapı
 
@@ -27,7 +29,8 @@ Gerekenler: Node.js 22+, pnpm 10, Docker (yerel veritabanı için).
 pnpm install
 cp apps/api/.env.example apps/api/.env
 pnpm db:up                      # PostgreSQL (PostGIS) + Redis
-pnpm --filter @uff/api prisma:migrate   # ilk migration'ı oluşturur
+pnpm --filter @uff/api db:deploy  # veritabanı tablolarını oluşturur
+pnpm --filter @uff/api db:seed    # Isparta + örnek (hayali) restoranlar ve menüler
 pnpm dev                        # API + web panelleri birlikte başlatır
 ```
 
@@ -38,9 +41,27 @@ pnpm dev                        # API + web panelleri birlikte başlatır
 Mobil uygulamalar (telefonda Expo Go ile):
 
 ```bash
-pnpm --filter @uff/customer start
+# Telefon API'ye bilgisayarın yerel IP'siyle ulaşır
+EXPO_PUBLIC_API_URL=http://192.168.1.20:3000 pnpm --filter @uff/customer start
 pnpm --filter @uff/courier start
 ```
+
+Müşteri uygulamasını tarayıcıda denemek için: `pnpm --filter @uff/customer web`.
+
+## Sipariş akışı
+
+1. Müşteri uygulaması restoranları listeler (`GET /api/restaurants?city=isparta`), menüyü açar
+   (`GET /api/restaurants/:id`), sepeti doldurur ve sipariş verir (`POST /api/orders`).
+   Fiyatlar her zaman sunucuda, güncel menüden hesaplanır.
+2. Restoran paneli (`http://localhost:3001`) restoranın odasına Socket.IO ile bağlıdır; yeni
+   sipariş sesli uyarıyla anında düşer (`order:created`).
+3. Restoran siparişi ilerletir (`PATCH /api/orders/:id/status`):
+   Onay bekliyor → Onaylandı → Hazırlanıyor → Yolda → Teslim edildi (ya da Reddet / İptal).
+   Geçerli adımlar `@uff/shared` içindeki `RESTAURANT_STATUS_TRANSITIONS` ile belirlenir.
+4. Müşteri sipariş takip ekranında durumu canlı görür (`order:status-changed`).
+
+Şimdilik geçici olanlar: müşteri telefon numarasıyla tanınır (SMS doğrulama sonraki adım),
+restoran paneli giriş yerine restoran seçtirir, online kartla ödeme kapalıdır.
 
 ## Komutlar
 
@@ -49,6 +70,7 @@ pnpm build       # hepsini derler
 pnpm typecheck   # tip kontrolü
 pnpm lint
 pnpm test
+pnpm --filter @uff/api test:e2e   # veritabanı gerekir (yoksa atlanır)
 ```
 
 ## Notlar

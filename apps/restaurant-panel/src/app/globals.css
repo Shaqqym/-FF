@@ -41,3 +41,275 @@ ul {
 .muted {
   color: var(--muted);
 }
+
+/* --- Sipariş paneli --- */
+:root {
+  --bg-soft: #f7f7f7;
+  --border: #ececec;
+  --danger: #d92d20;
+  --success: #12b76a;
+}
+
+body {
+  background: var(--bg-soft);
+}
+
+.container.wide {
+  max-width: 1280px;
+  margin: 24px auto;
+}
+
+.container.narrow {
+  max-width: 560px;
+}
+
+button {
+  font: inherit;
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.error {
+  color: var(--danger);
+}
+
+.banner {
+  background: #fef3f2;
+  border: 1px solid #fecdca;
+  padding: 8px 12px;
+  border-radius: 8px;
+  margin-bottom: 16px;
+}
+
+.stack {
+  display: grid;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.pick {
+  display: grid;
+  text-align: left;
+  gap: 2px;
+  padding: 14px 16px;
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.pick:hover {
+  border-color: var(--brand);
+}
+
+.topbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+.dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.dot.on {
+  background: var(--success);
+}
+
+.dot.off {
+  background: var(--danger);
+}
+
+.link {
+  background: none;
+  border: none;
+  color: var(--brand);
+  padding: 0;
+}
+
+.toggle {
+  border: none;
+  border-radius: 999px;
+  padding: 10px 18px;
+  font-weight: 700;
+  color: #fff;
+}
+
+.toggle.open {
+  background: var(--success);
+}
+
+.toggle.closed {
+  background: #98a2b3;
+}
+
+.board {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+
+@media (max-width: 900px) {
+  .board {
+    grid-template-columns: 1fr;
+  }
+}
+
+.column {
+  background: #efefef;
+  border-radius: 14px;
+  padding: 12px;
+  display: grid;
+  gap: 12px;
+}
+
+.column h2,
+.recent h2 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.count {
+  background: #fff;
+  border-radius: 999px;
+  padding: 0 8px;
+  font-size: 0.85rem;
+}
+
+.empty {
+  padding: 8px 0;
+}
+
+.order {
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 14px;
+  display: grid;
+  gap: 10px;
+}
+
+.order.fresh {
+  border-color: var(--brand);
+  box-shadow: 0 0 0 3px rgba(255, 90, 31, 0.2);
+  animation: pulse 1.5s ease-in-out 3;
+}
+
+@keyframes pulse {
+  50% {
+    box-shadow: 0 0 0 8px rgba(255, 90, 31, 0.05);
+  }
+}
+
+.order header {
+  display: flex;
+  justify-content: space-between;
+}
+
+.badge {
+  justify-self: start;
+  font-size: 0.8rem;
+  font-weight: 600;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: #f2f4f7;
+}
+
+.badge.s-PENDING {
+  background: #fff1eb;
+  color: var(--brand);
+}
+
+.badge.s-DELIVERED {
+  background: #ecfdf3;
+  color: #027a48;
+}
+
+.badge.s-REJECTED,
+.badge.s-CANCELLED {
+  background: #fef3f2;
+  color: var(--danger);
+}
+
+.items {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.items li {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.note {
+  background: #fffaeb;
+  padding: 6px 8px;
+  border-radius: 6px;
+}
+
+.total {
+  display: flex;
+  justify-content: space-between;
+  border-top: 1px dashed var(--border);
+  padding-top: 8px;
+}
+
+.customer {
+  font-size: 0.92rem;
+}
+
+.customer a {
+  color: var(--brand);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.actions .primary {
+  flex: 1;
+  background: var(--brand);
+  color: #fff;
+  border: none;
+  border-radius: 8px;
+  padding: 10px;
+  font-weight: 700;
+}
+
+.actions .secondary {
+  background: #fff;
+  color: var(--danger);
+  border: 1px solid #fecdca;
+  border-radius: 8px;
+  padding: 10px 12px;
+}
+
+.recent {
+  margin-top: 32px;
+  display: grid;
+  gap: 12px;
+}
+
+.recent-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 12px;
+}
+
+.recent .order {
+  opacity: 0.75;
+}
