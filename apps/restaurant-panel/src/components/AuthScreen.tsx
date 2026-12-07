@@ -1,0 +1,233 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { PASSWORD_MIN_LENGTH, type RestaurantAuthResponse, type RestaurantTerms } from "@uff/shared";
+import { api } from "@/lib/api";
+import { BRAND } from "@/lib/format";
+
+type Mode = "login" | "signup";
+
+/** Giriş yap / Kayıt ol. Başarılı olunca oturumu üst bileşene verir. */
+export function AuthScreen({ onAuthed }: { onAuthed: (res: RestaurantAuthResponse) => void }) {
+  const [mode, setMode] = useState<Mode>("login");
+
+  return (
+    <main className="container auth">
+      <h1>{BRAND}</h1>
+      <p className="muted">Restoran paneli: siparişlerini karşıla, menünü yönet, kazancını takip et.</p>
+
+      <div className="auth-tabs" role="tablist">
+        <button role="tab" aria-selected={mode === "login"} className={mode === "login" ? "active" : ""} onClick={() => setMode("login")}>
+          Giriş yap
+        </button>
+        <button role="tab" aria-selected={mode === "signup"} className={mode === "signup" ? "active" : ""} onClick={() => setMode("signup")}>
+          Restoranını kaydet
+        </button>
+      </div>
+
+      {mode === "login" ? (
+        <LoginForm onAuthed={onAuthed} onSignup={() => setMode("signup")} />
+      ) : (
+        <SignupForm onAuthed={onAuthed} onLogin={() => setMode("login")} />
+      )}
+    </main>
+  );
+}
+
+function LoginForm({ onAuthed, onSignup }: { onAuthed: (r: RestaurantAuthResponse) => void; onSignup: () => void }) {
+  const [login, setLogin] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      onAuthed(await api.login({ login, password }));
+    } catch (err) {
+      setError((err as Error).message);
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form className="card auth-form" onSubmit={submit}>
+      <label>
+        E-posta ya da cep telefonu
+        <input value={login} onChange={(e) => setLogin(e.target.value)} autoComplete="username" autoFocus required />
+      </label>
+      <label>
+        Şifre
+        <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required />
+      </label>
+      {error ? <p className="error">{error}</p> : null}
+      <button className="primary" disabled={busy}>
+        {busy ? "Giriş yapılıyor…" : "Giriş yap"}
+      </button>
+      <p className="muted small">
+        Hesabın yok mu?{" "}
+        <button type="button" className="link" onClick={onSignup}>
+          Restoranını kaydet
+        </button>
+      </p>
+    </form>
+  );
+}
+
+const EMPTY = {
+  ownerName: "",
+  ownerPhone: "",
+  email: "",
+  password: "",
+  password2: "",
+  restaurantName: "",
+  address: "",
+  restaurantPhone: "",
+  cuisines: "",
+};
+
+function SignupForm({ onAuthed, onLogin }: { onAuthed: (r: RestaurantAuthResponse) => void; onLogin: () => void }) {
+  const [form, setForm] = useState(EMPTY);
+  const [terms, setTerms] = useState<RestaurantTerms | null>(null);
+  const [termsError, setTermsError] = useState<string | null>(null);
+  const [accepted, setAccepted] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    api.terms().then(setTerms, (e: Error) => setTermsError(e.message));
+  }, []);
+
+  const field = (key: keyof typeof form) => ({
+    value: form[key],
+    onChange: (e: React.ChangeEvent<HTMLInputElement>) => setForm((f) => ({ ...f, [key]: e.target.value })),
+  });
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!terms) return;
+    if (form.password.length < PASSWORD_MIN_LENGTH) return setError(`Şifre en az ${PASSWORD_MIN_LENGTH} karakter olmalı`);
+    if (form.password !== form.password2) return setError("Şifreler aynı değil");
+    if (!accepted) return setError("Devam etmek için komisyon ve şartları kabul etmelisiniz");
+    setBusy(true);
+    setError(null);
+    try {
+      onAuthed(
+        await api.signup({
+          ownerName: form.ownerName,
+          ownerPhone: form.ownerPhone,
+          email: form.email,
+          password: form.password,
+          restaurantName: form.restaurantName,
+          address: form.address,
+          restaurantPhone: form.restaurantPhone || null,
+          cuisines: form.cuisines
+            .split(",")
+            .map((c) => c.trim())
+            .filter(Boolean),
+          acceptTerms: accepted,
+          termsVersion: terms.version,
+        }),
+      );
+    } catch (err) {
+      setError((err as Error).message);
+      setBusy(false);
+    }
+  }
+
+  const rate = terms ? `%${terms.commissionPercent.toLocaleString("tr-TR")}` : "…";
+
+  return (
+    <form className="auth-signup" onSubmit={submit}>
+      <section className="card settings-form two">
+        <h2>Yetkili bilgileri</h2>
+        <label>
+          Ad soyad
+          <input {...field("ownerName")} autoComplete="name" required />
+        </label>
+        <label>
+          Cep telefonu
+          <input {...field("ownerPhone")} inputMode="tel" placeholder="0532 123 45 67" autoComplete="tel" required />
+        </label>
+        <label className="wide">
+          E-posta
+          <input {...field("email")} type="email" autoComplete="email" required />
+        </label>
+        <label>
+          Şifre (en az {PASSWORD_MIN_LENGTH} karakter)
+          <input {...field("password")} type="password" autoComplete="new-password" required />
+        </label>
+        <label>
+          Şifre tekrar
+          <input {...field("password2")} type="password" autoComplete="new-password" required />
+        </label>
+      </section>
+
+      <section className="card settings-form two">
+        <h2>Restoran bilgileri</h2>
+        <label className="wide">
+          Restoran adı
+          <input {...field("restaurantName")} required />
+        </label>
+        <label className="wide">
+          Açık adres
+          <input {...field("address")} placeholder="Mahalle, cadde/sokak, no, ilçe / Isparta" required />
+        </label>
+        <label>
+          Restoran telefonu (isteğe bağlı)
+          <input {...field("restaurantPhone")} inputMode="tel" placeholder="0246 123 45 67" />
+        </label>
+        <label>
+          Mutfak etiketleri (virgülle)
+          <input {...field("cuisines")} placeholder="Kebap, Pide" />
+        </label>
+      </section>
+
+      <section className="card terms">
+        <div className="terms-head">
+          <h2>Komisyon ve şartlar</h2>
+          <div className="commission">
+            <strong>{rate}</strong>
+            <span className="muted small">sipariş başına komisyon</span>
+          </div>
+        </div>
+        {termsError ? <p className="error">Şartlar yüklenemedi: {termsError}</p> : null}
+        {terms ? (
+          <div className="terms-body">
+            <p className="terms-title">{terms.title}</p>
+            {terms.sections.map((s) => (
+              <div key={s.heading}>
+                <strong>{s.heading}</strong>
+                <p>{s.body}</p>
+              </div>
+            ))}
+          </div>
+        ) : !termsError ? (
+          <p className="muted">Yükleniyor…</p>
+        ) : null}
+        <label className="check">
+          <input type="checkbox" checked={accepted} onChange={(e) => setAccepted(e.target.checked)} disabled={!terms} />
+          <span>
+            {rate} komisyon oranını ve yukarıdaki şartları okudum, kabul ediyorum.
+          </span>
+        </label>
+      </section>
+
+      {error ? <p className="error banner">{error}</p> : null}
+      <div className="form-actions">
+        <button type="button" className="link" onClick={onLogin}>
+          Zaten hesabım var
+        </button>
+        <button className="primary" disabled={busy || !terms || !accepted}>
+          {busy ? "Kaydediliyor…" : "Kaydı tamamla"}
+        </button>
+      </div>
+      <p className="muted small">
+        Kayıt tamamlanınca restoranın ÜFF müşteri uygulamasında görünür. Menünü ekleyip hazır olduğunda panelden
+        &quot;Siparişe aç&quot; ile sipariş almaya başlarsın.
+      </p>
+    </form>
+  );
+}

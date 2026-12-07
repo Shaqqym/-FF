@@ -63,10 +63,11 @@ export class MenuService {
   }
 
   async updateCategory(
+    restaurantId: string,
     id: string,
     input: Partial<MenuCategoryInput>,
   ): Promise<PanelMenuCategory> {
-    await this.findCategory(id);
+    await this.findCategory(id, restaurantId);
     return this.prisma.menuCategory.update({
       where: { id },
       data: input,
@@ -75,8 +76,11 @@ export class MenuService {
   }
 
   /** Kategori silinir; içindeki ürünler "Kategorisiz"e düşer. */
-  async deleteCategory(id: string): Promise<{ id: string }> {
-    await this.findCategory(id);
+  async deleteCategory(
+    restaurantId: string,
+    id: string,
+  ): Promise<{ id: string }> {
+    await this.findCategory(id, restaurantId);
     await this.prisma.menuCategory.delete({ where: { id } });
     return { id };
   }
@@ -102,10 +106,11 @@ export class MenuService {
   }
 
   async updateItem(
+    restaurantId: string,
     id: string,
     input: Partial<MenuItemInput>,
   ): Promise<PanelMenuItem> {
-    const item = await this.findItem(id);
+    const item = await this.findItem(id, restaurantId);
     if (input.categoryId)
       await this.ensureCategoryOf(input.categoryId, item.restaurantId);
     return this.prisma.menuItem.update({
@@ -119,8 +124,8 @@ export class MenuService {
    * Ürün menüden kaldırılır. Geçmiş siparişlerde adı geçtiği için kayıt
    * silinmez, arşivlenir.
    */
-  async deleteItem(id: string): Promise<{ id: string }> {
-    await this.findItem(id);
+  async deleteItem(restaurantId: string, id: string): Promise<{ id: string }> {
+    await this.findItem(id, restaurantId);
     await this.prisma.menuItem.update({
       where: { id },
       data: { archivedAt: new Date(), available: false },
@@ -128,18 +133,20 @@ export class MenuService {
     return { id };
   }
 
-  private async findCategory(id: string) {
+  /** restaurantId verilirse başka restoranın kategorisi "bulunamadı" sayılır. */
+  private async findCategory(id: string, restaurantId?: string) {
     const c = await this.prisma.menuCategory.findUnique({
       where: { id },
       select: { id: true, restaurantId: true },
     });
-    if (!c) throw new NotFoundException('Kategori bulunamadı');
+    if (!c || (restaurantId && c.restaurantId !== restaurantId))
+      throw new NotFoundException('Kategori bulunamadı');
     return c;
   }
 
-  private async findItem(id: string) {
+  private async findItem(id: string, restaurantId: string) {
     const item = await this.prisma.menuItem.findFirst({
-      where: { id, archivedAt: null },
+      where: { id, restaurantId, archivedAt: null },
       select: { id: true, restaurantId: true },
     });
     if (!item) throw new NotFoundException('Ürün bulunamadı');

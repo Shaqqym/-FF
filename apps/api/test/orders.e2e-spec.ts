@@ -29,6 +29,7 @@ describe.skipIf(!dbReady)('Sipariş akışı (e2e)', () => {
   let app: INestApplication;
   let baseUrl: string;
   let panel: Socket;
+  let token: string;
   let restaurant: RestaurantDetail;
 
   beforeAll(async () => {
@@ -49,8 +50,16 @@ describe.skipIf(!dbReady)('Sipariş akışı (e2e)', () => {
       await request(baseUrl).get(`/api/restaurants/${open.id}`).expect(200)
     ).body;
 
+    const login = await request(baseUrl)
+      .post('/api/auth/restaurant/login')
+      .send({ login: `${open.slug}@ornek.uff`, password: 'ornek1234' })
+      .expect(200);
+    token = login.body.token as string;
+
     panel = io(`${baseUrl}/orders`, { transports: ['websocket'] });
-    await panel.emitWithAck('join:restaurant', restaurant.id);
+    expect(await panel.emitWithAck('join:restaurant', { token })).toEqual({
+      joined: restaurant.id,
+    });
   });
 
   afterAll(async () => {
@@ -103,6 +112,7 @@ describe.skipIf(!dbReady)('Sipariş akışı (e2e)', () => {
 
     await request(baseUrl)
       .patch(`/api/orders/${order.id}/status`)
+      .set('Authorization', `Bearer ${token}`)
       .send({ status: 'ACCEPTED' })
       .expect(200);
     expect(await changed).toEqual({ orderId: order.id, status: 'ACCEPTED' });
@@ -111,6 +121,7 @@ describe.skipIf(!dbReady)('Sipariş akışı (e2e)', () => {
     // Atlama yapılamaz
     const skip = await request(baseUrl)
       .patch(`/api/orders/${order.id}/status`)
+      .set('Authorization', `Bearer ${token}`)
       .send({ status: 'DELIVERED' })
       .expect(400);
     expect(skip.body.message).toMatch(/yapılamaz/);
@@ -118,18 +129,21 @@ describe.skipIf(!dbReady)('Sipariş akışı (e2e)', () => {
     for (const status of ['PREPARING', 'ON_THE_WAY', 'DELIVERED']) {
       await request(baseUrl)
         .patch(`/api/orders/${order.id}/status`)
+        .set('Authorization', `Bearer ${token}`)
         .send({ status })
         .expect(200);
     }
 
     const active = await request(baseUrl)
       .get(`/api/restaurants/${restaurant.id}/orders`)
+      .set('Authorization', `Bearer ${token}`)
       .expect(200);
     expect((active.body as OrderDto[]).some((o) => o.id === order.id)).toBe(
       false,
     );
     const recent = await request(baseUrl)
       .get(`/api/restaurants/${restaurant.id}/orders?scope=recent`)
+      .set('Authorization', `Bearer ${token}`)
       .expect(200);
     expect(
       (recent.body as OrderDto[]).some(
@@ -141,6 +155,7 @@ describe.skipIf(!dbReady)('Sipariş akışı (e2e)', () => {
   it('kapalı restorana sipariş verilemez', async () => {
     await request(baseUrl)
       .patch(`/api/restaurants/${restaurant.id}`)
+      .set('Authorization', `Bearer ${token}`)
       .send({ isOpen: false })
       .expect(200);
     try {
@@ -160,6 +175,7 @@ describe.skipIf(!dbReady)('Sipariş akışı (e2e)', () => {
     } finally {
       await request(baseUrl)
         .patch(`/api/restaurants/${restaurant.id}`)
+        .set('Authorization', `Bearer ${token}`)
         .send({ isOpen: true })
         .expect(200);
     }

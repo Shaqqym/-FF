@@ -7,6 +7,7 @@ import {
   Patch,
   Post,
   Query,
+  UseGuards,
 } from '@nestjs/common';
 import {
   isDateKey,
@@ -15,6 +16,12 @@ import {
   type ReportPeriod,
   type UpdateOrderStatusRequest,
 } from '@uff/shared';
+import type { RestaurantAuth } from '../auth/auth.service.js';
+import {
+  assertOwnRestaurant,
+  CurrentRestaurant,
+  RestaurantAuthGuard,
+} from '../auth/restaurant-auth.guard.js';
 import { ZodValidationPipe } from '../common/zod-validation.pipe.js';
 import { RestaurantsService } from '../restaurants/restaurants.service.js';
 import {
@@ -30,8 +37,8 @@ function parseDate(date: string | undefined): string {
   return date;
 }
 
-// Not: kimlik doğrulama henüz yok. Giriş adımında müşteri yalnızca kendi
-// siparişini, restoran yalnızca kendi siparişlerini görecek.
+// Sipariş verme ve takip müşteri uygulaması için açık (müşteri girişi henüz
+// yok). Durum değiştirme, sipariş listeleri ve kazanç panel girişi ister.
 @Controller()
 export class OrdersController {
   constructor(
@@ -52,20 +59,25 @@ export class OrdersController {
   }
 
   @Patch('orders/:id/status')
+  @UseGuards(RestaurantAuthGuard)
   updateStatus(
+    @CurrentRestaurant() auth: RestaurantAuth,
     @Param('id') id: string,
     @Body(new ZodValidationPipe(updateOrderStatusSchema))
     body: UpdateOrderStatusRequest,
   ) {
-    return this.orders.updateStatus(id, body.status);
+    return this.orders.updateStatus(id, body.status, auth.restaurantId);
   }
 
   @Get('restaurants/:id/orders')
+  @UseGuards(RestaurantAuthGuard)
   async listForRestaurant(
+    @CurrentRestaurant() auth: RestaurantAuth,
     @Param('id') id: string,
     @Query('scope') scope?: string,
     @Query('date') date?: string,
   ) {
+    assertOwnRestaurant(auth, id);
     await this.restaurants.ensureExists(id);
     if (scope === 'history') {
       return this.orders.listForRestaurant(id, 'history', parseDate(date));
@@ -77,11 +89,14 @@ export class OrdersController {
   }
 
   @Get('restaurants/:id/earnings')
+  @UseGuards(RestaurantAuthGuard)
   async earnings(
+    @CurrentRestaurant() auth: RestaurantAuth,
     @Param('id') id: string,
     @Query('period') period?: string,
     @Query('date') date?: string,
   ) {
+    assertOwnRestaurant(auth, id);
     await this.restaurants.ensureExists(id);
     const p: ReportPeriod =
       period === 'week' || period === 'month' ? period : 'day';

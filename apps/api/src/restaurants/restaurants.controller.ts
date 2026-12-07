@@ -1,10 +1,24 @@
-import { Body, Controller, Get, Param, Patch, Query } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  Patch,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
 import { LAUNCH_CITY, type RestaurantSettingsInput } from '@uff/shared';
+import type { RestaurantAuth } from '../auth/auth.service.js';
+import {
+  assertOwnRestaurant,
+  CurrentRestaurant,
+  RestaurantAuthGuard,
+} from '../auth/restaurant-auth.guard.js';
 import { ZodValidationPipe } from '../common/zod-validation.pipe.js';
 import { restaurantSettingsSchema } from './restaurants.schemas.js';
 import { RestaurantsService } from './restaurants.service.js';
 
-// Not: kimlik doğrulama henüz yok. Giriş adımında restoran uçları korunacak.
+// Liste ve detay müşteri uygulaması için açık; değişiklik panel girişi ister.
 @Controller('restaurants')
 export class RestaurantsController {
   constructor(private readonly restaurants: RestaurantsService) {}
@@ -21,11 +35,14 @@ export class RestaurantsController {
 
   /** Restoran ayarları (açık/kapalı dahil); gönderilen alanlar güncellenir. */
   @Patch(':id')
+  @UseGuards(RestaurantAuthGuard)
   update(
+    @CurrentRestaurant() auth: RestaurantAuth,
     @Param('id') id: string,
     @Body(new ZodValidationPipe(restaurantSettingsSchema))
     body: RestaurantSettingsInput,
   ) {
+    assertOwnRestaurant(auth, id);
     return this.restaurants.updateSettings(id, body);
   }
 }

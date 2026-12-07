@@ -7,23 +7,29 @@ import {
 } from '@nestjs/websockets';
 import { SocketEvents, type OrderDto, type OrderStatus } from '@uff/shared';
 import type { Server, Socket } from 'socket.io';
+import { AuthService } from '../auth/auth.service.js';
 
 /**
- * Canlı sipariş bildirimleri. Restoran paneli kendi odasına, müşteri
- * siparişinin odasına katılır. Kimlik doğrulama henüz yok (iskelet).
+ * Canlı sipariş bildirimleri. Restoran paneli oturum token'ıyla kendi
+ * restoranının odasına, müşteri siparişinin odasına katılır.
  */
 @WebSocketGateway({ namespace: '/orders', cors: { origin: '*' } })
 export class OrdersGateway {
   @WebSocketServer()
   server!: Server;
 
+  constructor(private readonly auth: AuthService) {}
+
+  /** Gövde: { token } (panel oturumu). Restoran token'dan bulunur. */
   @SubscribeMessage('join:restaurant')
-  joinRestaurant(
+  async joinRestaurant(
     @ConnectedSocket() client: Socket,
-    @MessageBody() restaurantId: string,
+    @MessageBody() body: { token?: string } | undefined,
   ) {
-    void client.join(`restaurant:${restaurantId}`);
-    return { joined: restaurantId };
+    const auth = await this.auth.verify(body?.token);
+    if (!auth) return { error: 'Oturum geçersiz' };
+    void client.join(`restaurant:${auth.restaurantId}`);
+    return { joined: auth.restaurantId };
   }
 
   @SubscribeMessage('join:order')

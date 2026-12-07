@@ -55,45 +55,67 @@ model District {
 }
 
 model User {
-  id           String      @id @default(cuid())
-  phone        String      @unique
+  id           String        @id @default(cuid())
+  phone        String        @unique
   name         String?
-  email        String?     @unique
-  role         UserRole    @default(CUSTOMER)
-  createdAt    DateTime    @default(now())
+  email        String?       @unique
+  role         UserRole      @default(CUSTOMER)
+  // Restoran paneli girişi için (scrypt). Müşteriler şimdilik şifresiz.
+  passwordHash String?
+  createdAt    DateTime      @default(now())
   orders       Order[]
-  restaurant   Restaurant? @relation("RestaurantStaff", fields: [restaurantId], references: [id])
+  sessions     AuthSession[]
+  restaurant   Restaurant?   @relation("RestaurantStaff", fields: [restaurantId], references: [id])
   restaurantId String?
 }
 
+/**
+ * Panel oturumu. Token'ın kendisi saklanmaz, SHA-256 özeti saklanır.
+ */
+model AuthSession {
+  id        String   @id @default(cuid())
+  tokenHash String   @unique
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+  expiresAt DateTime
+
+  @@index([userId])
+}
+
 model Restaurant {
-  id             String         @id @default(cuid())
-  name           String
-  slug           String         @unique
-  description    String?
+  id              String         @id @default(cuid())
+  name            String
+  slug            String         @unique
+  description     String?
   // Mutfak etiketleri, ör. ["Kebap", "Pide"]
-  cuisines       String[]       @default([])
-  imageUrl       String?
+  cuisines        String[]       @default([])
+  imageUrl        String?
   // Tahmini teslimat süresi (dakika)
-  etaMinutes     Int            @default(35)
-  cityId         String
-  city           City           @relation(fields: [cityId], references: [id])
-  address        String
+  etaMinutes      Int            @default(35)
+  cityId          String
+  city            City           @relation(fields: [cityId], references: [id])
+  address         String
   // Restoranın müşteriye ve fişe yazılacak telefonu
-  phone          String?
+  phone           String?
   // Konum ve teslimat bölgesi için PostGIS kolonları migration'da eklenecek.
-  latitude       Float?
-  longitude      Float?
-  minOrderAmount Int            @default(0)
-  deliveryFee    Int            @default(0)
+  latitude        Float?
+  longitude       Float?
+  minOrderAmount  Int            @default(0)
+  deliveryFee     Int            @default(0)
   // Ödeme sağlayıcısındaki alt üye işyeri anahtarı (pazaryeri / bölünmüş ödeme)
-  subMerchantKey String?
-  isOpen         Boolean        @default(false)
-  createdAt      DateTime       @default(now())
-  staff          User[]         @relation("RestaurantStaff")
-  categories     MenuCategory[]
-  menuItems      MenuItem[]
-  orders         Order[]
+  subMerchantKey  String?
+  isOpen          Boolean        @default(false)
+  // Kayıt sırasında kabul edilen komisyon oranı (baz puan: 1000 = %10)
+  commissionBps   Int?
+  // Kabul edilen restoran sözleşmesinin sürümü ve kabul anı
+  termsVersion    String?
+  termsAcceptedAt DateTime?
+  createdAt       DateTime       @default(now())
+  staff           User[]         @relation("RestaurantStaff")
+  categories      MenuCategory[]
+  menuItems       MenuItem[]
+  orders          Order[]
 
   @@index([cityId])
 }

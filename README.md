@@ -6,7 +6,8 @@ pazaryeri / bölünmüş ödeme ürünü (PayTR veya iyzico, henüz kesinleşmed
 
 > **Durum:** Temel sipariş akışı çalışıyor: müşteri uygulamasında restoran ve menüye göz atma,
 > sepet, kapıda ödemeyle sipariş ve canlı takip; restoran panelinde siparişin anında düşmesi ve
-> durumunun ilerletilmesi. Giriş (kimlik doğrulama), online ödeme ve kurye uygulaması henüz yok.
+> durumunun ilerletilmesi; restoranın kendi kaydı ve şifreyle girişi. Müşteri girişi, online ödeme ve
+> kurye uygulaması henüz yok.
 
 ## Yapı
 
@@ -62,7 +63,27 @@ Müşteri uygulamasını tarayıcıda denemek için: `pnpm --filter @uff/custome
 4. Müşteri sipariş takip ekranında durumu canlı görür (`order:status-changed`).
 
 Şimdilik geçici olanlar: müşteri telefon numarasıyla tanınır (SMS doğrulama sonraki adım),
-restoran paneli giriş yerine restoran seçtirir, online kartla ödeme kapalıdır.
+online kartla ödeme kapalıdır.
+
+## Restoran kaydı ve girişi
+
+Restoranlar panelde (`http://localhost:3001`) **Restoranını kaydet** ile kendi hesabını açar:
+yetkili bilgileri, restoran bilgileri ve **komisyon oranı + sözleşme şartları** (onay kutusu
+işaretlenmeden kayıt olmaz). Kayıt biter bitmez restoran müşteri uygulamasında listelenir
+(kapalı olarak); menüsünü ekleyip "Siparişe aç" deyince sipariş almaya başlar. Admin onayı
+şimdilik yok.
+
+- Giriş: e-posta ya da cep telefonu + şifre. Oturum 30 gün açık kalır.
+- Komisyon oranı: `apps/api/.env` içinde `RESTAURANT_COMMISSION_PERCENT` (varsayılan 10).
+  Sözleşme metni: `apps/api/src/auth/restaurant-terms.ts` (**şu an taslak metin**). Metni
+  değiştirince `TERMS_VERSION`'ı da değiştirin; her restoranın kabul ettiği sürüm ve oran saklanır.
+- Örnek restoranların deneme hesapları (seed ile açılır): `<restoran-slug>@ornek.uff` / `ornek1234`,
+  ör. `gul-kebap-salonu@ornek.uff`.
+- API: `GET /api/auth/restaurant/terms`, `POST /api/auth/restaurant/signup`,
+  `POST /api/auth/restaurant/login`, `GET /api/auth/restaurant/me`, `POST /api/auth/restaurant/logout`.
+  Panel uçları (sipariş listeleri, durum değiştirme, kazanç, menü, ayarlar) `Authorization: Bearer <token>`
+  ister ve restoran yalnızca kendi verisine erişir. Canlı sipariş odasına `join:restaurant` ile
+  `{ token }` gönderilerek katılınır.
 
 ## Restoran paneli (ÜFF'LETEN)
 
