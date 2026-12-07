@@ -1,5 +1,9 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import type { RestaurantDetail, RestaurantSummary } from '@uff/shared';
+import type {
+  RestaurantDetail,
+  RestaurantSettingsInput,
+  RestaurantSummary,
+} from '@uff/shared';
 import { PrismaService } from '../prisma/prisma.service.js';
 
 const summarySelect = {
@@ -10,6 +14,7 @@ const summarySelect = {
   cuisines: true,
   imageUrl: true,
   address: true,
+  phone: true,
   etaMinutes: true,
   minOrderAmount: true,
   deliveryFee: true,
@@ -40,6 +45,7 @@ export class RestaurantsService {
             id: true,
             name: true,
             items: {
+              where: { archivedAt: null },
               orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
               select: {
                 id: true,
@@ -57,11 +63,14 @@ export class RestaurantsService {
     return restaurant;
   }
 
-  async setOpen(id: string, isOpen: boolean): Promise<RestaurantSummary> {
+  async updateSettings(
+    id: string,
+    input: RestaurantSettingsInput,
+  ): Promise<RestaurantSummary> {
     await this.ensureExists(id);
     return this.prisma.restaurant.update({
       where: { id },
-      data: { isOpen },
+      data: input,
       select: summarySelect,
     });
   }

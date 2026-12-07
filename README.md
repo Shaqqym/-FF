@@ -56,12 +56,29 @@ Müşteri uygulamasını tarayıcıda denemek için: `pnpm --filter @uff/custome
 2. Restoran paneli (`http://localhost:3001`) restoranın odasına Socket.IO ile bağlıdır; yeni
    sipariş sesli uyarıyla anında düşer (`order:created`).
 3. Restoran siparişi ilerletir (`PATCH /api/orders/:id/status`):
-   Onay bekliyor → Onaylandı → Hazırlanıyor → Yolda → Teslim edildi (ya da Reddet / İptal).
+   Onay bekliyor → (Onayla) Hazırlanıyor → Yolda → Teslim edildi (ya da Reddet / İptal).
+   Teslim edilen sipariş "geçmiş siparişler"e geçer ve kazanca yazılır (`deliveredAt`).
    Geçerli adımlar `@uff/shared` içindeki `RESTAURANT_STATUS_TRANSITIONS` ile belirlenir.
 4. Müşteri sipariş takip ekranında durumu canlı görür (`order:status-changed`).
 
 Şimdilik geçici olanlar: müşteri telefon numarasıyla tanınır (SMS doğrulama sonraki adım),
 restoran paneli giriş yerine restoran seçtirir, online kartla ödeme kapalıdır.
+
+## Restoran paneli (ÜFF'LETEN)
+
+`http://localhost:3001` · Sayfalar:
+
+| Sayfa | Ne yapar | API |
+| --- | --- | --- |
+| Canlı siparişler (`/`) | Onay bekliyor / Hazırlanıyor / Yolda sütunları, sesli uyarı, bugünün kapanan siparişleri | `GET /api/restaurants/:id/orders?scope=active` |
+| Geçmiş siparişler (`/gecmis`) | Gün gün kapanan siparişler | `GET /api/restaurants/:id/orders?scope=history&date=YYYY-MM-DD` |
+| Kazançlar (`/kazanc`) | Günlük / haftalık / aylık kazanç, grafik, ödeme yöntemi dağılımı | `GET /api/restaurants/:id/earnings?period=day\|week\|month&date=` |
+| Menü (`/menu`) | Kategori ve ürün ekle/düzenle/sil, "tükendi" işaretle | `GET /api/restaurants/:id/menu`, `POST …/menu/categories`, `POST …/menu/items`, `PATCH/DELETE /api/menu/categories/:id`, `PATCH/DELETE /api/menu/items/:id` |
+| Ayarlar (`/ayarlar`) | Ad, adres, telefon, teslimat süresi/ücreti, minimum tutar, açık/kapalı | `PATCH /api/restaurants/:id` |
+
+Her siparişe tıklayınca içerik ve teslimat adresi fiş görünümünde açılır; "Fiş yazdır" 80 mm
+termal yazıcıya uygun fiş basar. Günler ve haftalar Türkiye saatine göre hesaplanır (hafta
+pazartesi başlar). Silinen menü ürünleri geçmiş siparişlerde göründüğü için arşivlenir.
 
 ## Komutlar
 

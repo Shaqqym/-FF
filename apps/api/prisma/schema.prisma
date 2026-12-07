@@ -79,6 +79,8 @@ model Restaurant {
   cityId         String
   city           City           @relation(fields: [cityId], references: [id])
   address        String
+  // Restoranın müşteriye ve fişe yazılacak telefonu
+  phone          String?
   // Konum ve teslimat bölgesi için PostGIS kolonları migration'da eklenecek.
   latitude       Float?
   longitude      Float?
@@ -118,6 +120,8 @@ model MenuItem {
   price        Int
   available    Boolean       @default(true)
   sortOrder    Int           @default(0)
+  // Silinen ürün: geçmiş siparişlerde kaldığı için kayıt korunur, menüde görünmez
+  archivedAt   DateTime?
   orderItems   OrderItem[]
 
   @@index([restaurantId])
@@ -143,9 +147,13 @@ model Order {
   note            String?
   createdAt       DateTime      @default(now())
   updatedAt       DateTime      @updatedAt
+  // Teslim edildiği an (kazanç raporları bu tarihe göre hesaplanır)
+  deliveredAt     DateTime?
   items           OrderItem[]
 
   @@index([restaurantId, status])
+  @@index([restaurantId, createdAt])
+  @@index([restaurantId, deliveredAt])
   @@index([customerId])
 }
 

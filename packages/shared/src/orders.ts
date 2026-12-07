@@ -43,7 +43,8 @@ export const ACTIVE_ORDER_STATUSES: readonly OrderStatus[] = [
  * Teslim edilen, iptal edilen ve reddedilen siparişler kapanmıştır.
  */
 export const RESTAURANT_STATUS_TRANSITIONS: Record<OrderStatus, readonly OrderStatus[]> = {
-  PENDING: [OrderStatus.ACCEPTED, OrderStatus.REJECTED],
+  // Restoran paneli onaylayınca sipariş doğrudan "Hazırlanıyor"a geçer
+  PENDING: [OrderStatus.PREPARING, OrderStatus.ACCEPTED, OrderStatus.REJECTED],
   ACCEPTED: [OrderStatus.PREPARING, OrderStatus.CANCELLED],
   PREPARING: [OrderStatus.ON_THE_WAY, OrderStatus.CANCELLED],
   ON_THE_WAY: [OrderStatus.DELIVERED],
@@ -55,6 +56,32 @@ export const RESTAURANT_STATUS_TRANSITIONS: Record<OrderStatus, readonly OrderSt
 export function canRestaurantTransition(from: OrderStatus, to: OrderStatus): boolean {
   return RESTAURANT_STATUS_TRANSITIONS[from].includes(to);
 }
+
+/**
+ * Restoran panelinde her durumda gösterilen butonlar (sırasıyla).
+ * Akış: Onay bekliyor → Hazırlanıyor → Yolda → Teslim edildi.
+ */
+export const RESTAURANT_PANEL_ACTIONS: Record<
+  OrderStatus,
+  readonly { status: OrderStatus; label: string; destructive?: boolean }[]
+> = {
+  PENDING: [
+    { status: OrderStatus.PREPARING, label: 'Onayla' },
+    { status: OrderStatus.REJECTED, label: 'Reddet', destructive: true },
+  ],
+  ACCEPTED: [
+    { status: OrderStatus.PREPARING, label: 'Hazırlamaya başla' },
+    { status: OrderStatus.CANCELLED, label: 'İptal et', destructive: true },
+  ],
+  PREPARING: [
+    { status: OrderStatus.ON_THE_WAY, label: 'Yola çıktı' },
+    { status: OrderStatus.CANCELLED, label: 'İptal et', destructive: true },
+  ],
+  ON_THE_WAY: [{ status: OrderStatus.DELIVERED, label: 'Teslim edildi' }],
+  DELIVERED: [],
+  CANCELLED: [],
+  REJECTED: [],
+};
 
 /** Restoran panelindeki butonların yazısı */
 export const ORDER_ACTION_LABELS_TR: Partial<Record<OrderStatus, string>> = {

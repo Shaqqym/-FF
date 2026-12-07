@@ -10,15 +10,20 @@ import {
   canRestaurantTransition,
   type CreateOrderRequest,
   type OrderDto,
+  type EarningsReport,
   type OrderStatus,
+  type ReportPeriod,
+  periodRange,
+  trDateKey,
 } from '@uff/shared';
 import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { OrdersGateway } from '../realtime/orders.gateway.js';
+import { buildEarningsReport } from './earnings.js';
 import { generateOrderCode, priceOrder, PricingError } from './pricing.js';
 
 const orderInclude = {
-  restaurant: { select: { id: true, name: true } },
+  restaurant: { select: { id: true, name: true, address: true, phone: true } },
   items: {
     select: {
       id: true,
@@ -38,6 +43,7 @@ function toDto(order: OrderRow): OrderDto {
     ...rest,
     createdAt: order.createdAt.toISOString(),
     updatedAt: order.updatedAt.toISOString(),
+    deliveredAt: order.deliveredAt?.toISOString() ?? null,
   };
 }
 
@@ -57,7 +63,10 @@ export class OrdersService {
         deliveryFee: true,
         minOrderAmount: true,
         menuItems: {
-          where: { id: { in: input.items.map((i) => i.menuItemId) } },
+          where: {
+            id: { in: input.items.map((i) => i.menuItemId) },
+            archivedAt: null,
+          },
           select: { id: true, name: true, price: true, available: true },
         },
       },
@@ -131,26 +140,76 @@ export class OrdersService {
     return toDto(order);
   }
 
-  /** Restoran paneli: aktif siparişler veya son 24 saatte kapananlar. */
+  /**
+   * Restoran paneli:
+   * - active: süren siparişler
+   * - recent: son 24 saatte kapananlar
+   * - history: verilen günde (Türkiye saati) verilmiş ve kapanmış siparişler
+   */
   async listForRestaurant(
     restaurantId: string,
-    scope: 'active' | 'recent',
+    scope: 'active' | 'recent' | 'history',
+    date: string = trDateKey(),
   ): Promise<OrderDto[]> {
-    const where: Prisma.OrderWhereInput =
-      scope === 'active'
-        ? { restaurantId, status: { in: [...ACTIVE_ORDER_STATUSES] } }
-        : {
-            restaurantId,
-            status: { notIn: [...ACTIVE_ORDER_STATUSES] },
-            updatedAt: { gte: new Date(Date.now() - 24 * 60 * 60 * 1000) },
-          };
+    let where: Prisma.OrderWhereInput;
+    if (scope === 'active') {
+      where = { restaurantId, status: { in: [...ACTIVE_ORDER_STATUSES] } };
+    } else if (scope === 'recent') {
+      where = {
+        restaurantId,
+        status: { notIn: [...ACTIVE_ORDER_STATUSES] },
+        updatedAt: { gte: new Date(Date.now() - 24 * 60 * 60 * 1000) },
+      };
+    } else {
+      const { start, end } = periodRange('day', date);
+      where = {
+        restaurantId,
+        status: { notIn: [...ACTIVE_ORDER_STATUSES] },
+        createdAt: { gte: start, lt: end },
+      };
+    }
     const orders = await this.prisma.order.findMany({
       where,
       include: orderInclude,
       orderBy: { createdAt: scope === 'active' ? 'asc' : 'desc' },
-      take: 100,
+      take: scope === 'history' ? 500 : 100,
     });
     return orders.map(toDto);
+  }
+
+  /** Kazanç raporu: dönem içinde teslim edilen siparişler (Türkiye saati). */
+  async earnings(
+    restaurantId: string,
+    period: ReportPeriod,
+    date: string = trDateKey(),
+  ): Promise<EarningsReport> {
+    const range = periodRange(period, date);
+    const [delivered, closed] = await Promise.all([
+      this.prisma.order.findMany({
+        where: {
+          restaurantId,
+          status: 'DELIVERED',
+          deliveredAt: { gte: range.start, lt: range.end },
+        },
+        select: {
+          total: true,
+          subtotal: true,
+          deliveryFee: true,
+          paymentMethod: true,
+          deliveredAt: true,
+        },
+      }),
+      this.prisma.order.groupBy({
+        by: ['status'],
+        where: {
+          restaurantId,
+          status: { in: ['CANCELLED', 'REJECTED'] },
+          updatedAt: { gte: range.start, lt: range.end },
+        },
+        _count: { _all: true },
+      }),
+    ]);
+    return buildEarningsReport(period, range, delivered, closed);
   }
 
   async updateStatus(id: string, status: OrderStatus): Promise<OrderDto> {
@@ -168,7 +227,10 @@ export class OrdersService {
     // Aynı anda iki kişi butona basarsa yalnızca biri geçer.
     const { count } = await this.prisma.order.updateMany({
       where: { id, status: current.status },
-      data: { status },
+      data: {
+        status,
+        ...(status === 'DELIVERED' ? { deliveredAt: new Date() } : {}),
+      },
     });
     if (count === 0)
       throw new ConflictException(

@@ -1,5 +1,5 @@
-import { Panel } from "@/components/Panel";
+import { LiveOrders } from "@/components/LiveOrders";
 
 export default function Home() {
-  return <Panel />;
+  return <LiveOrders />;
 }

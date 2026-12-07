@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import type { RestaurantSummary } from "@uff/shared";
 import { api } from "@/lib/api";
+import { BRAND } from "@/lib/format";
 
 /** Giriş sistemi gelene kadar geçici: panelin hangi restoran için açılacağını seçer. */
 export function RestaurantPicker({ onPick }: { onPick: (r: RestaurantSummary) => void }) {
@@ -15,7 +16,8 @@ export function RestaurantPicker({ onPick }: { onPick: (r: RestaurantSummary) =>
 
   return (
     <main className="container narrow">
-      <h1>ÜFF Restoran Paneli</h1>
+      <h1>{BRAND}</h1>
+      <p className="muted">Restoran paneli</p>
       <p className="muted">Restoranını seç. (Şifreyle giriş bir sonraki adımda gelecek.)</p>
       {error ? <p className="error">{error}</p> : null}
       {!list && !error ? <p className="muted">Yükleniyor…</p> : null}

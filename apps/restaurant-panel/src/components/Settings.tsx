@@ -1,0 +1,144 @@
+"use client";
+
+import { useState } from "react";
+import type { RestaurantSettingsInput } from "@uff/shared";
+import { api } from "@/lib/api";
+import { kurusToInput, parseTL } from "@/lib/format";
+import { usePanel } from "./PanelProvider";
+
+/** Restoran ayarları: bilgiler, teslimat koşulları, açık/kapalı. */
+export function Settings() {
+  const { restaurant, setRestaurant, switchRestaurant } = usePanel();
+  const [form, setForm] = useState(() => ({
+    name: restaurant.name,
+    description: restaurant.description ?? "",
+    address: restaurant.address,
+    phone: restaurant.phone ?? "",
+    cuisines: restaurant.cuisines.join(", "),
+    etaMinutes: String(restaurant.etaMinutes),
+    minOrderAmount: kurusToInput(restaurant.minOrderAmount),
+    deliveryFee: kurusToInput(restaurant.deliveryFee),
+  }));
+  const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  const field = (key: keyof typeof form) => ({
+    value: form[key],
+    onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setForm((f) => ({ ...f, [key]: e.target.value })),
+  });
+
+  async function save(e: React.FormEvent) {
+    e.preventDefault();
+    const minOrderAmount = parseTL(form.minOrderAmount || "0");
+    const deliveryFee = parseTL(form.deliveryFee || "0");
+    const etaMinutes = Number(form.etaMinutes);
+    if (minOrderAmount === null) return setStatus({ ok: false, text: "Minimum sipariş tutarını TL olarak yazın, ör. 150" });
+    if (deliveryFee === null) return setStatus({ ok: false, text: "Teslimat ücretini TL olarak yazın, ör. 20 (ücretsizse 0)" });
+    if (!Number.isInteger(etaMinutes)) return setStatus({ ok: false, text: "Teslimat süresini dakika olarak yazın, ör. 35" });
+
+    const input: RestaurantSettingsInput = {
+      name: form.name,
+      description: form.description || null,
+      address: form.address,
+      phone: form.phone || null,
+      cuisines: form.cuisines
+        .split(",")
+        .map((c) => c.trim())
+        .filter(Boolean),
+      etaMinutes,
+      minOrderAmount,
+      deliveryFee,
+    };
+    setSaving(true);
+    try {
+      setRestaurant(await api.updateSettings(restaurant.id, input));
+      setStatus({ ok: true, text: "Kaydedildi" });
+    } catch (err) {
+      setStatus({ ok: false, text: (err as Error).message });
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function toggleOpen() {
+    try {
+      setRestaurant(await api.updateSettings(restaurant.id, { isOpen: !restaurant.isOpen }));
+    } catch (err) {
+      setStatus({ ok: false, text: (err as Error).message });
+    }
+  }
+
+  return (
+    <>
+      <div className="page-head">
+        <h1>Ayarlar</h1>
+        <p className="muted">Müşteri uygulamasında ve fişte görünen bilgiler.</p>
+      </div>
+
+      <section className="card open-card">
+        <div>
+          <h2>Sipariş alımı</h2>
+          <p className="muted">
+            {restaurant.isOpen ? "Restoran şu an açık, sipariş alıyor." : "Restoran kapalı, müşteriler sipariş veremez."}
+          </p>
+        </div>
+        <button className={`toggle ${restaurant.isOpen ? "open" : "closed"}`} onClick={toggleOpen}>
+          {restaurant.isOpen ? "Açık · Kapat" : "Kapalı · Aç"}
+        </button>
+      </section>
+
+      <form className="card settings-form" onSubmit={save}>
+        <h2>Restoran bilgileri</h2>
+        <label>
+          Restoran adı
+          <input {...field("name")} />
+        </label>
+        <label>
+          Telefon
+          <input {...field("phone")} inputMode="tel" placeholder="0246 123 45 67" />
+        </label>
+        <label className="wide">
+          Adres
+          <input {...field("address")} />
+        </label>
+        <label className="wide">
+          Kısa açıklama
+          <textarea {...field("description")} rows={2} placeholder="ör. 1985'ten beri odun ateşinde kebap" />
+        </label>
+        <label className="wide">
+          Mutfak etiketleri (virgülle ayırın)
+          <input {...field("cuisines")} placeholder="Kebap, Pide, Lahmacun" />
+        </label>
+
+        <h2 className="wide">Teslimat</h2>
+        <label>
+          Tahmini teslimat süresi (dakika)
+          <input {...field("etaMinutes")} inputMode="numeric" />
+        </label>
+        <label>
+          Minimum sipariş tutarı (TL)
+          <input {...field("minOrderAmount")} inputMode="decimal" />
+        </label>
+        <label>
+          Teslimat ücreti (TL)
+          <input {...field("deliveryFee")} inputMode="decimal" />
+        </label>
+
+        <div className="form-actions wide">
+          {status ? <span className={status.ok ? "success" : "error"}>{status.text}</span> : null}
+          <button className="primary" disabled={saving}>
+            {saving ? "Kaydediliyor…" : "Kaydet"}
+          </button>
+        </div>
+      </form>
+
+      <section className="card">
+        <h2>Panel</h2>
+        <p className="muted">Giriş sistemi gelene kadar panel, seçtiğin restoran için açılır.</p>
+        <button className="link" onClick={switchRestaurant}>
+          Başka bir restoran seç
+        </button>
+      </section>
+    </>
+  );
+}

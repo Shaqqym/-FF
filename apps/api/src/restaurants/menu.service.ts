@@ -1,0 +1,154 @@
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import type {
+  MenuCategoryInput,
+  MenuItemInput,
+  PanelMenu,
+  PanelMenuCategory,
+  PanelMenuItem,
+} from '@uff/shared';
+import { PrismaService } from '../prisma/prisma.service.js';
+
+const categorySelect = { id: true, name: true, sortOrder: true } as const;
+const itemSelect = {
+  id: true,
+  name: true,
+  description: true,
+  price: true,
+  available: true,
+  categoryId: true,
+  sortOrder: true,
+} as const;
+
+/** Restoran panelinden menü yönetimi. */
+@Injectable()
+export class MenuService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  async getMenu(restaurantId: string): Promise<PanelMenu> {
+    const [categories, items] = await Promise.all([
+      this.prisma.menuCategory.findMany({
+        where: { restaurantId },
+        select: categorySelect,
+        orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
+      }),
+      this.prisma.menuItem.findMany({
+        where: { restaurantId, archivedAt: null },
+        select: itemSelect,
+        orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
+      }),
+    ]);
+    return { categories, items };
+  }
+
+  async createCategory(
+    restaurantId: string,
+    input: MenuCategoryInput,
+  ): Promise<PanelMenuCategory> {
+    const sortOrder =
+      input.sortOrder ??
+      ((
+        await this.prisma.menuCategory.aggregate({
+          where: { restaurantId },
+          _max: { sortOrder: true },
+        })
+      )._max.sortOrder ?? -1) + 1;
+    return this.prisma.menuCategory.create({
+      data: { restaurantId, name: input.name, sortOrder },
+      select: categorySelect,
+    });
+  }
+
+  async updateCategory(
+    id: string,
+    input: Partial<MenuCategoryInput>,
+  ): Promise<PanelMenuCategory> {
+    await this.findCategory(id);
+    return this.prisma.menuCategory.update({
+      where: { id },
+      data: input,
+      select: categorySelect,
+    });
+  }
+
+  /** Kategori silinir; içindeki ürünler "Kategorisiz"e düşer. */
+  async deleteCategory(id: string): Promise<{ id: string }> {
+    await this.findCategory(id);
+    await this.prisma.menuCategory.delete({ where: { id } });
+    return { id };
+  }
+
+  async createItem(
+    restaurantId: string,
+    input: MenuItemInput,
+  ): Promise<PanelMenuItem> {
+    const categoryId = input.categoryId ?? null;
+    if (categoryId) await this.ensureCategoryOf(categoryId, restaurantId);
+    return this.prisma.menuItem.create({
+      data: {
+        restaurantId,
+        categoryId,
+        name: input.name,
+        description: input.description ?? null,
+        price: input.price,
+        available: input.available ?? true,
+        sortOrder: input.sortOrder ?? 0,
+      },
+      select: itemSelect,
+    });
+  }
+
+  async updateItem(
+    id: string,
+    input: Partial<MenuItemInput>,
+  ): Promise<PanelMenuItem> {
+    const item = await this.findItem(id);
+    if (input.categoryId)
+      await this.ensureCategoryOf(input.categoryId, item.restaurantId);
+    return this.prisma.menuItem.update({
+      where: { id },
+      data: input,
+      select: itemSelect,
+    });
+  }
+
+  /**
+   * Ürün menüden kaldırılır. Geçmiş siparişlerde adı geçtiği için kayıt
+   * silinmez, arşivlenir.
+   */
+  async deleteItem(id: string): Promise<{ id: string }> {
+    await this.findItem(id);
+    await this.prisma.menuItem.update({
+      where: { id },
+      data: { archivedAt: new Date(), available: false },
+    });
+    return { id };
+  }
+
+  private async findCategory(id: string) {
+    const c = await this.prisma.menuCategory.findUnique({
+      where: { id },
+      select: { id: true, restaurantId: true },
+    });
+    if (!c) throw new NotFoundException('Kategori bulunamadı');
+    return c;
+  }
+
+  private async findItem(id: string) {
+    const item = await this.prisma.menuItem.findFirst({
+      where: { id, archivedAt: null },
+      select: { id: true, restaurantId: true },
+    });
+    if (!item) throw new NotFoundException('Ürün bulunamadı');
+    return item;
+  }
+
+  private async ensureCategoryOf(categoryId: string, restaurantId: string) {
+    const c = await this.findCategory(categoryId).catch(() => null);
+    if (!c || c.restaurantId !== restaurantId)
+      throw new BadRequestException('Kategori bu restorana ait değil');
+  }
+}

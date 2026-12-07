@@ -1,12 +1,8 @@
 import { Body, Controller, Get, Param, Patch, Query } from '@nestjs/common';
-import { LAUNCH_CITY } from '@uff/shared';
-import { z } from 'zod';
+import { LAUNCH_CITY, type RestaurantSettingsInput } from '@uff/shared';
 import { ZodValidationPipe } from '../common/zod-validation.pipe.js';
+import { restaurantSettingsSchema } from './restaurants.schemas.js';
 import { RestaurantsService } from './restaurants.service.js';
-
-const updateRestaurantSchema = z.object({
-  isOpen: z.boolean({ error: 'isOpen true veya false olmalı' }),
-});
 
 // Not: kimlik doğrulama henüz yok. Giriş adımında restoran uçları korunacak.
 @Controller('restaurants')
@@ -23,12 +19,13 @@ export class RestaurantsController {
     return this.restaurants.get(id);
   }
 
+  /** Restoran ayarları (açık/kapalı dahil); gönderilen alanlar güncellenir. */
   @Patch(':id')
   update(
     @Param('id') id: string,
-    @Body(new ZodValidationPipe(updateRestaurantSchema))
-    body: { isOpen: boolean },
+    @Body(new ZodValidationPipe(restaurantSettingsSchema))
+    body: RestaurantSettingsInput,
   ) {
-    return this.restaurants.setOpen(id, body.isOpen);
+    return this.restaurants.updateSettings(id, body);
   }
 }

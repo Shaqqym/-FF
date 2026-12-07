@@ -5,6 +5,7 @@
 import type { Kurus } from './money.js';
 import type { OrderStatus } from './orders.js';
 import type { PaymentMethod } from './payments.js';
+import type { ReportPeriod } from './time.js';
 
 export interface RestaurantSummary {
   id: string;
@@ -14,6 +15,7 @@ export interface RestaurantSummary {
   cuisines: string[];
   imageUrl: string | null;
   address: string;
+  phone: string | null;
   etaMinutes: number;
   minOrderAmount: Kurus;
   deliveryFee: Kurus;
@@ -76,12 +78,83 @@ export interface OrderDto {
   note: string | null;
   createdAt: string;
   updatedAt: string;
-  restaurant: { id: string; name: string };
+  deliveredAt: string | null;
+  restaurant: { id: string; name: string; address: string; phone: string | null };
   items: OrderItemDto[];
 }
 
 export interface UpdateOrderStatusRequest {
   status: OrderStatus;
+}
+
+/** Restoran paneli: menü yönetimi (satıştan kaldırılan ürünler de gelir) */
+export interface PanelMenuItem extends MenuItemDto {
+  categoryId: string | null;
+  sortOrder: number;
+}
+
+export interface PanelMenuCategory {
+  id: string;
+  name: string;
+  sortOrder: number;
+}
+
+export interface PanelMenu {
+  categories: PanelMenuCategory[];
+  items: PanelMenuItem[];
+}
+
+export interface MenuCategoryInput {
+  name: string;
+  sortOrder?: number;
+}
+
+export interface MenuItemInput {
+  name: string;
+  description?: string | null;
+  price: Kurus;
+  categoryId?: string | null;
+  available?: boolean;
+  sortOrder?: number;
+}
+
+/** Restoran ayarları (hepsi isteğe bağlı; gönderilenler güncellenir) */
+export interface RestaurantSettingsInput {
+  name?: string;
+  description?: string | null;
+  address?: string;
+  phone?: string | null;
+  cuisines?: string[];
+  etaMinutes?: number;
+  minOrderAmount?: Kurus;
+  deliveryFee?: Kurus;
+  isOpen?: boolean;
+}
+
+export interface EarningsBucket {
+  /** Gün (YYYY-MM-DD) ya da günlük raporda saat ("14") */
+  key: string;
+  label: string;
+  orderCount: number;
+  total: Kurus;
+}
+
+/** Kazanç raporu: yalnızca teslim edilen siparişler sayılır */
+export interface EarningsReport {
+  period: ReportPeriod;
+  startDate: string;
+  /** Dahil son gün */
+  endDate: string;
+  orderCount: number;
+  /** Müşteriden alınan toplam (ürünler + teslimat) */
+  total: Kurus;
+  subtotal: Kurus;
+  deliveryFee: Kurus;
+  averageOrder: Kurus;
+  byPaymentMethod: { method: PaymentMethod; orderCount: number; total: Kurus }[];
+  cancelledCount: number;
+  rejectedCount: number;
+  buckets: EarningsBucket[];
 }
 
 /** ORDER_STATUS_CHANGED olayının içeriği */
