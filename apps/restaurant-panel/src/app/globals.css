@@ -178,6 +178,9 @@ textarea:focus {
 }
 
 .logo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   font-weight: 900;
   font-size: 1.5rem;
   color: var(--brand);
@@ -1040,6 +1043,19 @@ textarea:focus {
 }
 
 /* --- Giriş / kayıt --- */
+.logo-mark {
+  height: 1.6em;
+  width: auto;
+  flex-shrink: 0;
+}
+
+.auth-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--brand);
+}
+
 .container.auth {
   max-width: 720px;
 }

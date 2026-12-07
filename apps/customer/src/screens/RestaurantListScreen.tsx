@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { FlatList, Pressable, RefreshControl, Text, TextInput, View } from 'react-native';
+import { FlatList, Image, Pressable, RefreshControl, Text, TextInput, View } from 'react-native';
 import {
   LAUNCH_CITY,
   ORDER_STATUS_LABELS_TR,
@@ -71,7 +71,12 @@ export function RestaurantListScreen({
       ListHeaderComponent={
         <View style={{ gap: 10, marginBottom: 4 }}>
           <View>
-            <Text style={{ fontSize: 34, fontWeight: '900', color: colors.brand }}>ÜFF</Text>
+            <Image
+              source={require('../../assets/logo.png')}
+              style={{ width: 96, height: 65, marginLeft: -6 }}
+              resizeMode="contain"
+              accessibilityLabel="ÜFF"
+            />
             <Text style={ui.muted}>
               📍 {LAUNCH_CITY.name} · {openCount} restoran şu an açık
             </Text>

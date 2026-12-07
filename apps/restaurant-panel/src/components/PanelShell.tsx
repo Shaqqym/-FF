@@ -83,7 +83,11 @@ function Layout({ children }: { children: React.ReactNode }) {
   return (
     <div className="shell">
       <aside className="sidebar">
-        <div className="logo">{BRAND}</div>
+        <div className="logo">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/uff-mark.svg" alt="" className="logo-mark" />
+          {BRAND}
+        </div>
         <div className="sidebar-restaurant">
           <strong>{restaurant.name}</strong>
           <span className="muted small">

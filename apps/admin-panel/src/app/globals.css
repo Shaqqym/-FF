@@ -41,3 +41,14 @@ ul {
 .muted {
   color: var(--muted);
 }
+
+.brand-title {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.brand-logo {
+  height: 72px;
+  width: auto;
+}
