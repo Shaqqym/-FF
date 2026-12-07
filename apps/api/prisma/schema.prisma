@@ -1,4 +1,4 @@
-// ÜFF veri modeli: ilk taslak. İş mantığı ve migration'lar sonraki adımda.
+// ÜFF veri modeli.
 // Tutarlar kuruş (Int) cinsindendir.
 
 generator client {
@@ -67,39 +67,70 @@ model User {
 }
 
 model Restaurant {
-  id             String     @id @default(cuid())
+  id             String         @id @default(cuid())
   name           String
-  slug           String     @unique
+  slug           String         @unique
+  description    String?
+  // Mutfak etiketleri, ör. ["Kebap", "Pide"]
+  cuisines       String[]       @default([])
+  imageUrl       String?
+  // Tahmini teslimat süresi (dakika)
+  etaMinutes     Int            @default(35)
   cityId         String
-  city           City       @relation(fields: [cityId], references: [id])
+  city           City           @relation(fields: [cityId], references: [id])
   address        String
+  // Restoranın müşteriye ve fişe yazılacak telefonu
+  phone          String?
   // Konum ve teslimat bölgesi için PostGIS kolonları migration'da eklenecek.
   latitude       Float?
   longitude      Float?
-  minOrderAmount Int        @default(0)
-  deliveryFee    Int        @default(0)
+  minOrderAmount Int            @default(0)
+  deliveryFee    Int            @default(0)
   // Ödeme sağlayıcısındaki alt üye işyeri anahtarı (pazaryeri / bölünmüş ödeme)
   subMerchantKey String?
-  isOpen         Boolean    @default(false)
-  createdAt      DateTime   @default(now())
-  staff          User[]     @relation("RestaurantStaff")
+  isOpen         Boolean        @default(false)
+  createdAt      DateTime       @default(now())
+  staff          User[]         @relation("RestaurantStaff")
+  categories     MenuCategory[]
   menuItems      MenuItem[]
   orders         Order[]
+
+  @@index([cityId])
+}
+
+model MenuCategory {
+  id           String     @id @default(cuid())
+  restaurantId String
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  name         String
+  sortOrder    Int        @default(0)
+  items        MenuItem[]
+
+  @@index([restaurantId])
 }
 
 model MenuItem {
-  id           String      @id @default(cuid())
+  id           String        @id @default(cuid())
   restaurantId String
-  restaurant   Restaurant  @relation(fields: [restaurantId], references: [id])
+  restaurant   Restaurant    @relation(fields: [restaurantId], references: [id])
+  categoryId   String?
+  category     MenuCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
   name         String
   description  String?
   price        Int
-  available    Boolean     @default(true)
+  available    Boolean       @default(true)
+  sortOrder    Int           @default(0)
+  // Silinen ürün: geçmiş siparişlerde kaldığı için kayıt korunur, menüde görünmez
+  archivedAt   DateTime?
   orderItems   OrderItem[]
+
+  @@index([restaurantId])
 }
 
 model Order {
   id              String        @id @default(cuid())
+  // Müşteri ve restoranın konuşurken kullanacağı kısa sipariş numarası
+  code            String        @unique
   customerId      String
   customer        User          @relation(fields: [customerId], references: [id])
   restaurantId    String
@@ -109,19 +140,31 @@ model Order {
   subtotal        Int
   deliveryFee     Int
   total           Int
+  // Sipariş anındaki müşteri bilgileri (kullanıcı profili sonradan değişse de korunur)
+  customerName    String
+  customerPhone   String
   deliveryAddress String
   note            String?
   createdAt       DateTime      @default(now())
   updatedAt       DateTime      @updatedAt
+  // Teslim edildiği an (kazanç raporları bu tarihe göre hesaplanır)
+  deliveredAt     DateTime?
   items           OrderItem[]
+
+  @@index([restaurantId, status])
+  @@index([restaurantId, createdAt])
+  @@index([restaurantId, deliveredAt])
+  @@index([customerId])
 }
 
 model OrderItem {
   id         String   @id @default(cuid())
   orderId    String
-  order      Order    @relation(fields: [orderId], references: [id])
+  order      Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
   menuItemId String
   menuItem   MenuItem @relation(fields: [menuItemId], references: [id])
+  // Sipariş anındaki ürün adı ve fiyatı
+  name       String
   quantity   Int
   unitPrice  Int
 }

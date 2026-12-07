@@ -1,0 +1,179 @@
+/**
+ * API istek ve yanıt tipleri. Müşteri uygulaması, restoran paneli ve API
+ * aynı tipleri kullanır. Tutarlar kuruş cinsindendir.
+ */
+import type { Kurus } from './money.js';
+import type { OrderStatus } from './orders.js';
+import type { PaymentMethod } from './payments.js';
+import type { ReportPeriod } from './time.js';
+
+export interface RestaurantSummary {
+  id: string;
+  name: string;
+  slug: string;
+  description: string | null;
+  cuisines: string[];
+  imageUrl: string | null;
+  address: string;
+  phone: string | null;
+  etaMinutes: number;
+  minOrderAmount: Kurus;
+  deliveryFee: Kurus;
+  isOpen: boolean;
+}
+
+export interface MenuItemDto {
+  id: string;
+  name: string;
+  description: string | null;
+  price: Kurus;
+  available: boolean;
+}
+
+export interface MenuCategoryDto {
+  id: string;
+  name: string;
+  items: MenuItemDto[];
+}
+
+export interface RestaurantDetail extends RestaurantSummary {
+  categories: MenuCategoryDto[];
+}
+
+export interface CreateOrderItem {
+  menuItemId: string;
+  quantity: number;
+}
+
+export interface CreateOrderRequest {
+  restaurantId: string;
+  items: CreateOrderItem[];
+  paymentMethod: PaymentMethod;
+  customerName: string;
+  /** 05XXXXXXXXX biçiminde */
+  customerPhone: string;
+  deliveryAddress: string;
+  note?: string;
+}
+
+export interface OrderItemDto {
+  id: string;
+  menuItemId: string;
+  name: string;
+  quantity: number;
+  unitPrice: Kurus;
+}
+
+export interface OrderDto {
+  id: string;
+  code: string;
+  status: OrderStatus;
+  paymentMethod: PaymentMethod;
+  subtotal: Kurus;
+  deliveryFee: Kurus;
+  total: Kurus;
+  customerName: string;
+  customerPhone: string;
+  deliveryAddress: string;
+  note: string | null;
+  createdAt: string;
+  updatedAt: string;
+  deliveredAt: string | null;
+  restaurant: { id: string; name: string; address: string; phone: string | null };
+  items: OrderItemDto[];
+}
+
+export interface UpdateOrderStatusRequest {
+  status: OrderStatus;
+}
+
+/** Restoran paneli: menü yönetimi (satıştan kaldırılan ürünler de gelir) */
+export interface PanelMenuItem extends MenuItemDto {
+  categoryId: string | null;
+  sortOrder: number;
+}
+
+export interface PanelMenuCategory {
+  id: string;
+  name: string;
+  sortOrder: number;
+}
+
+export interface PanelMenu {
+  categories: PanelMenuCategory[];
+  items: PanelMenuItem[];
+}
+
+export interface MenuCategoryInput {
+  name: string;
+  sortOrder?: number;
+}
+
+export interface MenuItemInput {
+  name: string;
+  description?: string | null;
+  price: Kurus;
+  categoryId?: string | null;
+  available?: boolean;
+  sortOrder?: number;
+}
+
+/** Restoran ayarları (hepsi isteğe bağlı; gönderilenler güncellenir) */
+export interface RestaurantSettingsInput {
+  name?: string;
+  description?: string | null;
+  address?: string;
+  phone?: string | null;
+  cuisines?: string[];
+  etaMinutes?: number;
+  minOrderAmount?: Kurus;
+  deliveryFee?: Kurus;
+  isOpen?: boolean;
+}
+
+export interface EarningsBucket {
+  /** Gün (YYYY-MM-DD) ya da günlük raporda saat ("14") */
+  key: string;
+  label: string;
+  orderCount: number;
+  total: Kurus;
+}
+
+/** Kazanç raporu: yalnızca teslim edilen siparişler sayılır */
+export interface EarningsReport {
+  period: ReportPeriod;
+  startDate: string;
+  /** Dahil son gün */
+  endDate: string;
+  orderCount: number;
+  /** Müşteriden alınan toplam (ürünler + teslimat) */
+  total: Kurus;
+  subtotal: Kurus;
+  deliveryFee: Kurus;
+  averageOrder: Kurus;
+  byPaymentMethod: { method: PaymentMethod; orderCount: number; total: Kurus }[];
+  cancelledCount: number;
+  rejectedCount: number;
+  buckets: EarningsBucket[];
+}
+
+/** ORDER_STATUS_CHANGED olayının içeriği */
+export interface OrderStatusChangedEvent {
+  orderId: string;
+  status: OrderStatus;
+}
+
+/** API hata yanıtı; message her zaman Türkçe ve kullanıcıya gösterilebilir */
+export interface ApiError {
+  statusCode: number;
+  message: string;
+}
+
+/** Türkiye cep telefonu: 05XXXXXXXXX. Boşluk ve +90 önekini temizler. */
+export function normalizeTrPhone(input: string): string | null {
+  const digits = input.replace(/\D/g, '');
+  let local = digits;
+  if (digits.length === 12 && digits.startsWith('90')) local = `0${digits.slice(2)}`;
+  else if (digits.length === 10) local = `0${digits}`;
+  return /^05\d{9}$/.test(local) ? local : null;
+}
