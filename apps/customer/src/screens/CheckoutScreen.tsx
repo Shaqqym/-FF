@@ -17,10 +17,12 @@ import {
   type PaymentMethod,
 } from '@uff/shared';
 import { api } from '../api';
-import type { Cart } from '../cart';
-import { Button, Header } from '../components';
-import { loadCustomer, saveCustomer } from '../storage';
+import { MAX_QUANTITY, type Cart } from '../cart';
+import { Button, Centered, Header, LinkButton } from '../components';
+import { useSession } from '../session';
+import { loadAddresses, loadCustomer, rememberAddress, saveCustomer } from '../storage';
 import { colors, ui } from '../theme';
+import { AuthForm } from './AuthForm';
 
 export function CheckoutScreen({
   cart,
@@ -31,25 +33,75 @@ export function CheckoutScreen({
   onBack: () => void;
   onPlaced: (order: OrderDto) => void;
 }) {
+  const { customer } = useSession();
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [address, setAddress] = useState('');
+  const [addresses, setAddresses] = useState<string[]>([]);
   const [note, setNote] = useState('');
   const [payment, setPayment] = useState<PaymentMethod>(ENABLED_PAYMENT_METHODS[0]!);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [restaurantOpen, setRestaurantOpen] = useState(true);
+
+  const restaurantId = cart.restaurant?.id;
+
+  // Sepet eski olabilir (uygulama kapanıp açıldı): güncel menü ve fiyatlarla eşitle
+  useEffect(() => {
+    if (!restaurantId) return;
+    const before = cart.lines.map((l) => `${l.item.id}:${l.item.price}`).join(',');
+    api
+      .restaurant(restaurantId)
+      .then((detail) => {
+        setRestaurantOpen(detail.isOpen);
+        const items = new Map(detail.categories.flatMap((c) => c.items).map((i) => [i.id, i]));
+        const after = cart.lines
+          .filter((l) => items.get(l.item.id)?.available)
+          .map((l) => `${l.item.id}:${items.get(l.item.id)!.price}`)
+          .join(',');
+        if (after !== before) setNotice('Sepetin restoranın güncel menüsüne göre güncellendi.');
+        cart.sync(detail);
+      })
+      .catch(() => undefined);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [restaurantId]);
 
   useEffect(() => {
-    void loadCustomer().then((c) => {
-      if (!c) return;
-      setName(c.name);
-      setPhone(c.phone);
-      setAddress(c.address);
+    void Promise.all([loadCustomer(), loadAddresses()]).then(([saved, list]) => {
+      setAddresses(list);
+      setAddress((a) => a || list[0] || '');
+      setName((n) => n || customer?.name || saved?.name || '');
+      setPhone((p) => p || customer?.phone || saved?.phone || '');
     });
-  }, []);
+  }, [customer]);
+
+  if (!customer) {
+    return (
+      <View style={ui.screen}>
+        <Header title="Sepetim" onBack={onBack} />
+        <ScrollView contentContainerStyle={{ padding: 16 }} keyboardShouldPersistTaps="handled">
+          <AuthForm intro="Siparişini verebilmek ve takip edebilmek için giriş yap ya da hızlıca hesap oluştur. Sepetin korunur." />
+        </ScrollView>
+      </View>
+    );
+  }
 
   const restaurant = cart.restaurant;
-  if (!restaurant) return null;
+  if (!restaurant || cart.count === 0) {
+    return (
+      <View style={ui.screen}>
+        <Header title="Sepetim" onBack={onBack} />
+        <Centered>
+          <Text style={ui.muted}>{notice ?? 'Sepetin boş.'}</Text>
+          <LinkButton label="Restoranlara dön" onPress={onBack} />
+        </Centered>
+      </View>
+    );
+  }
+
+  const belowMin = cart.subtotal < restaurant.minOrderAmount;
+  const otherAddresses = addresses.filter((a) => a !== address.trim());
 
   async function submit() {
     setError(null);
@@ -70,6 +122,7 @@ export function CheckoutScreen({
         note: note.trim() || undefined,
       });
       await saveCustomer({ name: name.trim(), phone: normalizedPhone, address: address.trim() });
+      await rememberAddress(address.trim());
       onPlaced(order);
     } catch (e) {
       setError((e as Error).message);
@@ -88,14 +141,27 @@ export function CheckoutScreen({
         contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: 40 }}
         keyboardShouldPersistTaps="handled"
       >
-        <View style={[ui.card, { gap: 8 }]}>
+        {notice ? (
+          <Text style={[ui.card, { backgroundColor: colors.brandSoft }]}>{notice}</Text>
+        ) : null}
+
+        <View style={[ui.card, { gap: 10 }]}>
           <Text style={ui.h2}>{restaurant.name}</Text>
           {cart.lines.map((l) => (
-            <View key={l.item.id} style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-              <Text>
-                {l.quantity} × {l.item.name}
+            <View key={l.item.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              <View style={{ flex: 1 }}>
+                <Text>{l.item.name}</Text>
+                <Text style={ui.muted}>{formatTRY(l.item.price * l.quantity)}</Text>
+              </View>
+              <Qty label="−" onPress={() => cart.remove(l.item.id)} />
+              <Text style={{ fontWeight: '700', minWidth: 18, textAlign: 'center' }}>
+                {l.quantity}
               </Text>
-              <Text>{formatTRY(l.item.price * l.quantity)}</Text>
+              <Qty
+                label="+"
+                onPress={() => cart.add(restaurant, l.item)}
+                disabled={l.quantity >= MAX_QUANTITY}
+              />
             </View>
           ))}
           <View style={{ height: 1, backgroundColor: colors.border, marginVertical: 4 }} />
@@ -105,10 +171,39 @@ export function CheckoutScreen({
             value={cart.deliveryFee ? formatTRY(cart.deliveryFee) : 'Ücretsiz'}
           />
           <Row label="Toplam" value={formatTRY(cart.total)} bold />
+          {belowMin ? (
+            <Text style={ui.error}>
+              Minimum sepet tutarı {formatTRY(restaurant.minOrderAmount)}.{' '}
+              {formatTRY(restaurant.minOrderAmount - cart.subtotal)} daha ekle.
+            </Text>
+          ) : null}
         </View>
 
         <View style={{ gap: 8 }}>
-          <Text style={ui.h2}>Teslimat bilgileri</Text>
+          <Text style={ui.h2}>Teslimat adresi</Text>
+          {otherAddresses.length ? (
+            <Text style={ui.muted}>Kayıtlı adreslerinden seç ya da aşağıya yeni adres yaz:</Text>
+          ) : null}
+          {otherAddresses.map((a) => (
+            <Pressable
+              key={a}
+              onPress={() => setAddress(a)}
+              style={[ui.card, { paddingVertical: 10 }]}
+            >
+              <Text numberOfLines={2}>📍 {a}</Text>
+            </Pressable>
+          ))}
+          <TextInput
+            style={[ui.input, { minHeight: 72, textAlignVertical: 'top' }]}
+            placeholder="Açık adres (mahalle, sokak, bina no, daire, tarif)"
+            value={address}
+            onChangeText={setAddress}
+            multiline
+          />
+        </View>
+
+        <View style={{ gap: 8 }}>
+          <Text style={ui.h2}>İletişim</Text>
           <TextInput
             style={ui.input}
             placeholder="Ad soyad"
@@ -125,15 +220,8 @@ export function CheckoutScreen({
             autoComplete="tel"
           />
           <TextInput
-            style={[ui.input, { minHeight: 72, textAlignVertical: 'top' }]}
-            placeholder="Açık adres (mahalle, sokak, bina no, daire, tarif)"
-            value={address}
-            onChangeText={setAddress}
-            multiline
-          />
-          <TextInput
             style={ui.input}
-            placeholder="Restorana not (isteğe bağlı)"
+            placeholder="Restorana not (isteğe bağlı, ör. zil çalışmıyor)"
             value={note}
             onChangeText={setNote}
             maxLength={300}
@@ -141,7 +229,7 @@ export function CheckoutScreen({
         </View>
 
         <View style={{ gap: 8 }}>
-          <Text style={ui.h2}>Ödeme</Text>
+          <Text style={ui.h2}>Ödeme (kapıda)</Text>
           {ENABLED_PAYMENT_METHODS.map((m) => (
             <Pressable
               key={m}
@@ -168,14 +256,48 @@ export function CheckoutScreen({
           <Text style={ui.muted}>Online kartla ödeme yakında.</Text>
         </View>
 
+        {!restaurantOpen ? (
+          <Text style={[ui.error, { fontWeight: '700' }]}>
+            Restoran şu an kapalı, sipariş alınmıyor.
+          </Text>
+        ) : null}
         {error ? <Text style={ui.error}>{error}</Text> : null}
         <Button
           label={`Siparişi ver · ${formatTRY(cart.total)}`}
-          onPress={submit}
+          onPress={() => void submit()}
           loading={submitting}
+          disabled={belowMin || !restaurantOpen}
         />
       </ScrollView>
     </KeyboardAvoidingView>
+  );
+}
+
+function Qty({
+  label,
+  onPress,
+  disabled,
+}: {
+  label: string;
+  onPress: () => void;
+  disabled?: boolean;
+}) {
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      accessibilityLabel={label === '+' ? 'Bir tane daha' : 'Bir tane azalt'}
+      style={{
+        width: 30,
+        height: 30,
+        borderRadius: 15,
+        backgroundColor: disabled ? colors.border : colors.brandSoft,
+        alignItems: 'center',
+        justifyContent: 'center',
+      }}
+    >
+      <Text style={{ fontSize: 18, fontWeight: '700', color: colors.brand }}>{label}</Text>
+    </Pressable>
   );
 }
 

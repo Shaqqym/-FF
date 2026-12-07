@@ -1,5 +1,7 @@
 import {
   normalizeTrPhone,
+  type CustomerLoginRequest,
+  type CustomerSignupRequest,
   PASSWORD_MIN_LENGTH,
   type RestaurantLoginRequest,
   type RestaurantSignupRequest,
@@ -92,3 +94,39 @@ export const loginSchema = z.object({
     .min(1, 'E-posta ya da telefon gerekli'),
   password: z.string({ error: 'Şifre gerekli' }).min(1, 'Şifre gerekli'),
 }) as z.ZodType<RestaurantLoginRequest>;
+
+const mobilePhone = z
+  .string({ error: 'Cep telefonu gerekli' })
+  .transform((v, ctx) => {
+    const phone = normalizeTrPhone(v);
+    if (!phone) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'Cep telefonu 05XX XXX XX XX biçiminde olmalı',
+      });
+      return z.NEVER;
+    }
+    return phone;
+  });
+
+export const customerNameSchema = z
+  .string({ error: 'Ad soyad gerekli' })
+  .trim()
+  .min(2, 'Adınızı yazın')
+  .max(80, 'Ad en fazla 80 karakter olabilir');
+
+export const customerSignupSchema = z.object({
+  name: customerNameSchema,
+  phone: mobilePhone,
+  password,
+}) as unknown as z.ZodType<CustomerSignupRequest>;
+
+export const customerLoginSchema = z.object({
+  phone: z
+    .string({ error: 'Telefon gerekli' })
+    .trim()
+    .min(1, 'Telefon gerekli'),
+  password: z.string({ error: 'Şifre gerekli' }).min(1, 'Şifre gerekli'),
+}) as z.ZodType<CustomerLoginRequest>;
+
+export const customerUpdateSchema = z.object({ name: customerNameSchema });

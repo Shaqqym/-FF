@@ -70,3 +70,123 @@ export function ErrorView({ message, onRetry }: { message: string; onRetry: () =
     </Centered>
   );
 }
+
+export function Chip({
+  label,
+  active,
+  onPress,
+}: {
+  label: string;
+  active?: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      onPress={onPress}
+      style={{
+        paddingHorizontal: 14,
+        paddingVertical: 8,
+        borderRadius: 999,
+        borderWidth: 1,
+        borderColor: active ? colors.brand : colors.border,
+        backgroundColor: active ? colors.brandSoft : colors.card,
+      }}
+    >
+      <Text style={{ color: active ? colors.brand : colors.text, fontWeight: '600' }}>{label}</Text>
+    </Pressable>
+  );
+}
+
+export function LinkButton({ label, onPress }: { label: string; onPress: () => void }) {
+  return (
+    <Pressable onPress={onPress} hitSlop={8} style={{ paddingVertical: 8, alignItems: 'center' }}>
+      <Text style={{ color: colors.brand, fontWeight: '700' }}>{label}</Text>
+    </Pressable>
+  );
+}
+
+export function SecondaryButton({
+  label,
+  onPress,
+  danger,
+  loading,
+}: {
+  label: string;
+  onPress: () => void;
+  danger?: boolean;
+  loading?: boolean;
+}) {
+  const color = danger ? colors.danger : colors.brand;
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={loading}
+      style={[
+        ui.button,
+        { backgroundColor: colors.card, borderWidth: 1, borderColor: color },
+        loading && ui.buttonDisabled,
+      ]}
+    >
+      {loading ? (
+        <ActivityIndicator color={color} />
+      ) : (
+        <Text style={[ui.buttonText, { color }]}>{label}</Text>
+      )}
+    </Pressable>
+  );
+}
+
+export type Tab = 'home' | 'orders' | 'account';
+
+const TABS: { key: Tab; label: string; icon: string }[] = [
+  { key: 'home', label: 'Keşfet', icon: '🍽' },
+  { key: 'orders', label: 'Siparişlerim', icon: '🧾' },
+  { key: 'account', label: 'Hesabım', icon: '👤' },
+];
+
+export function TabBar({
+  tab,
+  onChange,
+  badge,
+}: {
+  tab: Tab;
+  onChange: (t: Tab) => void;
+  /** Siparişlerim sekmesindeki süren sipariş sayısı */
+  badge?: number;
+}) {
+  return (
+    <View
+      style={{
+        flexDirection: 'row',
+        backgroundColor: colors.card,
+        borderTopWidth: 1,
+        borderTopColor: colors.border,
+      }}
+    >
+      {TABS.map((t) => {
+        const active = t.key === tab;
+        return (
+          <Pressable
+            key={t.key}
+            onPress={() => onChange(t.key)}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: active }}
+            style={{ flex: 1, alignItems: 'center', paddingVertical: 8, gap: 2 }}
+          >
+            <Text style={{ fontSize: 20, opacity: active ? 1 : 0.5 }}>{t.icon}</Text>
+            <Text
+              style={{
+                fontSize: 12,
+                fontWeight: active ? '700' : '500',
+                color: active ? colors.brand : colors.muted,
+              }}
+            >
+              {t.label}
+              {t.key === 'orders' && badge ? ` (${badge})` : ''}
+            </Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}

@@ -3,6 +3,7 @@ import {
   Body,
   Controller,
   Get,
+  HttpCode,
   Param,
   Patch,
   Post,
@@ -16,7 +17,12 @@ import {
   type ReportPeriod,
   type UpdateOrderStatusRequest,
 } from '@uff/shared';
-import type { RestaurantAuth } from '../auth/auth.service.js';
+import type { CustomerAuth, RestaurantAuth } from '../auth/auth.service.js';
+import {
+  CurrentCustomer,
+  CustomerAuthGuard,
+  OptionalCustomerAuthGuard,
+} from '../auth/customer-auth.guard.js';
 import {
   assertOwnRestaurant,
   CurrentRestaurant,
@@ -37,8 +43,9 @@ function parseDate(date: string | undefined): string {
   return date;
 }
 
-// Sipariş verme ve takip müşteri uygulaması için açık (müşteri girişi henüz
-// yok). Durum değiştirme, sipariş listeleri ve kazanç panel girişi ister.
+// Sipariş verme ve takip müşteri uygulaması için açık (giriş yapan müşterinin
+// siparişi hesabına bağlanır). Geçmiş ve iptal müşteri girişi; durum
+// değiştirme, sipariş listeleri ve kazanç panel girişi ister.
 @Controller()
 export class OrdersController {
   constructor(
@@ -47,10 +54,25 @@ export class OrdersController {
   ) {}
 
   @Post('orders')
+  @UseGuards(OptionalCustomerAuthGuard)
   create(
+    @CurrentCustomer() customer: CustomerAuth | null,
     @Body(new ZodValidationPipe(createOrderSchema)) body: CreateOrderRequest,
   ) {
-    return this.orders.create(body);
+    return this.orders.create(body, customer?.userId ?? null);
+  }
+
+  @Get('me/orders')
+  @UseGuards(CustomerAuthGuard)
+  myOrders(@CurrentCustomer() customer: CustomerAuth) {
+    return this.orders.listForCustomer(customer.userId);
+  }
+
+  @Post('orders/:id/cancel')
+  @HttpCode(200)
+  @UseGuards(CustomerAuthGuard)
+  cancel(@CurrentCustomer() customer: CustomerAuth, @Param('id') id: string) {
+    return this.orders.cancelByCustomer(id, customer.userId);
   }
 
   @Get('orders/:id')

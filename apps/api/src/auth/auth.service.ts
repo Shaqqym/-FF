@@ -6,6 +6,10 @@ import {
 import {
   LAUNCH_CITY,
   normalizeTrPhone,
+  type CustomerAuthResponse,
+  type CustomerDto,
+  type CustomerLoginRequest,
+  type CustomerSignupRequest,
   type RestaurantAuthResponse,
   type RestaurantLoginRequest,
   type RestaurantSessionDto,
@@ -26,6 +30,11 @@ const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 export interface RestaurantAuth {
   userId: string;
   restaurantId: string;
+}
+
+/** Doğrulanmış müşteri isteğinin sahibi */
+export interface CustomerAuth {
+  userId: string;
 }
 
 const hashToken = (token: string) =>
@@ -87,9 +96,13 @@ export class AuthService {
     if (byEmail)
       throw new ConflictException('Bu e-posta ile kayıtlı bir hesap var');
     // Aynı numarayla daha önce sipariş vermiş müşteri hesabı varsa ona bağlanır
-    if (byPhone && (byPhone.passwordHash || byPhone.restaurantId))
+    if (byPhone?.restaurantId)
       throw new ConflictException(
         'Bu telefonla kayıtlı bir restoran hesabı var',
+      );
+    if (byPhone?.passwordHash)
+      throw new ConflictException(
+        'Bu telefon ÜFF müşteri uygulamasında kayıtlı. Farklı bir cep telefonu yazın.',
       );
 
     const city = await this.prisma.city.upsert({
@@ -197,7 +210,86 @@ export class AuthService {
     return { userId: s.user.id, restaurantId: s.user.restaurantId };
   }
 
-  private async issue(userId: string): Promise<RestaurantAuthResponse> {
+  // ---- Müşteri uygulaması ----
+
+  /**
+   * Müşteri hesabı açar. Aynı numarayla daha önce şifresiz (misafir) sipariş
+   * verilmişse o kayda şifre eklenir, böylece eski siparişler de görünür.
+   */
+  async customerSignup(
+    input: CustomerSignupRequest,
+  ): Promise<CustomerAuthResponse> {
+    const existing = await this.prisma.user.findUnique({
+      where: { phone: input.phone },
+      select: { id: true, passwordHash: true },
+    });
+    if (existing?.passwordHash)
+      throw new ConflictException(
+        'Bu telefonla kayıtlı bir hesap var, giriş yapın',
+      );
+    const passwordHash = await hashPassword(input.password);
+    const user = existing
+      ? await this.prisma.user.update({
+          where: { id: existing.id },
+          data: { name: input.name, passwordHash },
+          select: { id: true },
+        })
+      : await this.prisma.user.create({
+          data: { phone: input.phone, name: input.name, passwordHash },
+          select: { id: true },
+        });
+    return this.issueCustomer(user.id);
+  }
+
+  async customerLogin(
+    input: CustomerLoginRequest,
+  ): Promise<CustomerAuthResponse> {
+    const phone = normalizeTrPhone(input.phone);
+    const user = phone
+      ? await this.prisma.user.findUnique({
+          where: { phone },
+          select: { id: true, passwordHash: true },
+        })
+      : null;
+    if (
+      !user?.passwordHash ||
+      !(await verifyPassword(input.password, user.passwordHash))
+    )
+      throw new UnauthorizedException('Telefon ya da şifre hatalı');
+    return this.issueCustomer(user.id);
+  }
+
+  async customer(userId: string): Promise<CustomerDto> {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { id: true, name: true, phone: true },
+    });
+    if (!user) throw new UnauthorizedException('Oturum geçersiz');
+    return user;
+  }
+
+  async updateCustomerName(userId: string, name: string): Promise<CustomerDto> {
+    return this.prisma.user.update({
+      where: { id: userId },
+      data: { name },
+      select: { id: true, name: true, phone: true },
+    });
+  }
+
+  /** Müşteri token'ını doğrular; geçersizse null. */
+  async verifyCustomer(
+    token: string | undefined | null,
+  ): Promise<CustomerAuth | null> {
+    if (!token) return null;
+    const s = await this.prisma.authSession.findUnique({
+      where: { tokenHash: hashToken(token) },
+      select: { expiresAt: true, userId: true },
+    });
+    if (!s || s.expiresAt < new Date()) return null;
+    return { userId: s.userId };
+  }
+
+  private async newSession(userId: string): Promise<string> {
     const token = randomBytes(32).toString('base64url');
     await this.prisma.authSession.create({
       data: {
@@ -206,6 +298,16 @@ export class AuthService {
         expiresAt: new Date(Date.now() + SESSION_TTL_MS),
       },
     });
+    return token;
+  }
+
+  private async issueCustomer(userId: string): Promise<CustomerAuthResponse> {
+    const token = await this.newSession(userId);
+    return { token, customer: await this.customer(userId) };
+  }
+
+  private async issue(userId: string): Promise<RestaurantAuthResponse> {
+    const token = await this.newSession(userId);
     return { token, ...(await this.session(userId)) };
   }
 

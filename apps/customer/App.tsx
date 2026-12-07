@@ -1,79 +1,180 @@
-import { useEffect, useState } from 'react';
-import { BackHandler, Platform } from 'react-native';
+import { useCallback, useEffect, useState } from 'react';
+import { BackHandler, Platform, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
-import type { RestaurantSummary } from '@uff/shared';
+import { ACTIVE_ORDER_STATUSES, type OrderDto, type RestaurantSummary } from '@uff/shared';
+import { api } from './src/api';
 import { useCart } from './src/cart';
+import { Loading, TabBar, type Tab } from './src/components';
+import { AccountScreen } from './src/screens/AccountScreen';
 import { CheckoutScreen } from './src/screens/CheckoutScreen';
+import { OrdersScreen } from './src/screens/OrdersScreen';
 import { OrderTrackingScreen } from './src/screens/OrderTrackingScreen';
 import { RestaurantListScreen } from './src/screens/RestaurantListScreen';
 import { RestaurantScreen } from './src/screens/RestaurantScreen';
+import { SessionProvider, useSession } from './src/session';
 import { loadLastOrderId, saveLastOrderId } from './src/storage';
 import { colors } from './src/theme';
 
+/** Sekmelerin üstüne açılan ekranlar */
 type Route =
-  | { name: 'home' }
   | { name: 'restaurant'; restaurant: RestaurantSummary }
   | { name: 'checkout' }
   | { name: 'order'; orderId: string };
 
 export default function App() {
+  return (
+    <SafeAreaProvider>
+      <SessionProvider>
+        <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
+          <Main />
+          <StatusBar style="dark" />
+        </SafeAreaView>
+      </SessionProvider>
+    </SafeAreaProvider>
+  );
+}
+
+function Main() {
   const cart = useCart();
+  const session = useSession();
+  const [tab, setTab] = useState<Tab>('home');
   // Basit ekran yığını; uygulama büyüdükçe expo-router'a geçilebilir.
-  const [stack, setStack] = useState<Route[]>([{ name: 'home' }]);
-  const [lastOrderId, setLastOrderId] = useState<string | null>(null);
-  const route = stack[stack.length - 1]!;
+  const [stack, setStack] = useState<Route[]>([]);
+  const route = stack[stack.length - 1];
 
   const push = (r: Route) => setStack((s) => [...s, r]);
-  const back = () => setStack((s) => (s.length > 1 ? s.slice(0, -1) : s));
+  const back = () => setStack((s) => s.slice(0, -1));
+
+  // Siparişlerim: girişli müşterinin siparişleri; girişsizse cihazdaki son sipariş
+  const [orders, setOrders] = useState<OrderDto[] | null>(null);
+  const [ordersError, setOrdersError] = useState<string | null>(null);
+  const [ordersLoading, setOrdersLoading] = useState(false);
+
+  const customerId = session.customer?.id;
+  const reloadOrders = useCallback(() => {
+    setOrdersLoading(true);
+    setOrdersError(null);
+    const load = customerId
+      ? api.myOrders()
+      : loadLastOrderId().then((id) =>
+          id
+            ? api
+                .order(id)
+                .then((o) => [o])
+                .catch(() => [])
+            : [],
+        );
+    load
+      .then(setOrders)
+      .catch((e: Error) => setOrdersError(e.message))
+      .finally(() => setOrdersLoading(false));
+  }, [customerId]);
 
   useEffect(() => {
-    void loadLastOrderId().then(setLastOrderId);
-  }, []);
+    if (!session.ready) return;
+    setOrders(null);
+    reloadOrders();
+  }, [session.ready, reloadOrders]);
+
+  // Sekmeye dönünce tazele (ör. siparişin durumu değişmiş olabilir)
+  useEffect(() => {
+    if (session.ready && !route && (tab === 'orders' || tab === 'home')) reloadOrders();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tab, route?.name]);
 
   useEffect(() => {
     if (Platform.OS !== 'android') return;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (stack.length <= 1) return false;
-      back();
-      return true;
+      if (stack.length) {
+        back();
+        return true;
+      }
+      if (tab !== 'home') {
+        setTab('home');
+        return true;
+      }
+      return false;
     });
     return () => sub.remove();
-  }, [stack.length]);
+  }, [stack.length, tab]);
+
+  /** Eski siparişteki ürünleri güncel fiyatlarla sepete koyup sepete gider */
+  async function reorder(order: OrderDto) {
+    const detail = await api.restaurant(order.restaurant.id);
+    if (!detail.isOpen) throw new Error(`${detail.name} şu an kapalı, sipariş alınmıyor.`);
+    const items = new Map(detail.categories.flatMap((c) => c.items).map((i) => [i.id, i]));
+    const available = order.items.filter((i) => items.get(i.menuItemId)?.available);
+    if (!available.length) throw new Error('Bu siparişteki ürünler artık menüde yok.');
+    const { categories: _c, ...summary } = detail;
+    cart.clear();
+    for (const line of available) cart.add(summary, items.get(line.menuItemId)!, line.quantity);
+    setStack([{ name: 'restaurant', restaurant: summary }, { name: 'checkout' }]);
+  }
+
+  if (!session.ready) return <Loading />;
+
+  const activeOrders = (orders ?? []).filter((o) => ACTIVE_ORDER_STATUSES.includes(o.status));
+
+  if (route) {
+    return route.name === 'restaurant' ? (
+      <RestaurantScreen
+        restaurant={route.restaurant}
+        cart={cart}
+        onBack={back}
+        onCheckout={() => push({ name: 'checkout' })}
+      />
+    ) : route.name === 'checkout' ? (
+      <CheckoutScreen
+        cart={cart}
+        onBack={back}
+        onPlaced={(order) => {
+          cart.clear();
+          void saveLastOrderId(order.id);
+          setOrders((list) => [order, ...(list ?? []).filter((o) => o.id !== order.id)]);
+          // Sipariş verildikten sonra geri tuşu Siparişlerim'e dönsün
+          setTab('orders');
+          setStack([{ name: 'order', orderId: order.id }]);
+        }}
+      />
+    ) : (
+      <OrderTrackingScreen
+        orderId={route.orderId}
+        onBack={back}
+        onReorder={reorder}
+        onChanged={reloadOrders}
+      />
+    );
+  }
 
   return (
-    <SafeAreaProvider>
-      <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
-        {route.name === 'home' ? (
+    <View style={{ flex: 1 }}>
+      <View style={{ flex: 1 }}>
+        {tab === 'home' ? (
           <RestaurantListScreen
             onOpen={(restaurant) => push({ name: 'restaurant', restaurant })}
-            activeOrderId={lastOrderId}
+            activeOrders={activeOrders}
             onOpenOrder={(orderId) => push({ name: 'order', orderId })}
+            cartCount={cart.count}
+            cartRestaurant={cart.restaurant}
+            onOpenCart={() =>
+              cart.restaurant &&
+              setStack([{ name: 'restaurant', restaurant: cart.restaurant }, { name: 'checkout' }])
+            }
           />
-        ) : route.name === 'restaurant' ? (
-          <RestaurantScreen
-            restaurant={route.restaurant}
-            cart={cart}
-            onBack={back}
-            onCheckout={() => push({ name: 'checkout' })}
-          />
-        ) : route.name === 'checkout' ? (
-          <CheckoutScreen
-            cart={cart}
-            onBack={back}
-            onPlaced={(order) => {
-              cart.clear();
-              setLastOrderId(order.id);
-              void saveLastOrderId(order.id);
-              // Sipariş verildikten sonra geri tuşu ana sayfaya dönsün
-              setStack([{ name: 'home' }, { name: 'order', orderId: order.id }]);
-            }}
+        ) : tab === 'orders' ? (
+          <OrdersScreen
+            orders={orders}
+            loading={ordersLoading}
+            error={ordersError}
+            reload={reloadOrders}
+            onOpen={(orderId) => push({ name: 'order', orderId })}
           />
         ) : (
-          <OrderTrackingScreen orderId={route.orderId} onBack={back} />
+          <AccountScreen />
         )}
-        <StatusBar style="dark" />
-      </SafeAreaView>
-    </SafeAreaProvider>
+      </View>
+      <TabBar tab={tab} onChange={setTab} badge={activeOrders.length} />
+    </View>
   );
 }
