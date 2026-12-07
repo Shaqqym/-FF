@@ -49,6 +49,10 @@ pnpm --filter @uff/courier start
 
 Müşteri uygulamasını tarayıcıda denemek için: `pnpm --filter @uff/customer web`.
 
+## Sunucuya yayın
+
+API, veritabanı ve restoran paneli Railway üzerinde yayınlanır. Adım adım rehber: [docs/YAYIN.md](docs/YAYIN.md).
+
 ## Sipariş akışı
 
 1. Müşteri uygulaması restoranları listeler (`GET /api/restaurants?city=isparta`), menüyü açar
