@@ -3,20 +3,24 @@
 Bu rehber API'yi, veritabanını ve ÜFF'LETEN restoran panelini internette, bilgisayarınız
 kapalıyken de çalışacak şekilde yayınlar. Müşteri uygulaması daha sonra bu sunucuya bağlanır.
 
-Sunucuda 3 parça çalışır:
+Yayında 3 parça çalışır:
 
 | Parça | Ne işe yarar | Railway'deki adı |
 |---|---|---|
 | PostgreSQL | Veritabanı | `Postgres` |
 | API (NestJS) | Uygulamanın beyni | `api` |
-| ÜFF'LETEN (Next.js) | Restoran paneli | `panel` |
+| ÜFF'LETEN (Next.js) | Restoran paneli | Vercel (önerilen) veya Railway'de `panel` |
+
+API sürekli açık kalan bir sunucu ister (canlı sipariş bildirimleri WebSocket ile gelir) ve
+veritabanı gerektirir; Vercel buna uygun değil, bu yüzden API ve veritabanı Railway'de.
+Restoran paneli ise Vercel'e çok uygun: daha önce kullandığınız için panel Vercel'de, ücretsiz.
 
 Redis şu an kodda kullanılmadığı için eklenmedi.
 
 ## Maliyet
 
 - **Deneme (Trial):** Kart gerekmeden tek seferlik 5$ kredi verilir. Denemek için yeter.
-- **Hobby:** Aylık 5$. İçinde 5$ kullanım hakkı var. Bu üç parça az trafikte genelde bu sınırda kalır.
+- **Hobby:** Aylık 5$. İçinde 5$ kullanım hakkı var. API ve veritabanı az trafikte genelde bu sınırda kalır.
   Trafik artarsa ödeme kullanım kadar artar.
 
 ## Adım adım
@@ -48,7 +52,21 @@ RESTAURANT_COMMISSION_PERCENT=10
 3. Size `https://api-xxxx.up.railway.app` gibi bir adres verilir. Tarayıcıda sonuna `/health` ekleyip açın.
    `"database":"up"` görüyorsanız API ve veritabanı çalışıyor demektir.
 
-### 5. Restoran panelini ekleyin
+### 5. Restoran panelini Vercel'e ekleyin (önerilen)
+1. https://vercel.com → GitHub hesabınızla girin → **Add New…** → **Project**.
+2. **Shaqqym/-FF** deposunun yanındaki **Import**'a basın.
+3. **Root Directory** satırında **Edit** → `apps/restaurant-panel` seçin → **Continue**.
+   Framework olarak **Next.js** kendiliğinden seçilir.
+4. **Environment Variables** bölümünü açın:
+   - Key: `NEXT_PUBLIC_API_URL`
+   - Value: 4. adımdaki API adresi (ör. `https://api-xxxx.up.railway.app`, sonunda `/` olmadan)
+5. **Deploy**'a basın. Bitince verilen adresi açın: ÜFF'LETEN giriş ekranı gelmeli.
+   Örnek restoran girişi: `<restoran-slug>@ornek.uff` / `ornek1234`.
+
+Not: Vercel'in ücretsiz Hobby planı kişisel/ticari olmayan kullanım içindir. Gerçek restoranlarla
+para kazanmaya başlayınca Pro plana (aylık 20$) geçmek gerekir ya da panel aşağıdaki gibi Railway'e taşınır.
+
+### 5b. (Vercel yerine) Restoran panelini Railway'e ekleyin
 1. Proje ekranında **+ Create** → **GitHub Repo** → yine **Shaqqym/-FF**.
 2. Yeni kutucuğun adını **Settings**'ten `panel` yapın.
 3. **Variables** → **Raw Editor** → yapıştırın:
