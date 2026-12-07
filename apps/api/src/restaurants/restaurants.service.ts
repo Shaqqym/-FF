@@ -6,7 +6,7 @@ import type {
 } from '@uff/shared';
 import { PrismaService } from '../prisma/prisma.service.js';
 
-const summarySelect = {
+export const summarySelect = {
   id: true,
   name: true,
   slug: true,

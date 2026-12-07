@@ -9,9 +9,10 @@ import {
   trDateKey,
   type OrderDto,
   type OrderStatusChangedEvent,
+  type RestaurantSessionDto,
   type RestaurantSummary,
 } from "@uff/shared";
-import { API_URL, api } from "@/lib/api";
+import { API_URL, api, session } from "@/lib/api";
 import { playNewOrderSound } from "@/lib/alert";
 import { BRAND } from "@/lib/format";
 
@@ -21,7 +22,10 @@ const byCreated = (a: OrderDto, b: OrderDto) => a.createdAt.localeCompare(b.crea
 interface PanelState {
   restaurant: RestaurantSummary;
   setRestaurant: (r: RestaurantSummary) => void;
-  switchRestaurant: () => void;
+  /** Kayıtta kabul edilen komisyon yüzdesi */
+  commissionPercent: number | null;
+  owner: RestaurantSessionDto["owner"];
+  logout: () => void;
   connected: boolean;
   /** Süren siparişler (en eski önce) */
   active: OrderDto[];
@@ -48,14 +52,15 @@ export function usePanel(): PanelState {
 }
 
 export function PanelProvider({
-  restaurant: initial,
-  onSwitch,
+  account,
+  onLogout,
   children,
 }: {
-  restaurant: RestaurantSummary;
-  onSwitch: () => void;
+  account: RestaurantSessionDto;
+  onLogout: () => void;
   children: React.ReactNode;
 }) {
+  const initial = account.restaurant;
   const [restaurant, setRestaurant] = useState(initial);
   const [active, setActive] = useState<OrderDto[]>([]);
   const [todayClosed, setTodayClosed] = useState<OrderDto[]>([]);
@@ -101,7 +106,7 @@ export function PanelProvider({
     const socket = io(`${API_URL}/orders`, { transports: ["websocket"] });
     socket.on("connect", () => {
       setConnected(true);
-      socket.emit("join:restaurant", initial.id);
+      socket.emit("join:restaurant", { token: session.get() });
       void refresh(); // bağlantı koptuysa arada kaçan siparişleri al
     });
     socket.on("disconnect", () => setConnected(false));
@@ -179,7 +184,9 @@ export function PanelProvider({
       value={{
         restaurant,
         setRestaurant,
-        switchRestaurant: onSwitch,
+        commissionPercent: account.commissionPercent,
+        owner: account.owner,
+        logout: onLogout,
         connected,
         active,
         todayClosed,

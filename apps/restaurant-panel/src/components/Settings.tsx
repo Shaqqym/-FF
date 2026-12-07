@@ -8,7 +8,7 @@ import { usePanel } from "./PanelProvider";
 
 /** Restoran ayarları: bilgiler, teslimat koşulları, açık/kapalı. */
 export function Settings() {
-  const { restaurant, setRestaurant, switchRestaurant } = usePanel();
+  const { restaurant, setRestaurant, owner, commissionPercent, logout } = usePanel();
   const [form, setForm] = useState(() => ({
     name: restaurant.name,
     description: restaurant.description ?? "",
@@ -133,10 +133,13 @@ export function Settings() {
       </form>
 
       <section className="card">
-        <h2>Panel</h2>
-        <p className="muted">Giriş sistemi gelene kadar panel, seçtiğin restoran için açılır.</p>
-        <button className="link" onClick={switchRestaurant}>
-          Başka bir restoran seç
+        <h2>Hesap</h2>
+        <p className="muted">
+          {owner.name ?? "Yetkili"} · {owner.email ?? owner.phone}
+          {commissionPercent !== null ? ` · Komisyon oranı %${commissionPercent.toLocaleString("tr-TR")}` : ""}
+        </p>
+        <button className="link" onClick={logout}>
+          Çıkış yap
         </button>
       </section>
     </>

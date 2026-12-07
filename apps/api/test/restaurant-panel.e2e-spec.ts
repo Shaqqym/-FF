@@ -32,6 +32,8 @@ describe.skipIf(!dbReady)('Restoran paneli (e2e)', () => {
   let app: INestApplication;
   let baseUrl: string;
   let restaurant: RestaurantDetail;
+  /** Restoranın deneme hesabıyla giriş yapılmış istemci */
+  let panel: ReturnType<typeof request.agent>;
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({
@@ -46,6 +48,13 @@ describe.skipIf(!dbReady)('Restoran paneli (e2e)', () => {
     restaurant = (
       await request(baseUrl).get(`/api/restaurants/${open.id}`).expect(200)
     ).body;
+    const login = await request(baseUrl)
+      .post('/api/auth/restaurant/login')
+      .send({ login: `${open.slug}@ornek.uff`, password: 'ornek1234' })
+      .expect(200);
+    panel = request
+      .agent(baseUrl)
+      .set('Authorization', `Bearer ${login.body.token as string}`);
   });
 
   afterAll(async () => {
@@ -75,12 +84,12 @@ describe.skipIf(!dbReady)('Restoran paneli (e2e)', () => {
   }
 
   const setStatus = (id: string, status: string) =>
-    request(baseUrl).patch(`/api/orders/${id}/status`).send({ status });
+    panel.patch(`/api/orders/${id}/status`).send({ status });
 
   it('onaylanan sipariş doğrudan hazırlanır, teslim edilince kazanca ve geçmişe girer', async () => {
     const today = trDateKey();
     const before = (
-      await request(baseUrl)
+      await panel
         .get(`/api/restaurants/${restaurant.id}/earnings?period=day`)
         .expect(200)
     ).body as EarningsReport;
@@ -94,7 +103,7 @@ describe.skipIf(!dbReady)('Restoran paneli (e2e)', () => {
     expect(delivered.deliveredAt).not.toBeNull();
 
     const history = (
-      await request(baseUrl)
+      await panel
         .get(
           `/api/restaurants/${restaurant.id}/orders?scope=history&date=${today}`,
         )
@@ -104,7 +113,7 @@ describe.skipIf(!dbReady)('Restoran paneli (e2e)', () => {
 
     for (const period of ['day', 'week', 'month']) {
       const after = (
-        await request(baseUrl)
+        await panel
           .get(`/api/restaurants/${restaurant.id}/earnings?period=${period}`)
           .expect(200)
       ).body as EarningsReport;
@@ -116,7 +125,7 @@ describe.skipIf(!dbReady)('Restoran paneli (e2e)', () => {
       }
     }
 
-    await request(baseUrl)
+    await panel
       .get(`/api/restaurants/${restaurant.id}/earnings?date=07-12-2026`)
       .expect(400);
   });
@@ -124,20 +133,20 @@ describe.skipIf(!dbReady)('Restoran paneli (e2e)', () => {
   it('menü: kategori ve ürün eklenir, düzenlenir, silinir', async () => {
     const base = `/api/restaurants/${restaurant.id}/menu`;
     const cat = (
-      await request(baseUrl)
+      await panel
         .post(`${base}/categories`)
         .send({ name: 'Test Tatlılar' })
         .expect(201)
     ).body as PanelMenuCategory;
 
-    const bad = await request(baseUrl)
+    const bad = await panel
       .post(`${base}/items`)
       .send({ name: '', price: 100 })
       .expect(400);
     expect(bad.body.message).toBe('Ürün adı gerekli');
 
     const item = (
-      await request(baseUrl)
+      await panel
         .post(`${base}/items`)
         .send({ name: 'Test Künefe', price: 18000, categoryId: cat.id })
         .expect(201)
@@ -145,19 +154,19 @@ describe.skipIf(!dbReady)('Restoran paneli (e2e)', () => {
     expect(item.available).toBe(true);
 
     const updated = (
-      await request(baseUrl)
+      await panel
         .patch(`/api/menu/items/${item.id}`)
         .send({ price: 19000, available: false })
         .expect(200)
     ).body as PanelMenuItem;
     expect(updated).toMatchObject({ price: 19000, available: false });
 
-    let menu = (await request(baseUrl).get(base).expect(200)).body as PanelMenu;
+    let menu = (await panel.get(base).expect(200)).body as PanelMenu;
     expect(menu.items.find((i) => i.id === item.id)?.available).toBe(false);
 
-    await request(baseUrl).delete(`/api/menu/items/${item.id}`).expect(200);
-    await request(baseUrl).delete(`/api/menu/categories/${cat.id}`).expect(200);
-    menu = (await request(baseUrl).get(base).expect(200)).body as PanelMenu;
+    await panel.delete(`/api/menu/items/${item.id}`).expect(200);
+    await panel.delete(`/api/menu/categories/${cat.id}`).expect(200);
+    menu = (await panel.get(base).expect(200)).body as PanelMenu;
     expect(menu.items.some((i) => i.id === item.id)).toBe(false);
     expect(menu.categories.some((c) => c.id === cat.id)).toBe(false);
   });
@@ -166,7 +175,7 @@ describe.skipIf(!dbReady)('Restoran paneli (e2e)', () => {
     const original = restaurant;
     try {
       const res = (
-        await request(baseUrl)
+        await panel
           .patch(`/api/restaurants/${restaurant.id}`)
           .send({ phone: '0246 123 45 67', etaMinutes: 40, deliveryFee: 2500 })
           .expect(200)
@@ -178,12 +187,12 @@ describe.skipIf(!dbReady)('Restoran paneli (e2e)', () => {
         name: original.name,
         description: original.description,
       });
-      await request(baseUrl)
+      await panel
         .patch(`/api/restaurants/${restaurant.id}`)
         .send({ etaMinutes: 1 })
         .expect(400);
     } finally {
-      await request(baseUrl)
+      await panel
         .patch(`/api/restaurants/${restaurant.id}`)
         .send({
           phone: original.phone,

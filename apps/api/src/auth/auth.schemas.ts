@@ -1,0 +1,94 @@
+import {
+  normalizeTrPhone,
+  PASSWORD_MIN_LENGTH,
+  type RestaurantLoginRequest,
+  type RestaurantSignupRequest,
+} from '@uff/shared';
+import { z } from 'zod';
+
+const password = z
+  .string({ error: 'Şifre gerekli' })
+  .min(
+    PASSWORD_MIN_LENGTH,
+    `Şifre en az ${PASSWORD_MIN_LENGTH} karakter olmalı`,
+  )
+  .max(100, 'Şifre en fazla 100 karakter olabilir');
+
+/** Cep telefonu ya da sabit hat (0XXX XXX XX XX) */
+export function normalizeAnyTrPhone(v: string): string | null {
+  const digits = v.replace(/\D/g, '');
+  return (
+    normalizeTrPhone(v) ??
+    (/^0\d{10}$/.test(digits) ? digits : null) ??
+    (/^\d{10}$/.test(digits) ? `0${digits}` : null)
+  );
+}
+
+export const signupSchema = z.object({
+  ownerName: z
+    .string({ error: 'Ad soyad gerekli' })
+    .trim()
+    .min(3, 'Ad soyadınızı yazın')
+    .max(80),
+  ownerPhone: z
+    .string({ error: 'Cep telefonu gerekli' })
+    .transform((v, ctx) => {
+      const phone = normalizeTrPhone(v);
+      if (!phone) {
+        ctx.addIssue({
+          code: 'custom',
+          message: 'Cep telefonu 05XX XXX XX XX biçiminde olmalı',
+        });
+        return z.NEVER;
+      }
+      return phone;
+    }),
+  email: z
+    .string({ error: 'E-posta gerekli' })
+    .trim()
+    .toLowerCase()
+    .pipe(z.email('Geçerli bir e-posta adresi yazın')),
+  password,
+  restaurantName: z
+    .string({ error: 'Restoran adı gerekli' })
+    .trim()
+    .min(2, 'Restoran adı en az 2 karakter olmalı')
+    .max(80),
+  address: z
+    .string({ error: 'Adres gerekli' })
+    .trim()
+    .min(10, 'Adresi biraz daha ayrıntılı yazın')
+    .max(300),
+  restaurantPhone: z
+    .string()
+    .trim()
+    .nullish()
+    .transform((v, ctx) => {
+      if (!v) return null;
+      const phone = normalizeAnyTrPhone(v);
+      if (!phone) {
+        ctx.addIssue({
+          code: 'custom',
+          message: 'Restoran telefonu 0XXX XXX XX XX biçiminde olmalı',
+        });
+        return z.NEVER;
+      }
+      return phone;
+    }),
+  cuisines: z
+    .array(z.string().trim().min(1).max(30))
+    .max(10, 'En fazla 10 mutfak etiketi eklenebilir')
+    .optional(),
+  acceptTerms: z.literal(true, {
+    error: 'Devam etmek için komisyon ve şartları kabul etmelisiniz',
+  }),
+  termsVersion: z.string({ error: 'Şartlar sürümü eksik' }).min(1),
+}) as unknown as z.ZodType<RestaurantSignupRequest>;
+
+export const loginSchema = z.object({
+  login: z
+    .string({ error: 'E-posta ya da telefon gerekli' })
+    .trim()
+    .min(1, 'E-posta ya da telefon gerekli'),
+  password: z.string({ error: 'Şifre gerekli' }).min(1, 'Şifre gerekli'),
+}) as z.ZodType<RestaurantLoginRequest>;

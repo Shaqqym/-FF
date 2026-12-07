@@ -212,12 +212,18 @@ export class OrdersService {
     return buildEarningsReport(period, range, delivered, closed);
   }
 
-  async updateStatus(id: string, status: OrderStatus): Promise<OrderDto> {
+  /** Restoran siparişini ilerletir; başka restoranın siparişi "bulunamadı" sayılır. */
+  async updateStatus(
+    id: string,
+    status: OrderStatus,
+    restaurantId: string,
+  ): Promise<OrderDto> {
     const current = await this.prisma.order.findUnique({
       where: { id },
-      select: { status: true },
+      select: { status: true, restaurantId: true },
     });
-    if (!current) throw new NotFoundException('Sipariş bulunamadı');
+    if (!current || current.restaurantId !== restaurantId)
+      throw new NotFoundException('Sipariş bulunamadı');
     if (!canRestaurantTransition(current.status, status)) {
       throw new BadRequestException(
         `"${ORDER_STATUS_LABELS_TR[current.status]}" durumundaki sipariş "${ORDER_STATUS_LABELS_TR[status]}" yapılamaz`,

@@ -2,11 +2,17 @@
  * Geliştirme için örnek veri: Isparta, ilçeleri ve birkaç hayali restoran.
  * Tekrar çalıştırılabilir (aynı slug'lı kayıtları günceller).
  *   pnpm --filter @uff/api db:seed
+ *
+ * Her örnek restoran için panele girilebilen bir deneme hesabı da açılır:
+ *   E-posta: <restoran-slug>@ornek.uff   Şifre: ornek1234
  */
 import 'dotenv/config';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { LAUNCH_CITY } from '@uff/shared';
-import { PrismaClient } from '../src/generated/prisma/client.js';
+import { PrismaClient, UserRole } from '../src/generated/prisma/client.js';
+import { hashPassword } from '../src/auth/password.js';
+
+const DEMO_PASSWORD = 'ornek1234';
 
 const prisma = new PrismaClient({
   adapter: new PrismaPg({
@@ -221,12 +227,30 @@ async function main() {
     });
   }
 
-  for (const r of RESTAURANTS) {
+  const passwordHash = await hashPassword(DEMO_PASSWORD);
+  for (const [ri, r] of RESTAURANTS.entries()) {
     const { menu, minOrderAmount, deliveryFee, ...fields } = r;
     const restaurant = await prisma.restaurant.upsert({
       where: { slug: r.slug },
       create: { ...fields, minOrderAmount, deliveryFee, cityId: city.id },
       update: { ...fields, minOrderAmount, deliveryFee },
+    });
+
+    // Deneme panel hesabı
+    const owner = {
+      name: `${r.name} (deneme)`,
+      role: UserRole.RESTAURANT_OWNER,
+      passwordHash,
+      restaurantId: restaurant.id,
+    };
+    await prisma.user.upsert({
+      where: { email: `${r.slug}@ornek.uff` },
+      create: {
+        ...owner,
+        email: `${r.slug}@ornek.uff`,
+        phone: `0555000${String(ri + 1).padStart(4, '0')}`,
+      },
+      update: owner,
     });
 
     // Menüyü baştan kur. Siparişi olan restoranın menüsüne dokunulmaz.
@@ -262,6 +286,9 @@ async function main() {
 
   console.log(
     `Örnek veri hazır: ${RESTAURANTS.length} restoran (${city.name})`,
+  );
+  console.log(
+    `Panel deneme girişi: <restoran-slug>@ornek.uff / ${DEMO_PASSWORD} (ör. ${RESTAURANTS[0]!.slug}@ornek.uff)`,
   );
 }
 

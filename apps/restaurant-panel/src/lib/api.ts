@@ -8,24 +8,53 @@ import type {
   PanelMenuCategory,
   PanelMenuItem,
   ReportPeriod,
+  RestaurantAuthResponse,
+  RestaurantLoginRequest,
+  RestaurantSessionDto,
   RestaurantSettingsInput,
+  RestaurantSignupRequest,
   RestaurantSummary,
+  RestaurantTerms,
 } from "@uff/shared";
 
 export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3000";
 
+const TOKEN_KEY = "uff:panelToken";
+
+/** Panel oturum token'ı (tarayıcıda saklanır). */
+export const session = {
+  get: () => (typeof window === "undefined" ? null : localStorage.getItem(TOKEN_KEY)),
+  set: (token: string) => localStorage.setItem(TOKEN_KEY, token),
+  clear: () => localStorage.removeItem(TOKEN_KEY),
+};
+
+/** Oturum düştüğünde (401) çağrılır; panel giriş ekranına döner. */
+let onUnauthorized: (() => void) | null = null;
+export function setUnauthorizedHandler(fn: (() => void) | null) {
+  onUnauthorized = fn;
+}
+
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
+  const token = session.get();
   let res: Response;
   try {
     res = await fetch(`${API_URL}/api${path}`, {
       ...init,
-      headers: { "Content-Type": "application/json", ...init?.headers },
+      headers: {
+        "Content-Type": "application/json",
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...init?.headers,
+      },
       cache: "no-store",
     });
   } catch {
     throw new Error("Sunucuya ulaşılamadı");
   }
   const body = await res.json().catch(() => null);
+  if (res.status === 401 && token && !path.startsWith("/auth/restaurant/login")) {
+    session.clear();
+    onUnauthorized?.();
+  }
   if (!res.ok) throw new Error(typeof body?.message === "string" ? body.message : "Bir şeyler ters gitti");
   return body as T;
 }
@@ -33,7 +62,14 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
 const json = (method: string, body: unknown): RequestInit => ({ method, body: JSON.stringify(body) });
 
 export const api = {
-  restaurants: () => call<RestaurantSummary[]>("/restaurants"),
+  terms: () => call<RestaurantTerms>("/auth/restaurant/terms"),
+  signup: (input: RestaurantSignupRequest) =>
+    call<RestaurantAuthResponse>("/auth/restaurant/signup", json("POST", input)),
+  login: (input: RestaurantLoginRequest) =>
+    call<RestaurantAuthResponse>("/auth/restaurant/login", json("POST", input)),
+  me: () => call<RestaurantSessionDto>("/auth/restaurant/me"),
+  logout: () => call<{ ok: true }>("/auth/restaurant/logout", { method: "POST" }),
+
   restaurant: (id: string) => call<RestaurantSummary>(`/restaurants/${id}`),
   updateSettings: (id: string, input: RestaurantSettingsInput) =>
     call<RestaurantSummary>(`/restaurants/${id}`, json("PATCH", input)),

@@ -3,42 +3,43 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { OrderStatus, type RestaurantSummary } from "@uff/shared";
-import { api } from "@/lib/api";
+import { OrderStatus, type RestaurantSessionDto } from "@uff/shared";
+import { api, session, setUnauthorizedHandler } from "@/lib/api";
 import { BRAND } from "@/lib/format";
+import { AuthScreen } from "./AuthScreen";
 import { OrderDetail } from "./OrderDetail";
 import { PanelProvider, usePanel } from "./PanelProvider";
-import { RestaurantPicker } from "./RestaurantPicker";
 
-const STORAGE_KEY = "uff:restaurantId";
-
-/** Giriş sistemi gelene kadar: restoran seçimi tarayıcıda saklanır. */
+/** Oturum yoksa giriş/kayıt ekranı, varsa panel. */
 export function PanelShell({ children }: { children: React.ReactNode }) {
-  const [restaurant, setRestaurant] = useState<RestaurantSummary | null>(null);
+  const [account, setAccount] = useState<RestaurantSessionDto | null>(null);
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    const saved = localStorage.getItem(STORAGE_KEY);
-    const load = saved
-      ? api.restaurant(saved).catch(() => {
-          localStorage.removeItem(STORAGE_KEY);
+    // Eski sürümün "seçili restoran" kaydı artık kullanılmıyor
+    localStorage.removeItem("uff:restaurantId");
+    setUnauthorizedHandler(() => setAccount(null));
+    const load = session.get()
+      ? api.me().catch(() => {
+          session.clear();
           return null;
         })
       : Promise.resolve(null);
-    void load.then((r) => {
-      setRestaurant(r);
+    void load.then((a) => {
+      setAccount(a);
       setReady(true);
     });
+    return () => setUnauthorizedHandler(null);
   }, []);
 
   if (!ready) return <main className="container narrow muted">Yükleniyor…</main>;
 
-  if (!restaurant) {
+  if (!account) {
     return (
-      <RestaurantPicker
-        onPick={(r) => {
-          localStorage.setItem(STORAGE_KEY, r.id);
-          setRestaurant(r);
+      <AuthScreen
+        onAuthed={({ token, ...a }) => {
+          session.set(token);
+          setAccount(a);
         }}
       />
     );
@@ -46,11 +47,11 @@ export function PanelShell({ children }: { children: React.ReactNode }) {
 
   return (
     <PanelProvider
-      key={restaurant.id}
-      restaurant={restaurant}
-      onSwitch={() => {
-        localStorage.removeItem(STORAGE_KEY);
-        setRestaurant(null);
+      key={account.restaurant.id}
+      account={account}
+      onLogout={() => {
+        void api.logout().catch(() => undefined).finally(session.clear);
+        setAccount(null);
       }}
     >
       <Layout>{children}</Layout>
@@ -67,7 +68,7 @@ const NAV = [
 ] as const;
 
 function Layout({ children }: { children: React.ReactNode }) {
-  const { restaurant, setRestaurant, connected, active, error, setError, selected, openOrder } = usePanel();
+  const { restaurant, setRestaurant, logout, connected, active, error, setError, selected, openOrder } = usePanel();
   const pathname = usePathname();
   const pending = active.filter((o) => o.status === OrderStatus.PENDING).length;
 
@@ -88,6 +89,9 @@ function Layout({ children }: { children: React.ReactNode }) {
           <span className="muted small">
             <span className={`dot ${connected ? "on" : "off"}`} /> {connected ? "Canlı bağlantı açık" : "Bağlanıyor…"}
           </span>
+          <button className="link logout" onClick={logout}>
+            Çıkış yap
+          </button>
         </div>
         <nav>
           {NAV.map((item) => (
