@@ -7,6 +7,7 @@ import {
 import {
   ACTIVE_ORDER_STATUSES,
   ORDER_STATUS_LABELS_TR,
+  canCustomerCancel,
   canRestaurantTransition,
   type CreateOrderRequest,
   type OrderDto,
@@ -54,7 +55,14 @@ export class OrdersService {
     private readonly gateway: OrdersGateway,
   ) {}
 
-  async create(input: CreateOrderRequest): Promise<OrderDto> {
+  /**
+   * Siparişi oluşturur. Müşteri giriş yaptıysa sipariş hesabına bağlanır;
+   * yapmadıysa (eski sürüm uygulama) telefon numarasıyla tanınır.
+   */
+  async create(
+    input: CreateOrderRequest,
+    customerUserId: string | null = null,
+  ): Promise<OrderDto> {
     const restaurant = await this.prisma.restaurant.findUnique({
       where: { id: input.restaurantId },
       select: {
@@ -88,13 +96,14 @@ export class OrdersService {
       throw e;
     }
 
-    // Giriş (SMS doğrulama) gelene kadar müşteri telefon numarasıyla tanınır.
-    const customer = await this.prisma.user.upsert({
-      where: { phone: input.customerPhone },
-      create: { phone: input.customerPhone, name: input.customerName },
-      update: {},
-      select: { id: true },
-    });
+    const customer = customerUserId
+      ? { id: customerUserId }
+      : await this.prisma.user.upsert({
+          where: { phone: input.customerPhone },
+          create: { phone: input.customerPhone, name: input.customerName },
+          update: {},
+          select: { id: true },
+        });
 
     let order: OrderRow | undefined;
     for (let attempt = 0; !order; attempt++) {
@@ -138,6 +147,42 @@ export class OrdersService {
     });
     if (!order) throw new NotFoundException('Sipariş bulunamadı');
     return toDto(order);
+  }
+
+  /** Müşterinin siparişleri, en yenisi önce. */
+  async listForCustomer(customerId: string): Promise<OrderDto[]> {
+    const orders = await this.prisma.order.findMany({
+      where: { customerId },
+      include: orderInclude,
+      orderBy: { createdAt: 'desc' },
+      take: 100,
+    });
+    return orders.map(toDto);
+  }
+
+  /** Müşteri, restoran onaylamadan siparişini iptal eder. */
+  async cancelByCustomer(id: string, customerId: string): Promise<OrderDto> {
+    const current = await this.prisma.order.findUnique({
+      where: { id },
+      select: { status: true, customerId: true },
+    });
+    if (!current || current.customerId !== customerId)
+      throw new NotFoundException('Sipariş bulunamadı');
+    if (!canCustomerCancel(current.status))
+      throw new BadRequestException(
+        'Restoran siparişi onayladı, artık uygulamadan iptal edilemez. Restoranı arayın.',
+      );
+    const { count } = await this.prisma.order.updateMany({
+      where: { id, status: current.status },
+      data: { status: 'CANCELLED' },
+    });
+    if (count === 0)
+      throw new BadRequestException(
+        'Restoran siparişi az önce onayladı, artık uygulamadan iptal edilemez.',
+      );
+    const dto = await this.get(id);
+    this.gateway.emitStatusChanged(dto.id, dto.restaurant.id, dto.status);
+    return dto;
   }
 
   /**

@@ -55,3 +55,31 @@ export interface RestaurantAuthResponse extends RestaurantSessionDto {
 }
 
 export const PASSWORD_MIN_LENGTH = 8;
+
+/**
+ * Müşteri uygulaması hesabı: telefon + şifre.
+ * SMS doğrulaması eklenene kadar telefon numarası doğrulanmaz.
+ */
+export interface CustomerSignupRequest {
+  name: string;
+  /** 05XXXXXXXXX */
+  phone: string;
+  password: string;
+}
+
+export interface CustomerLoginRequest {
+  phone: string;
+  password: string;
+}
+
+export interface CustomerDto {
+  id: string;
+  name: string | null;
+  phone: string;
+}
+
+export interface CustomerAuthResponse {
+  /** Uygulama bu token'ı `Authorization: Bearer <token>` olarak gönderir */
+  token: string;
+  customer: CustomerDto;
+}

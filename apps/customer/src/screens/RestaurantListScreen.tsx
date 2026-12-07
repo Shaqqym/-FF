@@ -1,51 +1,136 @@
-import { FlatList, Pressable, RefreshControl, Text, View } from 'react-native';
-import { LAUNCH_CITY, formatTRY, type RestaurantSummary } from '@uff/shared';
+import { useMemo, useState } from 'react';
+import { FlatList, Pressable, RefreshControl, Text, TextInput, View } from 'react-native';
+import {
+  LAUNCH_CITY,
+  ORDER_STATUS_LABELS_TR,
+  formatTRY,
+  type OrderDto,
+  type RestaurantSummary,
+} from '@uff/shared';
 import { api } from '../api';
-import { ErrorView, Loading } from '../components';
+import { Chip, ErrorView, Loading } from '../components';
 import { colors, ui } from '../theme';
 import { useAsync } from '../useAsync';
 
+/** Türkçe büyük/küçük harf ve aksan farkını yok sayan arama anahtarı */
+const fold = (s: string) =>
+  s
+    .toLocaleLowerCase('tr-TR')
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .replace(/ı/g, 'i');
+
 export function RestaurantListScreen({
   onOpen,
-  activeOrderId,
+  activeOrders,
   onOpenOrder,
+  cartCount,
+  cartRestaurant,
+  onOpenCart,
 }: {
   onOpen: (r: RestaurantSummary) => void;
-  activeOrderId: string | null;
+  /** Süren siparişler (girişsizse son verilen sipariş) */
+  activeOrders: OrderDto[];
   onOpenOrder: (id: string) => void;
+  cartCount: number;
+  cartRestaurant: RestaurantSummary | null;
+  onOpenCart: () => void;
 }) {
   const { data, error, loading, reload } = useAsync(() => api.restaurants(LAUNCH_CITY.slug), []);
+  const [query, setQuery] = useState('');
+  const [cuisine, setCuisine] = useState<string | null>(null);
+
+  const cuisines = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const r of data ?? []) for (const c of r.cuisines) counts.set(c, (counts.get(c) ?? 0) + 1);
+    return [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([c]) => c);
+  }, [data]);
+
+  const filtered = useMemo(() => {
+    const q = fold(query.trim());
+    return (data ?? []).filter(
+      (r) =>
+        (!cuisine || r.cuisines.includes(cuisine)) &&
+        (!q || fold([r.name, r.description ?? '', ...r.cuisines].join(' ')).includes(q)),
+    );
+  }, [data, query, cuisine]);
 
   if (loading && !data) return <Loading />;
   if (error && !data) return <ErrorView message={error} onRetry={reload} />;
+
+  const openCount = (data ?? []).filter((r) => r.isOpen).length;
 
   return (
     <FlatList
       style={ui.screen}
       contentContainerStyle={{ padding: 16, gap: 12 }}
-      data={data ?? []}
+      data={filtered}
       keyExtractor={(r) => r.id}
+      keyboardShouldPersistTaps="handled"
       refreshControl={<RefreshControl refreshing={loading} onRefresh={() => void reload()} />}
       ListHeaderComponent={
-        <View style={{ gap: 4, marginBottom: 4 }}>
-          <Text style={{ fontSize: 34, fontWeight: '900', color: colors.brand }}>ÜFF</Text>
-          <Text style={ui.muted}>{LAUNCH_CITY.name}'nın lezzetleri kapında</Text>
-          {activeOrderId ? (
+        <View style={{ gap: 10, marginBottom: 4 }}>
+          <View>
+            <Text style={{ fontSize: 34, fontWeight: '900', color: colors.brand }}>ÜFF</Text>
+            <Text style={ui.muted}>
+              📍 {LAUNCH_CITY.name} · {openCount} restoran şu an açık
+            </Text>
+          </View>
+
+          {activeOrders.map((o) => (
             <Pressable
-              onPress={() => onOpenOrder(activeOrderId)}
-              style={[
-                ui.card,
-                { marginTop: 12, backgroundColor: colors.brandSoft, borderColor: colors.brand },
-              ]}
+              key={o.id}
+              onPress={() => onOpenOrder(o.id)}
+              style={[ui.card, { backgroundColor: colors.brandSoft, borderColor: colors.brand }]}
             >
               <Text style={{ fontWeight: '700', color: colors.brand }}>
-                Son siparişini takip et ›
+                {o.restaurant.name} · {ORDER_STATUS_LABELS_TR[o.status]} ›
+              </Text>
+              <Text style={ui.muted}>Siparişini takip etmek için dokun</Text>
+            </Pressable>
+          ))}
+
+          {cartCount > 0 && cartRestaurant ? (
+            <Pressable onPress={onOpenCart} style={[ui.card, { borderColor: colors.brand }]}>
+              <Text style={{ fontWeight: '700' }}>
+                🛒 Sepetinde {cartCount} ürün var · {cartRestaurant.name} ›
               </Text>
             </Pressable>
           ) : null}
+
+          <TextInput
+            style={ui.input}
+            placeholder="Restoran ya da yemek ara (ör. kebap, pide)"
+            value={query}
+            onChangeText={setQuery}
+            returnKeyType="search"
+            clearButtonMode="while-editing"
+          />
+          {cuisines.length > 1 ? (
+            <FlatList
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              data={cuisines}
+              keyExtractor={(c) => c}
+              contentContainerStyle={{ gap: 8 }}
+              renderItem={({ item: c }) => (
+                <Chip
+                  label={c}
+                  active={cuisine === c}
+                  onPress={() => setCuisine(cuisine === c ? null : c)}
+                />
+              )}
+            />
+          ) : null}
         </View>
       }
-      ListEmptyComponent={<Text style={ui.muted}>Bu şehirde henüz restoran yok.</Text>}
+      ListEmptyComponent={
+        <Text style={ui.muted}>
+          {data?.length
+            ? 'Aramana uyan restoran bulunamadı.'
+            : `${LAUNCH_CITY.name}'da henüz restoran yok.`}
+        </Text>
+      }
       renderItem={({ item }) => (
         <Pressable
           onPress={() => onOpen(item)}
@@ -57,7 +142,7 @@ export function RestaurantListScreen({
           </View>
           {item.cuisines.length ? <Text style={ui.muted}>{item.cuisines.join(' · ')}</Text> : null}
           <Text style={[ui.muted, { marginTop: 6 }]}>
-            {item.etaMinutes} dk · Teslimat{' '}
+            ⏱ {item.etaMinutes} dk · Teslimat{' '}
             {item.deliveryFee ? formatTRY(item.deliveryFee) : 'ücretsiz'} · Min.{' '}
             {formatTRY(item.minOrderAmount)}
           </Text>

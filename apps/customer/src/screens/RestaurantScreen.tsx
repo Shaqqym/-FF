@@ -1,8 +1,9 @@
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { useState } from 'react';
+import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
 import { formatTRY, type MenuItemDto, type RestaurantSummary } from '@uff/shared';
 import { api } from '../api';
 import type { Cart } from '../cart';
-import { Button, ErrorView, Header, Loading } from '../components';
+import { Button, ErrorView, Header, Loading, SecondaryButton } from '../components';
 import { colors, ui } from '../theme';
 import { useAsync } from '../useAsync';
 
@@ -24,6 +25,14 @@ export function RestaurantScreen({
   const info = data ?? restaurant;
   const cartHere = cart.restaurant?.id === restaurant.id && cart.count > 0;
   const belowMin = cart.subtotal < info.minOrderAmount;
+  // Başka restoranın sepeti varken ürün eklenirse önce sor
+  const [confirmItem, setConfirmItem] = useState<MenuItemDto | null>(null);
+  const otherCart = cart.count > 0 && cart.restaurant && cart.restaurant.id !== restaurant.id;
+
+  const add = (item: MenuItemDto) => {
+    if (otherCart) setConfirmItem(item);
+    else cart.add(info, item);
+  };
 
   return (
     <View style={ui.screen}>
@@ -41,6 +50,7 @@ export function RestaurantScreen({
               {info.deliveryFee ? formatTRY(info.deliveryFee) : 'ücretsiz'} · Min. sepet{' '}
               {formatTRY(info.minOrderAmount)}
             </Text>
+            <Text style={ui.muted}>📍 {info.address}</Text>
             {!info.isOpen ? (
               <Text style={[ui.error, { fontWeight: '700' }]}>
                 Restoran şu an kapalı, sipariş alınmıyor.
@@ -48,7 +58,11 @@ export function RestaurantScreen({
             ) : null}
           </View>
 
-          {data?.categories.map((cat) => (
+          {data && data.categories.every((c) => c.items.length === 0) ? (
+            <Text style={ui.muted}>Bu restoran menüsünü henüz eklemedi.</Text>
+          ) : null}
+
+          {data?.categories.filter((c) => c.items.length > 0).map((cat) => (
             <View key={cat.id} style={{ gap: 8 }}>
               <Text style={ui.h2}>{cat.name}</Text>
               {cat.items.map((item) => (
@@ -57,7 +71,7 @@ export function RestaurantScreen({
                   item={item}
                   quantity={cart.quantityOf(item.id)}
                   canAdd={info.isOpen && item.available}
-                  onAdd={() => cart.add(info, item)}
+                  onAdd={() => add(item)}
                   onRemove={() => cart.remove(item.id)}
                 />
               ))}
@@ -86,6 +100,38 @@ export function RestaurantScreen({
           />
         </View>
       ) : null}
+
+      <Modal
+        visible={!!confirmItem}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setConfirmItem(null)}
+      >
+        <View
+          style={{
+            flex: 1,
+            backgroundColor: 'rgba(0,0,0,0.4)',
+            justifyContent: 'center',
+            padding: 24,
+          }}
+        >
+          <View style={[ui.card, { gap: 12 }]}>
+            <Text style={ui.h2}>Sepetin yenilensin mi?</Text>
+            <Text style={ui.muted}>
+              Sepetinde {cart.restaurant?.name} ürünleri var. Bir siparişte tek restorandan ürün
+              alınabilir. {info.name} için yeni sepet başlatılsın mı?
+            </Text>
+            <Button
+              label="Yeni sepet başlat"
+              onPress={() => {
+                if (confirmItem) cart.add(info, confirmItem);
+                setConfirmItem(null);
+              }}
+            />
+            <SecondaryButton label="Vazgeç" onPress={() => setConfirmItem(null)} />
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }

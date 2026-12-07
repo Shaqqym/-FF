@@ -92,3 +92,8 @@ export const ORDER_ACTION_LABELS_TR: Partial<Record<OrderStatus, string>> = {
   DELIVERED: 'Teslim edildi',
   CANCELLED: 'İptal et',
 };
+
+/** Müşteri siparişini yalnızca restoran onaylamadan iptal edebilir. */
+export function canCustomerCancel(status: OrderStatus): boolean {
+  return status === OrderStatus.PENDING;
+}
