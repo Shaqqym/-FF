@@ -2,7 +2,10 @@
 # Depo kökünden derlenir:  docker build -f apps/api/Dockerfile .
 FROM node:22-slim
 WORKDIR /app
-RUN corepack enable
+RUN corepack enable \
+ && apt-get update -y \
+ && apt-get install -y --no-install-recommends openssl ca-certificates \
+ && rm -rf /var/lib/apt/lists/*
 
 COPY . .
 # Yalnızca API ve ortak paketin bağımlılıkları kurulur (mobil uygulamalar hariç).

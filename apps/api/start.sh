@@ -1,6 +1,10 @@
 #!/bin/sh
 # Sunucuda API açılmadan önce veritabanını günceller.
 set -e
+if [ -z "$DATABASE_URL" ]; then
+  echo "HATA: DATABASE_URL boş. Railway'de api > Variables'a Postgres'in DATABASE_URL'ini referans olarak ekleyin."
+  exit 1
+fi
 echo "Veritabanı güncelleniyor (prisma migrate deploy)..."
 npx prisma migrate deploy
 if [ "$SEED_SAMPLE_DATA" = "true" ]; then
