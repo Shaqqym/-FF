@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
+import { Image, Modal, Pressable, ScrollView, Text, View } from 'react-native';
 import { formatTRY, type MenuItemDto, type RestaurantSummary } from '@uff/shared';
-import { api } from '../api';
+import { api, photoUrl } from '../api';
 import type { Cart } from '../cart';
 import { Button, ErrorView, Header, Loading, SecondaryButton } from '../components';
 import { colors, ui } from '../theme';
@@ -23,6 +23,7 @@ export function RestaurantScreen({
     [restaurant.id],
   );
   const info = data ?? restaurant;
+  const cover = photoUrl(info.imageUrl);
   const cartHere = cart.restaurant?.id === restaurant.id && cart.count > 0;
   const belowMin = cart.subtotal < info.minOrderAmount;
   // Başka restoranın sepeti varken ürün eklenirse önce sor
@@ -43,6 +44,19 @@ export function RestaurantScreen({
         <ErrorView message={error} onRetry={reload} />
       ) : (
         <ScrollView contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: 120 }}>
+          {cover ? (
+            <Image
+              source={{ uri: cover }}
+              style={{
+                width: '100%',
+                aspectRatio: 2,
+                borderRadius: 14,
+                backgroundColor: colors.brandSoft,
+              }}
+              resizeMode="cover"
+              accessibilityIgnoresInvertColors
+            />
+          ) : null}
           <View style={{ gap: 4 }}>
             {info.description ? <Text style={ui.muted}>{info.description}</Text> : null}
             <Text style={ui.muted}>
@@ -149,6 +163,7 @@ function MenuRow({
   onAdd: () => void;
   onRemove: () => void;
 }) {
+  const photo = photoUrl(item.imageUrl);
   return (
     <View
       style={[
@@ -157,6 +172,14 @@ function MenuRow({
         !item.available && { opacity: 0.5 },
       ]}
     >
+      {photo ? (
+        <Image
+          source={{ uri: photo }}
+          style={{ width: 76, height: 76, borderRadius: 10, backgroundColor: colors.brandSoft }}
+          resizeMode="cover"
+          accessibilityIgnoresInvertColors
+        />
+      ) : null}
       <View style={{ flex: 1, gap: 2 }}>
         <Text style={{ fontWeight: '600', fontSize: 16 }}>{item.name}</Text>
         {item.description ? <Text style={ui.muted}>{item.description}</Text> : null}

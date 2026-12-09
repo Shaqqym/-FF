@@ -4,6 +4,7 @@ import type {
   RestaurantSettingsInput,
   RestaurantSummary,
 } from '@uff/shared';
+import { ImagesService } from '../images/images.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 
 export const summarySelect = {
@@ -23,7 +24,10 @@ export const summarySelect = {
 
 @Injectable()
 export class RestaurantsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly images: ImagesService,
+  ) {}
 
   /** Bir şehrin restoranları; açık olanlar önce. */
   list(citySlug: string): Promise<RestaurantSummary[]> {
@@ -53,6 +57,7 @@ export class RestaurantsService {
                 description: true,
                 price: true,
                 available: true,
+                imageUrl: true,
               },
             },
           },
@@ -73,6 +78,28 @@ export class RestaurantsService {
       data: input,
       select: summarySelect,
     });
+  }
+
+  /** Kapak fotoğrafını değiştirir (null: kaldırır); eskisi silinir. */
+  async setImage(
+    id: string,
+    image: { data: Buffer; mimeType: string } | null,
+  ): Promise<RestaurantSummary> {
+    const current = await this.prisma.restaurant.findUnique({
+      where: { id },
+      select: { imageUrl: true },
+    });
+    if (!current) throw new NotFoundException('Restoran bulunamadı');
+    const imageUrl = image
+      ? await this.images.save(id, image.data, image.mimeType)
+      : null;
+    const updated = await this.prisma.restaurant.update({
+      where: { id },
+      data: { imageUrl },
+      select: summarySelect,
+    });
+    await this.images.remove(id, current.imageUrl);
+    return updated;
   }
 
   async ensureExists(id: string): Promise<void> {

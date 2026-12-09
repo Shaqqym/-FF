@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { FlatList, Pressable, RefreshControl, Text, TextInput, View } from 'react-native';
+import { FlatList, Image, Pressable, RefreshControl, Text, TextInput, View } from 'react-native';
 import {
   LAUNCH_CITY,
   ORDER_STATUS_LABELS_TR,
@@ -7,7 +7,7 @@ import {
   type OrderDto,
   type RestaurantSummary,
 } from '@uff/shared';
-import { api } from '../api';
+import { api, photoUrl } from '../api';
 import { Chip, ErrorView, Loading } from '../components';
 import { colors, ui } from '../theme';
 import { useAsync } from '../useAsync';
@@ -131,23 +131,40 @@ export function RestaurantListScreen({
             : `${LAUNCH_CITY.name}'da henüz restoran yok.`}
         </Text>
       }
-      renderItem={({ item }) => (
-        <Pressable
-          onPress={() => onOpen(item)}
-          style={[ui.card, !item.isOpen && { opacity: 0.55 }]}
-        >
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
-            <Text style={[ui.h2, { flex: 1 }]}>{item.name}</Text>
-            {!item.isOpen ? <Text style={[ui.muted, { fontWeight: '700' }]}>Kapalı</Text> : null}
-          </View>
-          {item.cuisines.length ? <Text style={ui.muted}>{item.cuisines.join(' · ')}</Text> : null}
-          <Text style={[ui.muted, { marginTop: 6 }]}>
-            ⏱ {item.etaMinutes} dk · Teslimat{' '}
-            {item.deliveryFee ? formatTRY(item.deliveryFee) : 'ücretsiz'} · Min.{' '}
-            {formatTRY(item.minOrderAmount)}
-          </Text>
-        </Pressable>
-      )}
+      renderItem={({ item }) => {
+        const cover = photoUrl(item.imageUrl);
+        return (
+          <Pressable
+            onPress={() => onOpen(item)}
+            style={[ui.card, { padding: 0, overflow: 'hidden' }, !item.isOpen && { opacity: 0.55 }]}
+          >
+            {cover ? (
+              <Image
+                source={{ uri: cover }}
+                style={{ width: '100%', aspectRatio: 2.4, backgroundColor: colors.brandSoft }}
+                resizeMode="cover"
+                accessibilityIgnoresInvertColors
+              />
+            ) : null}
+            <View style={{ padding: 16, paddingTop: cover ? 12 : 16 }}>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
+                <Text style={[ui.h2, { flex: 1 }]}>{item.name}</Text>
+                {!item.isOpen ? (
+                  <Text style={[ui.muted, { fontWeight: '700' }]}>Kapalı</Text>
+                ) : null}
+              </View>
+              {item.cuisines.length ? (
+                <Text style={ui.muted}>{item.cuisines.join(' · ')}</Text>
+              ) : null}
+              <Text style={[ui.muted, { marginTop: 6 }]}>
+                ⏱ {item.etaMinutes} dk · Teslimat{' '}
+                {item.deliveryFee ? formatTRY(item.deliveryFee) : 'ücretsiz'} · Min.{' '}
+                {formatTRY(item.minOrderAmount)}
+              </Text>
+            </View>
+          </Pressable>
+        );
+      }}
     />
   );
 }

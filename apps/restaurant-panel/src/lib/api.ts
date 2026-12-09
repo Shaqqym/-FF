@@ -16,8 +16,12 @@ import type {
   RestaurantSummary,
   RestaurantTerms,
 } from "@uff/shared";
+import { imageSrc } from "@uff/shared";
 
 export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3000";
+
+/** API'nin verdiği fotoğraf adresini (ör. "/api/images/..") tam adrese çevirir. */
+export const photoUrl = (url: string | null | undefined) => imageSrc(API_URL, url);
 
 const TOKEN_KEY = "uff:panelToken";
 
@@ -59,6 +63,12 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
   return body as T;
 }
 
+const image = (blob: Blob): RequestInit => ({
+  method: "PUT",
+  body: blob,
+  headers: { "Content-Type": blob.type || "image/jpeg" },
+});
+
 const json = (method: string, body: unknown): RequestInit => ({ method, body: JSON.stringify(body) });
 
 export const api = {
@@ -73,6 +83,8 @@ export const api = {
   restaurant: (id: string) => call<RestaurantSummary>(`/restaurants/${id}`),
   updateSettings: (id: string, input: RestaurantSettingsInput) =>
     call<RestaurantSummary>(`/restaurants/${id}`, json("PATCH", input)),
+  uploadRestaurantImage: (id: string, blob: Blob) => call<RestaurantSummary>(`/restaurants/${id}/image`, image(blob)),
+  removeRestaurantImage: (id: string) => call<RestaurantSummary>(`/restaurants/${id}/image`, { method: "DELETE" }),
 
   order: (id: string) => call<OrderDto>(`/orders/${id}`),
   activeOrders: (restaurantId: string) => call<OrderDto[]>(`/restaurants/${restaurantId}/orders?scope=active`),
@@ -94,5 +106,7 @@ export const api = {
     call<PanelMenuItem>(`/restaurants/${restaurantId}/menu/items`, json("POST", input)),
   updateItem: (id: string, input: Partial<MenuItemInput>) =>
     call<PanelMenuItem>(`/menu/items/${id}`, json("PATCH", input)),
+  uploadItemImage: (id: string, blob: Blob) => call<PanelMenuItem>(`/menu/items/${id}/image`, image(blob)),
+  removeItemImage: (id: string) => call<PanelMenuItem>(`/menu/items/${id}/image`, { method: "DELETE" }),
   deleteItem: (id: string) => call<{ id: string }>(`/menu/items/${id}`, { method: "DELETE" }),
 };

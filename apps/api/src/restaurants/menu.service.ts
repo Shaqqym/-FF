@@ -10,6 +10,7 @@ import type {
   PanelMenuCategory,
   PanelMenuItem,
 } from '@uff/shared';
+import { ImagesService } from '../images/images.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 
 const categorySelect = { id: true, name: true, sortOrder: true } as const;
@@ -21,12 +22,16 @@ const itemSelect = {
   available: true,
   categoryId: true,
   sortOrder: true,
+  imageUrl: true,
 } as const;
 
 /** Restoran panelinden menü yönetimi. */
 @Injectable()
 export class MenuService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly images: ImagesService,
+  ) {}
 
   async getMenu(restaurantId: string): Promise<PanelMenu> {
     const [categories, items] = await Promise.all([
@@ -120,16 +125,36 @@ export class MenuService {
     });
   }
 
+  /** Ürün fotoğrafını değiştirir (null: kaldırır); eskisi silinir. */
+  async setItemImage(
+    restaurantId: string,
+    id: string,
+    image: { data: Buffer; mimeType: string } | null,
+  ): Promise<PanelMenuItem> {
+    const item = await this.findItem(id, restaurantId);
+    const imageUrl = image
+      ? await this.images.save(restaurantId, image.data, image.mimeType)
+      : null;
+    const updated = await this.prisma.menuItem.update({
+      where: { id },
+      data: { imageUrl },
+      select: itemSelect,
+    });
+    await this.images.remove(restaurantId, item.imageUrl);
+    return updated;
+  }
+
   /**
    * Ürün menüden kaldırılır. Geçmiş siparişlerde adı geçtiği için kayıt
    * silinmez, arşivlenir.
    */
   async deleteItem(restaurantId: string, id: string): Promise<{ id: string }> {
-    await this.findItem(id, restaurantId);
+    const item = await this.findItem(id, restaurantId);
     await this.prisma.menuItem.update({
       where: { id },
-      data: { archivedAt: new Date(), available: false },
+      data: { archivedAt: new Date(), available: false, imageUrl: null },
     });
+    await this.images.remove(restaurantId, item.imageUrl);
     return { id };
   }
 
@@ -147,7 +172,7 @@ export class MenuService {
   private async findItem(id: string, restaurantId: string) {
     const item = await this.prisma.menuItem.findFirst({
       where: { id, restaurantId, archivedAt: null },
-      select: { id: true, restaurantId: true },
+      select: { id: true, restaurantId: true, imageUrl: true },
     });
     if (!item) throw new NotFoundException('Ürün bulunamadı');
     return item;
