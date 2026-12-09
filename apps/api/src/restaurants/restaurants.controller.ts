@@ -1,12 +1,16 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Param,
   Patch,
+  Put,
   Query,
+  Req,
   UseGuards,
 } from '@nestjs/common';
+import type { Request } from 'express';
 import { LAUNCH_CITY, type RestaurantSettingsInput } from '@uff/shared';
 import type { RestaurantAuth } from '../auth/auth.service.js';
 import {
@@ -14,6 +18,7 @@ import {
   CurrentRestaurant,
   RestaurantAuthGuard,
 } from '../auth/restaurant-auth.guard.js';
+import { readImageBody } from '../images/images.js';
 import { ZodValidationPipe } from '../common/zod-validation.pipe.js';
 import { restaurantSettingsSchema } from './restaurants.schemas.js';
 import { RestaurantsService } from './restaurants.service.js';
@@ -44,5 +49,27 @@ export class RestaurantsController {
   ) {
     assertOwnRestaurant(auth, id);
     return this.restaurants.updateSettings(id, body);
+  }
+
+  /** Kapak fotoğrafı yükle: gövde dosyanın kendisi (Content-Type: image/jpeg). */
+  @Put(':id/image')
+  @UseGuards(RestaurantAuthGuard)
+  async uploadImage(
+    @CurrentRestaurant() auth: RestaurantAuth,
+    @Param('id') id: string,
+    @Req() req: Request,
+  ) {
+    assertOwnRestaurant(auth, id);
+    return this.restaurants.setImage(id, await readImageBody(req));
+  }
+
+  @Delete(':id/image')
+  @UseGuards(RestaurantAuthGuard)
+  removeImage(
+    @CurrentRestaurant() auth: RestaurantAuth,
+    @Param('id') id: string,
+  ) {
+    assertOwnRestaurant(auth, id);
+    return this.restaurants.setImage(id, null);
   }
 }

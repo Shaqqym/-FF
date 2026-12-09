@@ -1,5 +1,6 @@
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
+import { imageSrc } from '@uff/shared';
 import type {
   CreateOrderRequest,
   CustomerAuthResponse,
@@ -28,6 +29,9 @@ function defaultApiUrl(): string {
 }
 
 export const API_URL = process.env.EXPO_PUBLIC_API_URL || defaultApiUrl();
+
+/** API'nin verdiği fotoğraf adresini (ör. "/api/images/..") tam adrese çevirir */
+export const photoUrl = (url: string | null | undefined) => imageSrc(API_URL, url);
 
 export class ApiError extends Error {
   constructor(

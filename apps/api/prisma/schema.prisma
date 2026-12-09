@@ -116,8 +116,25 @@ model Restaurant {
   categories      MenuCategory[]
   menuItems       MenuItem[]
   orders          Order[]
+  images          Image[]
 
   @@index([cityId])
+}
+
+/**
+ * Restoran ve menü fotoğrafları. Sunucuda kalıcı disk olmadığı için dosya
+ * veritabanında saklanır; panel yüklemeden önce küçültür (en fazla ~1 MB).
+ * GET /api/images/:id ile sunulur.
+ */
+model Image {
+  id           String     @id @default(cuid())
+  restaurantId String
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  mimeType     String
+  data         Bytes
+  createdAt    DateTime   @default(now())
+
+  @@index([restaurantId])
 }
 
 model MenuCategory {
@@ -144,6 +161,8 @@ model MenuItem {
   sortOrder    Int           @default(0)
   // Silinen ürün: geçmiş siparişlerde kaldığı için kayıt korunur, menüde görünmez
   archivedAt   DateTime?
+  // Ürün fotoğrafı, ör. "/api/images/<id>" (API adresine göre)
+  imageUrl     String?
   orderItems   OrderItem[]
 
   @@index([restaurantId])

@@ -5,6 +5,7 @@ import type { RestaurantSettingsInput } from "@uff/shared";
 import { api } from "@/lib/api";
 import { kurusToInput, parseTL } from "@/lib/format";
 import { usePanel } from "./PanelProvider";
+import { PhotoPicker } from "./PhotoPicker";
 
 /** Restoran ayarları: bilgiler, teslimat koşulları, açık/kapalı. */
 export function Settings() {
@@ -85,6 +86,21 @@ export function Settings() {
         <button className={`toggle ${restaurant.isOpen ? "open" : "closed"}`} onClick={toggleOpen}>
           {restaurant.isOpen ? "Açık · Kapat" : "Kapalı · Aç"}
         </button>
+      </section>
+
+      <section className="card">
+        <h2>Kapak fotoğrafı</h2>
+        <p className="muted" style={{ marginBottom: 12 }}>
+          Müşteri uygulamasında restoran listesinde ve menünün üstünde görünür. Yatay, aydınlık bir yemek ya da
+          dükkân fotoğrafı en iyisi.
+        </p>
+        <PhotoPicker
+          variant="cover"
+          url={restaurant.imageUrl}
+          alt={restaurant.name}
+          onUpload={async (blob) => setRestaurant(await api.uploadRestaurantImage(restaurant.id, blob))}
+          onRemove={async () => setRestaurant(await api.removeRestaurantImage(restaurant.id))}
+        />
       </section>
 
       <form className="card settings-form" onSubmit={save}>

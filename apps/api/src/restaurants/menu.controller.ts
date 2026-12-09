@@ -6,8 +6,11 @@ import {
   Param,
   Patch,
   Post,
+  Put,
+  Req,
   UseGuards,
 } from '@nestjs/common';
+import type { Request } from 'express';
 import type { MenuCategoryInput, MenuItemInput } from '@uff/shared';
 import type { RestaurantAuth } from '../auth/auth.service.js';
 import {
@@ -15,6 +18,7 @@ import {
   CurrentRestaurant,
   RestaurantAuthGuard,
 } from '../auth/restaurant-auth.guard.js';
+import { readImageBody } from '../images/images.js';
 import { ZodValidationPipe } from '../common/zod-validation.pipe.js';
 import { MenuService } from './menu.service.js';
 import { RestaurantsService } from './restaurants.service.js';
@@ -92,6 +96,28 @@ export class MenuController {
     body: Partial<MenuItemInput>,
   ) {
     return this.menu.updateItem(auth.restaurantId, id, body);
+  }
+
+  /** Ürün fotoğrafı yükle: gövde dosyanın kendisi (Content-Type: image/jpeg). */
+  @Put('menu/items/:id/image')
+  async uploadItemImage(
+    @CurrentRestaurant() auth: RestaurantAuth,
+    @Param('id') id: string,
+    @Req() req: Request,
+  ) {
+    return this.menu.setItemImage(
+      auth.restaurantId,
+      id,
+      await readImageBody(req),
+    );
+  }
+
+  @Delete('menu/items/:id/image')
+  removeItemImage(
+    @CurrentRestaurant() auth: RestaurantAuth,
+    @Param('id') id: string,
+  ) {
+    return this.menu.setItemImage(auth.restaurantId, id, null);
   }
 
   @Delete('menu/items/:id')
