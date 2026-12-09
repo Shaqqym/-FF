@@ -3,6 +3,7 @@ import { ConfigModule } from '@nestjs/config';
 import { AuthModule } from './auth/auth.module.js';
 import { OrdersModule } from './orders/orders.module.js';
 import { RestaurantsModule } from './restaurants/restaurants.module.js';
+import { ImagesModule } from './images/images.module.js';
 import { HealthModule } from './health/health.module.js';
 import { PaymentsModule } from './payments/payments.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
@@ -16,6 +17,7 @@ import { RealtimeModule } from './realtime/realtime.module.js';
     HealthModule,
     RealtimeModule,
     PaymentsModule,
+    ImagesModule,
     RestaurantsModule,
     OrdersModule,
   ],

@@ -5,6 +5,7 @@ import { formatTRY, type PanelMenu, type PanelMenuItem } from "@uff/shared";
 import { api } from "@/lib/api";
 import { kurusToInput, parseTL } from "@/lib/format";
 import { usePanel } from "./PanelProvider";
+import { PhotoPicker } from "./PhotoPicker";
 
 const UNCATEGORIZED = "";
 
@@ -55,6 +56,7 @@ export function MenuManager() {
           <h1>Menü</h1>
           <p className="muted">
             {menu.items.length} ürün · {menu.items.filter((i) => !i.available).length} tükendi. Değişiklikler müşteri uygulamasına hemen yansır.
+            Ürünün solundaki kutuya tıklayarak fotoğraf ekleyebilirsin.
           </p>
         </div>
         <form
@@ -109,6 +111,25 @@ export function MenuManager() {
               {items.map((item) =>
                 editingId === item.id ? (
                   <li key={item.id}>
+                    {item.imageUrl ? (
+                      <div className="item-photo-edit">
+                        <PhotoPicker
+                          variant="thumb"
+                          url={item.imageUrl}
+                          alt={item.name}
+                          onUpload={(blob) => api.uploadItemImage(item.id, blob).then(load)}
+                        />
+                        <button
+                          type="button"
+                          className="link danger"
+                          onClick={() => {
+                            if (confirm("Ürün fotoğrafı kaldırılsın mı?")) void run(() => api.removeItemImage(item.id));
+                          }}
+                        >
+                          Fotoğrafı kaldır
+                        </button>
+                      </div>
+                    ) : null}
                     <ItemForm
                       menu={menu}
                       initial={item}
@@ -118,6 +139,12 @@ export function MenuManager() {
                   </li>
                 ) : (
                   <li key={item.id} className={`menu-item ${item.available ? "" : "soldout"}`}>
+                    <PhotoPicker
+                      variant="thumb"
+                      url={item.imageUrl}
+                      alt={item.name}
+                      onUpload={(blob) => api.uploadItemImage(item.id, blob).then(load)}
+                    />
                     <div className="menu-item-main">
                       <strong>{item.name}</strong>
                       {item.description ? <span className="muted small">{item.description}</span> : null}

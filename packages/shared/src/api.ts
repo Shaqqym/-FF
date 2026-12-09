@@ -28,6 +28,18 @@ export interface MenuItemDto {
   description: string | null;
   price: Kurus;
   available: boolean;
+  /** Ürün fotoğrafı; "/api/..." ile başlıyorsa API adresine göre (bkz. imageSrc) */
+  imageUrl: string | null;
+}
+
+/**
+ * Fotoğraf adresini tam adrese çevirir. API kendi fotoğraflarını
+ * "/api/images/<id>" olarak verir; tam adresler olduğu gibi kalır.
+ */
+export function imageSrc(apiUrl: string, imageUrl: string | null | undefined): string | null {
+  if (!imageUrl) return null;
+  if (/^https?:\/\//i.test(imageUrl)) return imageUrl;
+  return `${apiUrl.replace(/\/+$/, '')}${imageUrl.startsWith('/') ? '' : '/'}${imageUrl}`;
 }
 
 export interface MenuCategoryDto {

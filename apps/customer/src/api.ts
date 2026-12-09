@@ -1,3 +1,6 @@
+import Constants from 'expo-constants';
+import { Platform } from 'react-native';
+import { imageSrc } from '@uff/shared';
 import type {
   CreateOrderRequest,
   CustomerAuthResponse,
@@ -10,10 +13,25 @@ import type {
 } from '@uff/shared';
 
 /**
- * API adresi. Telefonda Expo Go ile denerken bilgisayarın yerel ağ IP'si
- * verilmeli, ör. EXPO_PUBLIC_API_URL=http://192.168.1.20:3000
+ * API adresi. EXPO_PUBLIC_API_URL verilmişse o kullanılır (yayın sürümü).
+ * Geliştirmede API, uygulamanın yüklendiği bilgisayarda 3000 portundadır:
+ * telefonda Expo Go ile açınca bilgisayarın yerel ağ IP'si kendiliğinden bulunur.
  */
-export const API_URL = process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:3000';
+function defaultApiUrl(): string {
+  if (Platform.OS === 'web') {
+    const host = typeof window !== 'undefined' ? window.location.hostname : '';
+    return `http://${host || 'localhost'}:3000`;
+  }
+  // Expo Go: "192.168.1.20:8081" gibi (uygulamayı sunan bilgisayar)
+  const hostUri = Constants.expoConfig?.hostUri ?? '';
+  const host = hostUri.split(':')[0];
+  return `http://${host || 'localhost'}:3000`;
+}
+
+export const API_URL = process.env.EXPO_PUBLIC_API_URL || defaultApiUrl();
+
+/** API'nin verdiği fotoğraf adresini (ör. "/api/images/..") tam adrese çevirir */
+export const photoUrl = (url: string | null | undefined) => imageSrc(API_URL, url);
 
 export class ApiError extends Error {
   constructor(

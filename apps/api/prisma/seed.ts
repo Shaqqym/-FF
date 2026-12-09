@@ -5,12 +5,19 @@
  *
  * Her örnek restoran için panele girilebilen bir deneme hesabı da açılır:
  *   E-posta: <restoran-slug>@ornek.uff   Şifre: ornek1234
+ *
+ * Örnek görseller prisma/seed-images/<restoran-slug>/ altındadır
+ * (kapak.jpg ve ürün adının slug'ı, ör. firin-kebabi.jpg). Restoranın
+ * panelden yüklediği fotoğrafların üzerine yazılmaz.
  */
 import 'dotenv/config';
+import { existsSync, readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { LAUNCH_CITY } from '@uff/shared';
 import { PrismaClient, UserRole } from '../src/generated/prisma/client.js';
 import { hashPassword } from '../src/auth/password.js';
+import { slugify } from '../src/auth/slug.js';
 
 const DEMO_PASSWORD = 'ornek1234';
 
@@ -22,6 +29,32 @@ const prisma = new PrismaClient({
 });
 
 const TL = (lira: number) => Math.round(lira * 100);
+
+const IMAGES_DIR = fileURLToPath(new URL('./seed-images/', import.meta.url));
+const SEED_IMAGE_PREFIX = '/api/images/seed-';
+
+/** Örnek görseli veritabanına koyar, adresini döner (dosya yoksa null). */
+async function seedImage(
+  restaurantId: string,
+  restaurantSlug: string,
+  name: string,
+): Promise<string | null> {
+  const file = `${IMAGES_DIR}${restaurantSlug}/${name}.jpg`;
+  if (!existsSync(file)) return null;
+  const id = `seed-${restaurantSlug}-${name}`.slice(0, 64);
+  const data = new Uint8Array(readFileSync(file));
+  await prisma.image.upsert({
+    where: { id },
+    create: { id, restaurantId, mimeType: 'image/jpeg', data },
+    update: { restaurantId, data },
+  });
+  return `/api/images/${id}`;
+}
+
+/** Fotoğrafı yoksa ya da hâlâ örnek görselse güncellenir */
+const replaceableImage = {
+  OR: [{ imageUrl: null }, { imageUrl: { startsWith: SEED_IMAGE_PREFIX } }],
+};
 
 const ISPARTA_DISTRICTS = [
   'Merkez',
@@ -253,33 +286,36 @@ async function main() {
       update: owner,
     });
 
+    // Örnek görseller (kapak + ürünler, menü kurulduktan sonra)
+    const coverUrl = await seedImage(restaurant.id, r.slug, 'kapak');
+    if (coverUrl)
+      await prisma.restaurant.updateMany({
+        where: { id: restaurant.id, ...replaceableImage },
+        data: { imageUrl: coverUrl },
+      });
+
     // Menüyü baştan kur. Siparişi olan restoranın menüsüne dokunulmaz.
     const hasOrders = await prisma.order.count({
       where: { restaurantId: restaurant.id },
     });
-    if (hasOrders > 0) continue;
-    await prisma.menuItem.deleteMany({
-      where: { restaurantId: restaurant.id },
-    });
-    await prisma.menuCategory.deleteMany({
-      where: { restaurantId: restaurant.id },
-    });
-    for (const [ci, cat] of menu.entries()) {
-      await prisma.menuCategory.create({
-        data: {
+    if (hasOrders === 0) {
+      await rebuildMenu(restaurant.id, menu);
+    }
+
+    for (const item of menu.flatMap((c) => c.items)) {
+      const url = await seedImage(restaurant.id, r.slug, slugify(item.name));
+      if (!url) {
+        console.warn(`Görsel yok: ${r.slug}/${slugify(item.name)}.jpg`);
+        continue;
+      }
+      await prisma.menuItem.updateMany({
+        where: {
           restaurantId: restaurant.id,
-          name: cat.category,
-          sortOrder: ci,
-          items: {
-            create: cat.items.map((item, ii) => ({
-              restaurantId: restaurant.id,
-              name: item.name,
-              description: item.description,
-              price: TL(item.price),
-              sortOrder: ii,
-            })),
-          },
+          name: item.name,
+          archivedAt: null,
+          ...replaceableImage,
         },
+        data: { imageUrl: url },
       });
     }
   }
@@ -290,6 +326,33 @@ async function main() {
   console.log(
     `Panel deneme girişi: <restoran-slug>@ornek.uff / ${DEMO_PASSWORD} (ör. ${RESTAURANTS[0]!.slug}@ornek.uff)`,
   );
+}
+
+async function rebuildMenu(restaurantId: string, menu: SeedRestaurant['menu']) {
+  await prisma.menuItem.deleteMany({
+    where: { restaurantId },
+  });
+  await prisma.menuCategory.deleteMany({
+    where: { restaurantId },
+  });
+  for (const [ci, cat] of menu.entries()) {
+    await prisma.menuCategory.create({
+      data: {
+        restaurantId,
+        name: cat.category,
+        sortOrder: ci,
+        items: {
+          create: cat.items.map((item, ii) => ({
+            restaurantId,
+            name: item.name,
+            description: item.description,
+            price: TL(item.price),
+            sortOrder: ii,
+          })),
+        },
+      },
+    });
+  }
 }
 
 try {
