@@ -13,7 +13,11 @@ export function AuthScreen({ onAuthed }: { onAuthed: (res: RestaurantAuthRespons
 
   return (
     <main className="container auth">
-      <h1>{BRAND}</h1>
+      <h1 className="auth-brand">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/uff-mark.svg" alt="" className="logo-mark" />
+        {BRAND}
+      </h1>
       <p className="muted">Restoran paneli: siparişlerini karşıla, menünü yönet, kazancını takip et.</p>
 
       <div className="auth-tabs" role="tablist">
