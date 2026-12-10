@@ -92,6 +92,11 @@ export function OrdersScreen({
             >
               {ORDER_STATUS_LABELS_TR[o.status]} · {formatOrderTime(o.createdAt)}
             </Text>
+            {o.status === 'DELIVERED' && !o.reviewed ? (
+              <Text style={{ color: colors.brand, fontWeight: '700' }}>
+                ⭐ Puanla · 🧩 Bulmacayı çöz, puan kazan ›
+              </Text>
+            ) : null}
           </Pressable>
         );
       }}

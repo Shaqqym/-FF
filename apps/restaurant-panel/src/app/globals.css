@@ -1265,3 +1265,254 @@ textarea:focus {
   gap: 12px;
   padding-top: 10px;
 }
+
+/* --- Yoğun mod --- */
+.busy-box {
+  display: grid;
+  gap: 6px;
+  margin-top: auto;
+}
+
+.toggle.busy {
+  background: #57534e;
+}
+
+.toggle.busy.on {
+  background: #f79009;
+}
+
+.busy-options {
+  background: #292524;
+  border-radius: 12px;
+  padding: 10px;
+  display: grid;
+  gap: 6px;
+  color: #d6d3d1;
+}
+
+.busy-options div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.busy-options button {
+  border: 1px solid #57534e;
+  background: #1c1917;
+  color: #fff;
+  border-radius: 8px;
+  padding: 5px 9px;
+  font-weight: 700;
+}
+
+.busy-options button:hover {
+  border-color: #f79009;
+}
+
+/* --- Yorumlar --- */
+.stars {
+  color: #f79009;
+  letter-spacing: 1px;
+  white-space: nowrap;
+}
+
+.stars .off {
+  color: #d6d3d1;
+}
+
+.rating-hero {
+  display: flex;
+  gap: 24px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.rating-hero .big {
+  font-size: 2.6rem;
+  font-weight: 900;
+  line-height: 1;
+}
+
+.dist {
+  display: grid;
+  gap: 3px;
+  min-width: 220px;
+  flex: 1;
+  max-width: 360px;
+}
+
+.dist-row {
+  display: grid;
+  grid-template-columns: 28px 1fr 32px;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.85rem;
+}
+
+.dist-bar {
+  height: 8px;
+  background: #f2f2f0;
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.dist-bar span {
+  display: block;
+  height: 100%;
+  background: #f79009;
+}
+
+.review {
+  display: grid;
+  gap: 8px;
+}
+
+.review header {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.review .reply {
+  background: var(--brand-soft);
+  border-radius: 10px;
+  padding: 8px 12px;
+}
+
+.reply-form {
+  display: grid;
+  gap: 8px;
+}
+
+.reply-form .form-actions {
+  justify-content: flex-start;
+}
+
+/* --- Kampanyalar ve paketler --- */
+.list-card {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.list-card.off {
+  opacity: 0.6;
+}
+
+.pill {
+  display: inline-block;
+  font-size: 0.78rem;
+  font-weight: 700;
+  border-radius: 999px;
+  padding: 1px 9px;
+  background: #f2f4f7;
+  margin-left: 6px;
+}
+
+.pill.green {
+  background: #ecfdf3;
+  color: var(--success-ink);
+}
+
+.pill.orange {
+  background: var(--brand-soft);
+  color: var(--brand);
+}
+
+.strike {
+  text-decoration: line-through;
+  color: var(--muted);
+  margin-right: 6px;
+}
+
+/* --- Asistan --- */
+.chat {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.bubble {
+  max-width: 760px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  white-space: pre-wrap;
+  line-height: 1.5;
+}
+
+.bubble.user {
+  justify-self: end;
+  background: var(--brand);
+  color: #fff;
+  border-bottom-right-radius: 4px;
+}
+
+.bubble.assistant {
+  justify-self: start;
+  background: #fff;
+  border: 1px solid var(--border);
+  border-bottom-left-radius: 4px;
+}
+
+.bubble .actions-done {
+  margin-top: 8px;
+  display: grid;
+  gap: 2px;
+  font-size: 0.85rem;
+  color: var(--success-ink);
+  font-weight: 600;
+}
+
+.composer {
+  display: grid;
+  gap: 8px;
+  position: sticky;
+  bottom: 0;
+  background: var(--bg-soft);
+  padding: 8px 0 4px;
+}
+
+.composer-row {
+  display: flex;
+  gap: 8px;
+  align-items: flex-end;
+}
+
+.composer textarea {
+  resize: vertical;
+  min-height: 52px;
+}
+
+.suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.suggestions button {
+  border: 1px solid var(--border);
+  background: #fff;
+  border-radius: 999px;
+  padding: 6px 12px;
+  font-size: 0.88rem;
+}
+
+.suggestions button:hover {
+  border-color: var(--brand);
+  color: var(--brand);
+}
+
+.attached {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  font-size: 0.85rem;
+}
+
+.attached img {
+  height: 48px;
+  border-radius: 6px;
+}

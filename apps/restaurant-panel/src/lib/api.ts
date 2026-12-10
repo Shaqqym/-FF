@@ -1,4 +1,13 @@
 import type {
+  AssistantRequest,
+  AssistantResponse,
+  AssistantStatus,
+  CampaignDto,
+  CampaignInput,
+  ReviewDto,
+  ReviewsPage,
+  SurprisePackageDto,
+  SurprisePackageInput,
   EarningsReport,
   MenuCategoryInput,
   MenuItemInput,
@@ -109,4 +118,24 @@ export const api = {
   uploadItemImage: (id: string, blob: Blob) => call<PanelMenuItem>(`/menu/items/${id}/image`, image(blob)),
   removeItemImage: (id: string) => call<PanelMenuItem>(`/menu/items/${id}/image`, { method: "DELETE" }),
   deleteItem: (id: string) => call<{ id: string }>(`/menu/items/${id}`, { method: "DELETE" }),
+
+  reviews: (restaurantId: string) => call<ReviewsPage>(`/restaurants/${restaurantId}/panel/reviews`),
+  reply: (reviewId: string, reply: string) => call<ReviewDto>(`/reviews/${reviewId}/reply`, json("POST", { reply })),
+  removeReply: (reviewId: string) => call<ReviewDto>(`/reviews/${reviewId}/reply`, { method: "DELETE" }),
+
+  campaigns: (restaurantId: string) => call<CampaignDto[]>(`/restaurants/${restaurantId}/campaigns`),
+  createCampaign: (restaurantId: string, input: CampaignInput) =>
+    call<CampaignDto>(`/restaurants/${restaurantId}/campaigns`, json("POST", input)),
+  updateCampaign: (id: string, input: Partial<CampaignInput>) =>
+    call<CampaignDto>(`/campaigns/${id}`, json("PATCH", input)),
+  deleteCampaign: (id: string) => call<{ id: string }>(`/campaigns/${id}`, { method: "DELETE" }),
+
+  packages: (restaurantId: string) => call<SurprisePackageDto[]>(`/restaurants/${restaurantId}/surprise-packages`),
+  createPackage: (restaurantId: string, input: SurprisePackageInput) =>
+    call<SurprisePackageDto>(`/restaurants/${restaurantId}/surprise-packages`, json("POST", input)),
+  cancelPackage: (id: string) => call<SurprisePackageDto>(`/surprise-packages/${id}/cancel`, { method: "POST" }),
+
+  assistantStatus: (restaurantId: string) => call<AssistantStatus>(`/restaurants/${restaurantId}/assistant`),
+  assistant: (restaurantId: string, input: AssistantRequest) =>
+    call<AssistantResponse>(`/restaurants/${restaurantId}/assistant`, json("POST", input)),
 };

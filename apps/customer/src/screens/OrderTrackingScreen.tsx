@@ -17,6 +17,7 @@ import { formatOrderTime } from '../format';
 import { useSession } from '../session';
 import { colors, ui } from '../theme';
 import { useAsync } from '../useAsync';
+import { CountdownCard, GameCard, ReviewCard } from './OrderExtras';
 
 /** Müşteriye gösterilen adımlar (panel onaylayınca doğrudan Hazırlanıyor'a geçer) */
 const STEPS: OrderStatus[] = ['PENDING', 'PREPARING', 'ON_THE_WAY', 'DELIVERED'];
@@ -78,6 +79,11 @@ export function OrderTrackingScreen({
     socket.on(SocketEvents.ORDER_STATUS_CHANGED, (e: OrderStatusChangedEvent) => {
       if (e.orderId !== orderId) return;
       setData((o) => (o ? { ...o, status: e.status } : o));
+      // Geri sayım için onay/yola çıkış zamanlarını da al
+      api
+        .order(orderId)
+        .then(setData)
+        .catch(() => undefined);
       onChanged?.();
     });
     return () => {
@@ -135,6 +141,15 @@ export function OrderTrackingScreen({
             <Text style={ui.muted}>{STEP_HINTS[order.status]}</Text>
           </View>
 
+          <CountdownCard order={order} />
+
+          {customer && order.status === 'DELIVERED' ? (
+            <>
+              <GameCard orderId={order.id} />
+              <ReviewCard orderId={order.id} onSaved={onChanged} />
+            </>
+          ) : null}
+
           {!closed ? (
             <View style={[ui.card, { gap: 12 }]}>
               {STEPS.map((step) => {
@@ -171,7 +186,20 @@ export function OrderTrackingScreen({
             {order.deliveryFee ? (
               <Text style={ui.muted}>Teslimat {formatTRY(order.deliveryFee)}</Text>
             ) : null}
-            <Text style={{ fontWeight: '700', marginTop: 4 }}>Toplam {formatTRY(order.total)}</Text>
+            {order.campaignDiscount ? (
+              <Text style={{ color: colors.success }}>
+                🏷️ {order.campaignTitle ?? 'Kampanya'} −{formatTRY(order.campaignDiscount)}
+              </Text>
+            ) : null}
+            {order.pointsDiscount ? (
+              <Text style={{ color: colors.success }}>
+                👛 {order.pointsUsed} puan −{formatTRY(order.pointsDiscount)}
+              </Text>
+            ) : null}
+            <Text style={{ fontWeight: '700', marginTop: 4 }}>
+              {order.campaignDiscount || order.pointsDiscount ? 'Kapıda ödenecek' : 'Toplam'}{' '}
+              {formatTRY(order.total)}
+            </Text>
             <Text style={ui.muted}>{PAYMENT_METHOD_LABELS_TR[order.paymentMethod]}</Text>
             <Text style={ui.muted}>📍 {order.deliveryAddress}</Text>
             {order.note ? <Text style={ui.muted}>Not: {order.note}</Text> : null}

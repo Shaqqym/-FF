@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import { colors, ui } from './theme';
 
@@ -136,11 +136,13 @@ export function SecondaryButton({
   );
 }
 
-export type Tab = 'home' | 'orders' | 'account';
+export type Tab = 'home' | 'deals' | 'orders' | 'wallet' | 'account';
 
 const TABS: { key: Tab; label: string; icon: string }[] = [
   { key: 'home', label: 'Keşfet', icon: '🍽' },
+  { key: 'deals', label: 'Fırsatlar', icon: '🎁' },
   { key: 'orders', label: 'Siparişlerim', icon: '🧾' },
+  { key: 'wallet', label: 'Cüzdan', icon: '👛' },
   { key: 'account', label: 'Hesabım', icon: '👤' },
 ];
 
@@ -176,7 +178,7 @@ export function TabBar({
             <Text style={{ fontSize: 20, opacity: active ? 1 : 0.5 }}>{t.icon}</Text>
             <Text
               style={{
-                fontSize: 12,
+                fontSize: 11,
                 fontWeight: active ? '700' : '500',
                 color: active ? colors.brand : colors.muted,
               }}
@@ -189,4 +191,50 @@ export function TabBar({
       })}
     </View>
   );
+}
+
+/** 1-5 yıldız: onChange verilirse seçilebilir */
+export function Stars({
+  value,
+  onChange,
+  size = 16,
+}: {
+  value: number;
+  onChange?: (v: number) => void;
+  size?: number;
+}) {
+  return (
+    <View style={{ flexDirection: 'row', gap: onChange ? 6 : 1 }}>
+      {[1, 2, 3, 4, 5].map((i) => {
+        const star = (
+          <Text style={{ fontSize: size, color: i <= Math.round(value) ? '#f79009' : '#d6d3d1' }}>
+            ★
+          </Text>
+        );
+        return onChange ? (
+          <Pressable
+            key={i}
+            onPress={() => onChange(i)}
+            hitSlop={6}
+            accessibilityLabel={`${i} yıldız`}
+          >
+            {star}
+          </Pressable>
+        ) : (
+          <View key={i}>{star}</View>
+        );
+      })}
+    </View>
+  );
+}
+
+/** Saniyede bir güncellenen zaman (geri sayımlar için) */
+export function useTicker(active = true, intervalMs = 1000) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!active) return;
+    const t = setInterval(() => setNow(Date.now()), intervalMs);
+    return () => clearInterval(t);
+  }, [active, intervalMs]);
+  return now;
 }

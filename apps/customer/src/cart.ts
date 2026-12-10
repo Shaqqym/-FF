@@ -1,10 +1,18 @@
 import { useEffect, useMemo, useReducer, useRef } from 'react';
-import type { MenuItemDto, RestaurantDetail, RestaurantSummary } from '@uff/shared';
+import {
+  MAX_PACKAGES_PER_ORDER,
+  type MenuItemDto,
+  type RestaurantDetail,
+  type RestaurantSummary,
+  type SurprisePackageDto,
+} from '@uff/shared';
 import { loadCart, saveCart } from './storage';
 
 export interface CartLine {
   item: MenuItemDto;
   quantity: number;
+  /** Sürpriz paket satırı (item.id paket kimliğidir) */
+  kind?: 'package';
 }
 
 export interface CartState {
@@ -13,7 +21,13 @@ export interface CartState {
 }
 
 type Action =
-  | { type: 'add'; restaurant: RestaurantSummary; item: MenuItemDto; quantity?: number }
+  | {
+      type: 'add';
+      restaurant: RestaurantSummary;
+      item: MenuItemDto;
+      quantity?: number;
+      kind?: 'package';
+    }
   | { type: 'remove'; itemId: string }
   | { type: 'delete'; itemId: string }
   | { type: 'restore'; state: CartState }
@@ -25,20 +39,31 @@ const empty: CartState = { restaurant: null, lines: [] };
 /** Bir üründen sepete en fazla bu kadar eklenebilir (API sınırı) */
 export const MAX_QUANTITY = 50;
 
+export const maxQuantity = (line: Pick<CartLine, 'kind'>) =>
+  line.kind === 'package' ? MAX_PACKAGES_PER_ORDER : MAX_QUANTITY;
+
 /** Sepet tek restorana aittir; başka restorandan ürün eklenirse sepet yenilenir. */
 export function cartReducer(state: CartState, action: Action): CartState {
   switch (action.type) {
     case 'add': {
       const base = state.restaurant?.id === action.restaurant.id ? state : empty;
       const by = action.quantity ?? 1;
+      const max = maxQuantity(action);
       const existing = base.lines.find((l) => l.item.id === action.item.id);
       const lines = existing
         ? base.lines.map((l) =>
             l.item.id === action.item.id
-              ? { ...l, quantity: Math.min(MAX_QUANTITY, l.quantity + by) }
+              ? { ...l, quantity: Math.min(max, l.quantity + by) }
               : l,
           )
-        : [...base.lines, { item: action.item, quantity: Math.min(MAX_QUANTITY, by) }];
+        : [
+            ...base.lines,
+            {
+              item: action.item,
+              quantity: Math.min(max, by),
+              ...(action.kind ? { kind: action.kind } : {}),
+            },
+          ];
       return { restaurant: action.restaurant, lines };
     }
     case 'remove':
@@ -58,11 +83,18 @@ export function cartReducer(state: CartState, action: Action): CartState {
       const current = new Map(
         action.detail.categories.flatMap((c) => c.items).map((i) => [i.id, i] as const),
       );
+      const packages = new Map(action.detail.surprisePackages.map((p) => [p.id, p] as const));
       const lines = state.lines.flatMap((l) => {
+        if (l.kind === 'package') {
+          const pkg = packages.get(l.item.id);
+          return pkg
+            ? [{ ...l, item: packageItem(pkg), quantity: Math.min(l.quantity, pkg.remaining) }]
+            : [];
+        }
         const item = current.get(l.item.id);
         return item?.available ? [{ ...l, item }] : [];
       });
-      const { categories: _c, ...restaurant } = action.detail;
+      const { categories: _c, campaigns: _k, surprisePackages: _p, ...restaurant } = action.detail;
       return lines.length ? { restaurant, lines } : empty;
     }
     case 'restore':
@@ -100,6 +132,11 @@ export function useCart() {
     quantityOf: (itemId: string) => state.lines.find((l) => l.item.id === itemId)?.quantity ?? 0,
     add: (restaurant: RestaurantSummary, item: MenuItemDto, quantity?: number) =>
       dispatch({ type: 'add', restaurant, item, quantity }),
+    addPackage: (restaurant: RestaurantSummary, pkg: SurprisePackageDto) =>
+      dispatch({ type: 'add', restaurant, item: packageItem(pkg), kind: 'package' }),
+    /** Sepetteki satırı bir artırır (ürün ya da paket) */
+    increment: (restaurant: RestaurantSummary, line: CartLine) =>
+      dispatch({ type: 'add', restaurant, item: line.item, kind: line.kind }),
     remove: (itemId: string) => dispatch({ type: 'remove', itemId }),
     deleteLine: (itemId: string) => dispatch({ type: 'delete', itemId }),
     clear: () => dispatch({ type: 'clear' }),
@@ -108,3 +145,15 @@ export function useCart() {
 }
 
 export type Cart = ReturnType<typeof useCart>;
+
+/** Sürpriz paketi sepette ürün gibi gösterir */
+export function packageItem(pkg: SurprisePackageDto): MenuItemDto {
+  return {
+    id: pkg.id,
+    name: `🎁 ${pkg.title}`,
+    description: pkg.description,
+    price: pkg.price,
+    available: true,
+    imageUrl: null,
+  };
+}

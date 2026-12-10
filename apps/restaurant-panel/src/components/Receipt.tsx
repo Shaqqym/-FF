@@ -65,8 +65,20 @@ export function Receipt({
         <span>Teslimat ücreti</span>
         <span>{order.deliveryFee ? formatTRY(order.deliveryFee) : "Ücretsiz"}</span>
       </div>
+      {order.campaignDiscount ? (
+        <div className="r-row">
+          <span>Kampanya{order.campaignTitle ? ` (${order.campaignTitle})` : ""}</span>
+          <span>-{formatTRY(order.campaignDiscount)}</span>
+        </div>
+      ) : null}
+      {order.pointsDiscount ? (
+        <div className="r-row">
+          <span>Puanla ödendi ({order.pointsUsed} puan, ÜFF öder)</span>
+          <span>-{formatTRY(order.pointsDiscount)}</span>
+        </div>
+      ) : null}
       <div className="r-row r-total">
-        <span>TOPLAM</span>
+        <span>{order.pointsDiscount || order.campaignDiscount ? "KAPIDA ALINACAK" : "TOPLAM"}</span>
         <span>{formatTRY(order.total)}</span>
       </div>
       <div className="r-row">

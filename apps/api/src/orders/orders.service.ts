@@ -7,8 +7,13 @@ import {
 import {
   ACTIVE_ORDER_STATUSES,
   ORDER_STATUS_LABELS_TR,
+  bestCampaign,
   canCustomerCancel,
   canRestaurantTransition,
+  effectiveTimes,
+  MAX_PACKAGES_PER_ORDER,
+  pointsToKurus,
+  usablePoints,
   type CreateOrderRequest,
   type OrderDto,
   type EarningsReport,
@@ -29,23 +34,72 @@ const orderInclude = {
     select: {
       id: true,
       menuItemId: true,
+      surprisePackageId: true,
       name: true,
       quantity: true,
       unitPrice: true,
     },
   },
+  review: { select: { id: true } },
 } as const;
 
 type OrderRow = Prisma.OrderGetPayload<{ include: typeof orderInclude }>;
+type Tx = Prisma.TransactionClient;
 
 function toDto(order: OrderRow): OrderDto {
-  const { customerId: _c, restaurantId: _r, ...rest } = order;
+  const {
+    customerId: _c,
+    restaurantId: _r,
+    campaignId: _cid,
+    review,
+    ...rest
+  } = order;
   return {
     ...rest,
+    reviewed: !!review,
     createdAt: order.createdAt.toISOString(),
     updatedAt: order.updatedAt.toISOString(),
     deliveredAt: order.deliveredAt?.toISOString() ?? null,
+    preparingAt: order.preparingAt?.toISOString() ?? null,
+    onTheWayAt: order.onTheWayAt?.toISOString() ?? null,
   };
+}
+
+/**
+ * İptal/ret: kullanılan puanları iade eder, sürpriz paket adetlerini geri koyar.
+ * Siparişin durumu değiştirildikten sonra aynı işlem içinde çağrılır.
+ */
+async function releaseOrder(tx: Tx, orderId: string) {
+  const order = await tx.order.findUnique({
+    where: { id: orderId },
+    select: {
+      customerId: true,
+      pointsUsed: true,
+      items: { select: { surprisePackageId: true, quantity: true } },
+    },
+  });
+  if (!order) return;
+  if (order.pointsUsed > 0) {
+    await tx.user.update({
+      where: { id: order.customerId },
+      data: { pointsBalance: { increment: order.pointsUsed } },
+    });
+    await tx.pointTransaction.create({
+      data: {
+        userId: order.customerId,
+        amount: order.pointsUsed,
+        reason: 'ORDER_REFUND',
+        orderId,
+      },
+    });
+  }
+  for (const item of order.items) {
+    if (!item.surprisePackageId) continue;
+    await tx.surprisePackage.update({
+      where: { id: item.surprisePackageId },
+      data: { remaining: { increment: item.quantity } },
+    });
+  }
 }
 
 @Injectable()
@@ -63,6 +117,8 @@ export class OrdersService {
     input: CreateOrderRequest,
     customerUserId: string | null = null,
   ): Promise<OrderDto> {
+    const now = new Date();
+    const packageRequests = input.surprisePackages ?? [];
     const restaurant = await this.prisma.restaurant.findUnique({
       where: { id: input.restaurantId },
       select: {
@@ -70,12 +126,24 @@ export class OrdersService {
         isOpen: true,
         deliveryFee: true,
         minOrderAmount: true,
+        etaMinutes: true,
+        prepMinutes: true,
+        busyExtraMinutes: true,
         menuItems: {
           where: {
             id: { in: input.items.map((i) => i.menuItemId) },
             archivedAt: null,
           },
           select: { id: true, name: true, price: true, available: true },
+        },
+        campaigns: {
+          where: {
+            active: true,
+            OR: [{ endsAt: null }, { endsAt: { gt: now } }],
+          },
+        },
+        surprisePackages: {
+          where: { id: { in: packageRequests.map((p) => p.packageId) } },
         },
       },
     });
@@ -85,16 +153,68 @@ export class OrdersService {
 
     let priced;
     try {
-      priced = priceOrder(
-        input.items,
-        restaurant.menuItems,
-        restaurant.deliveryFee,
-        restaurant.minOrderAmount,
-      );
+      // Minimum tutar aşağıda paketlerle birlikte kontrol edilir
+      priced = input.items.length
+        ? priceOrder(input.items, restaurant.menuItems, restaurant.deliveryFee, 0)
+        : { lines: [], subtotal: 0 };
     } catch (e) {
       if (e instanceof PricingError) throw new BadRequestException(e.message);
       throw e;
     }
+
+    // Sürpriz paketler (aynı paket birden çok satırda gelirse birleştirilir)
+    const packageQty = new Map<string, number>();
+    for (const p of packageRequests)
+      packageQty.set(p.packageId, (packageQty.get(p.packageId) ?? 0) + p.quantity);
+    const packageLines: {
+      surprisePackageId: string;
+      name: string;
+      quantity: number;
+      unitPrice: number;
+    }[] = [];
+    for (const [packageId, quantity] of packageQty) {
+      const pkg = restaurant.surprisePackages.find((p) => p.id === packageId);
+      if (!pkg) throw new BadRequestException('Sürpriz paket bulunamadı');
+      if (pkg.cancelledAt || pkg.availableUntil <= now)
+        throw new BadRequestException(`"${pkg.title}" artık satışta değil`);
+      if (quantity > MAX_PACKAGES_PER_ORDER)
+        throw new BadRequestException(
+          `Bir sürpriz paketten en fazla ${MAX_PACKAGES_PER_ORDER} adet alınabilir`,
+        );
+      if (pkg.remaining < quantity)
+        throw new BadRequestException(
+          pkg.remaining
+            ? `"${pkg.title}" için yalnızca ${pkg.remaining} adet kaldı`
+            : `"${pkg.title}" tükendi`,
+        );
+      packageLines.push({
+        surprisePackageId: pkg.id,
+        name: `🎁 ${pkg.title}`,
+        quantity,
+        unitPrice: pkg.price,
+      });
+    }
+    const packagesSubtotal = packageLines.reduce(
+      (s, l) => s + l.unitPrice * l.quantity,
+      0,
+    );
+    const subtotal = priced.subtotal + packagesSubtotal;
+    if (subtotal < restaurant.minOrderAmount)
+      throw new BadRequestException(
+        'Sepet tutarı restoranın minimum sipariş tutarının altında',
+      );
+
+    // Kampanya yalnızca menü ürünlerine uygulanır (paketler zaten indirimli)
+    const campaign = bestCampaign(
+      restaurant.campaigns.map((c) => ({
+        ...c,
+        endsAt: c.endsAt?.toISOString() ?? null,
+      })),
+      priced.subtotal,
+      now.getTime(),
+    );
+    const campaignDiscount = campaign?.discount ?? 0;
+    const payable = subtotal + restaurant.deliveryFee - campaignDiscount;
 
     const customer = customerUserId
       ? { id: customerUserId }
@@ -105,25 +225,79 @@ export class OrdersService {
           select: { id: true },
         });
 
+    const times = effectiveTimes(restaurant);
+
     let order: OrderRow | undefined;
     for (let attempt = 0; !order; attempt++) {
       try {
-        order = await this.prisma.order.create({
-          data: {
-            code: generateOrderCode(),
-            customerId: customer.id,
-            restaurantId: restaurant.id,
-            paymentMethod: input.paymentMethod,
-            subtotal: priced.subtotal,
-            deliveryFee: priced.deliveryFee,
-            total: priced.total,
-            customerName: input.customerName,
-            customerPhone: input.customerPhone,
-            deliveryAddress: input.deliveryAddress,
-            note: input.note || null,
-            items: { create: priced.lines },
-          },
-          include: orderInclude,
+        order = await this.prisma.$transaction(async (tx) => {
+          // Puanla ödeme: yalnızca girişli müşteri, bakiye en az 100 puan
+          let pointsUsed = 0;
+          if (input.usePoints && customerUserId) {
+            const user = await tx.user.findUnique({
+              where: { id: customerUserId },
+              select: { pointsBalance: true },
+            });
+            pointsUsed = usablePoints(user?.pointsBalance ?? 0, payable);
+            if (!pointsUsed)
+              throw new BadRequestException(
+                'Puanla ödemek için cüzdanında en az 100 puan olmalı',
+              );
+            const { count } = await tx.user.updateMany({
+              where: { id: customerUserId, pointsBalance: { gte: pointsUsed } },
+              data: { pointsBalance: { decrement: pointsUsed } },
+            });
+            if (!count)
+              throw new BadRequestException('Puan bakiyen değişti, tekrar dene');
+          }
+          for (const line of packageLines) {
+            const { count } = await tx.surprisePackage.updateMany({
+              where: {
+                id: line.surprisePackageId,
+                remaining: { gte: line.quantity },
+              },
+              data: { remaining: { decrement: line.quantity } },
+            });
+            if (!count)
+              throw new BadRequestException(
+                `${line.name.replace('🎁 ', '')} az önce tükendi`,
+              );
+          }
+          const pointsDiscount = pointsToKurus(pointsUsed);
+          const created = await tx.order.create({
+            data: {
+              code: generateOrderCode(),
+              customerId: customer.id,
+              restaurantId: restaurant.id,
+              paymentMethod: input.paymentMethod,
+              subtotal,
+              deliveryFee: restaurant.deliveryFee,
+              campaignDiscount,
+              campaignId: campaign?.campaign.id ?? null,
+              campaignTitle: campaign?.campaign.title ?? null,
+              pointsUsed,
+              pointsDiscount,
+              total: payable - pointsDiscount,
+              prepMinutes: times.prepMinutes,
+              etaMinutes: times.etaMinutes,
+              customerName: input.customerName,
+              customerPhone: input.customerPhone,
+              deliveryAddress: input.deliveryAddress,
+              note: input.note || null,
+              items: { create: [...priced.lines, ...packageLines] },
+            },
+            include: orderInclude,
+          });
+          if (pointsUsed)
+            await tx.pointTransaction.create({
+              data: {
+                userId: customer.id,
+                amount: -pointsUsed,
+                reason: 'ORDER_PAYMENT',
+                orderId: created.id,
+              },
+            });
+          return created;
         });
       } catch (e) {
         // Sipariş kodu çakışırsa yeni kodla tekrar dene
@@ -172,9 +346,13 @@ export class OrdersService {
       throw new BadRequestException(
         'Restoran siparişi onayladı, artık uygulamadan iptal edilemez. Restoranı arayın.',
       );
-    const { count } = await this.prisma.order.updateMany({
-      where: { id, status: current.status },
-      data: { status: 'CANCELLED' },
+    const count = await this.prisma.$transaction(async (tx) => {
+      const { count } = await tx.order.updateMany({
+        where: { id, status: current.status },
+        data: { status: 'CANCELLED' },
+      });
+      if (count) await releaseOrder(tx, id);
+      return count;
     });
     if (count === 0)
       throw new BadRequestException(
@@ -238,6 +416,7 @@ export class OrdersService {
         },
         select: {
           total: true,
+          pointsDiscount: true,
           subtotal: true,
           deliveryFee: true,
           paymentMethod: true,
@@ -254,7 +433,16 @@ export class OrdersService {
         _count: { _all: true },
       }),
     ]);
-    return buildEarningsReport(period, range, delivered, closed);
+    // Puanla ödenen kısım restorana platformca ödenir: kazanca dahil
+    return buildEarningsReport(
+      period,
+      range,
+      delivered.map(({ pointsDiscount, ...r }) => ({
+        ...r,
+        total: r.total + pointsDiscount,
+      })),
+      closed,
+    );
   }
 
   /** Restoran siparişini ilerletir; başka restoranın siparişi "bulunamadı" sayılır. */
@@ -276,12 +464,20 @@ export class OrdersService {
     }
 
     // Aynı anda iki kişi butona basarsa yalnızca biri geçer.
-    const { count } = await this.prisma.order.updateMany({
-      where: { id, status: current.status },
-      data: {
-        status,
-        ...(status === 'DELIVERED' ? { deliveredAt: new Date() } : {}),
-      },
+    const now = new Date();
+    const count = await this.prisma.$transaction(async (tx) => {
+      const { count } = await tx.order.updateMany({
+        where: { id, status: current.status },
+        data: {
+          status,
+          ...(status === 'DELIVERED' ? { deliveredAt: now } : {}),
+          ...(status === 'PREPARING' ? { preparingAt: now } : {}),
+          ...(status === 'ON_THE_WAY' ? { onTheWayAt: now } : {}),
+        },
+      });
+      if (count && (status === 'CANCELLED' || status === 'REJECTED'))
+        await releaseOrder(tx, id);
+      return count;
     });
     if (count === 0)
       throw new ConflictException(

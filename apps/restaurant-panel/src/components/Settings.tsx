@@ -17,6 +17,7 @@ export function Settings() {
     phone: restaurant.phone ?? "",
     cuisines: restaurant.cuisines.join(", "),
     etaMinutes: String(restaurant.etaMinutes),
+    prepMinutes: String(restaurant.prepMinutes),
     minOrderAmount: kurusToInput(restaurant.minOrderAmount),
     deliveryFee: kurusToInput(restaurant.deliveryFee),
   }));
@@ -35,7 +36,11 @@ export function Settings() {
     const etaMinutes = Number(form.etaMinutes);
     if (minOrderAmount === null) return setStatus({ ok: false, text: "Minimum sipariş tutarını TL olarak yazın, ör. 150" });
     if (deliveryFee === null) return setStatus({ ok: false, text: "Teslimat ücretini TL olarak yazın, ör. 20 (ücretsizse 0)" });
+    const prepMinutes = Number(form.prepMinutes);
     if (!Number.isInteger(etaMinutes)) return setStatus({ ok: false, text: "Teslimat süresini dakika olarak yazın, ör. 35" });
+    if (!Number.isInteger(prepMinutes)) return setStatus({ ok: false, text: "Hazırlanma süresini dakika olarak yazın, ör. 15" });
+    if (prepMinutes >= etaMinutes)
+      return setStatus({ ok: false, text: "Hazırlanma süresi toplam teslimat süresinden kısa olmalı" });
 
     const input: RestaurantSettingsInput = {
       name: form.name,
@@ -47,6 +52,7 @@ export function Settings() {
         .map((c) => c.trim())
         .filter(Boolean),
       etaMinutes,
+      prepMinutes,
       minOrderAmount,
       deliveryFee,
     };
@@ -128,9 +134,17 @@ export function Settings() {
 
         <h2 className="wide">Teslimat</h2>
         <label>
-          Tahmini teslimat süresi (dakika)
+          Tahmini hazırlanma süresi (dakika)
+          <input {...field("prepMinutes")} inputMode="numeric" />
+        </label>
+        <label>
+          Toplam teslimat süresi (dakika)
           <input {...field("etaMinutes")} inputMode="numeric" />
         </label>
+        <p className="muted small wide">
+          Müşteri, siparişi onayladığınız andan itibaren bu sürelere göre geri sayım görür. Yoğun moddayken
+          (sol menüde &quot;Yoğuna al&quot;) seçtiğiniz dakika iki süreye de eklenir.
+        </p>
         <label>
           Minimum sipariş tutarı (TL)
           <input {...field("minOrderAmount")} inputMode="decimal" />
