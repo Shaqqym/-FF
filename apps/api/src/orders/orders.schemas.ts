@@ -24,8 +24,17 @@ export const createOrderSchema: z.ZodType<CreateOrderRequest> = z.object({
       }),
       { error: 'Sepet boş' },
     )
-    .min(1, 'Sepet boş')
     .max(50, 'Sepette çok fazla ürün var'),
+  surprisePackages: z
+    .array(
+      z.object({
+        packageId: z.string().min(1),
+        quantity: z.number().int().min(1).max(50),
+      }),
+    )
+    .max(10)
+    .optional(),
+  usePoints: z.boolean().optional(),
   paymentMethod: z
     .string()
     .refine(
@@ -61,7 +70,10 @@ export const createOrderSchema: z.ZodType<CreateOrderRequest> = z.object({
     .trim()
     .max(300, 'Not en fazla 300 karakter olabilir')
     .optional(),
-}) as z.ZodType<CreateOrderRequest>;
+}).refine(
+  (o) => o.items.length > 0 || (o.surprisePackages?.length ?? 0) > 0,
+  { message: 'Sepet boş', path: ['items'] },
+) as z.ZodType<CreateOrderRequest>;
 
 export const updateOrderStatusSchema: z.ZodType<UpdateOrderStatusRequest> =
   z.object({

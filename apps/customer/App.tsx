@@ -7,6 +7,8 @@ import { api } from './src/api';
 import { useCart } from './src/cart';
 import { Loading, TabBar, type Tab } from './src/components';
 import { AccountScreen } from './src/screens/AccountScreen';
+import { DealsScreen } from './src/screens/DealsScreen';
+import { WalletScreen } from './src/screens/WalletScreen';
 import { CheckoutScreen } from './src/screens/CheckoutScreen';
 import { OrdersScreen } from './src/screens/OrdersScreen';
 import { OrderTrackingScreen } from './src/screens/OrderTrackingScreen';
@@ -104,11 +106,12 @@ function Main() {
     const detail = await api.restaurant(order.restaurant.id);
     if (!detail.isOpen) throw new Error(`${detail.name} şu an kapalı, sipariş alınmıyor.`);
     const items = new Map(detail.categories.flatMap((c) => c.items).map((i) => [i.id, i]));
-    const available = order.items.filter((i) => items.get(i.menuItemId)?.available);
+    // Sürpriz paketler tekrarlanmaz, yalnızca menü ürünleri
+    const available = order.items.filter((i) => i.menuItemId && items.get(i.menuItemId)?.available);
     if (!available.length) throw new Error('Bu siparişteki ürünler artık menüde yok.');
-    const { categories: _c, ...summary } = detail;
+    const { categories: _c, campaigns: _k, surprisePackages: _p, ...summary } = detail;
     cart.clear();
-    for (const line of available) cart.add(summary, items.get(line.menuItemId)!, line.quantity);
+    for (const line of available) cart.add(summary, items.get(line.menuItemId!)!, line.quantity);
     setStack([{ name: 'restaurant', restaurant: summary }, { name: 'checkout' }]);
   }
 
@@ -162,6 +165,13 @@ function Main() {
               setStack([{ name: 'restaurant', restaurant: cart.restaurant }, { name: 'checkout' }])
             }
           />
+        ) : tab === 'deals' ? (
+          <DealsScreen
+            cart={cart}
+            onOpenRestaurant={(restaurant) => push({ name: 'restaurant', restaurant })}
+          />
+        ) : tab === 'wallet' ? (
+          <WalletScreen onOpenOrders={() => setTab('orders')} />
         ) : tab === 'orders' ? (
           <OrdersScreen
             orders={orders}

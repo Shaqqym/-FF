@@ -1,9 +1,28 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Image, Modal, Pressable, ScrollView, Text, View } from 'react-native';
-import { formatTRY, type MenuItemDto, type RestaurantSummary } from '@uff/shared';
+import {
+  campaignLabel,
+  effectiveTimes,
+  formatCountdown,
+  formatTRY,
+  type MenuItemDto,
+  type ReviewsPage,
+  type RestaurantSummary,
+  type SurprisePackageDto,
+} from '@uff/shared';
 import { api, photoUrl } from '../api';
-import type { Cart } from '../cart';
-import { Button, ErrorView, Header, Loading, SecondaryButton } from '../components';
+import { packageItem, type Cart } from '../cart';
+import {
+  Button,
+  ErrorView,
+  Header,
+  LinkButton,
+  Loading,
+  SecondaryButton,
+  Stars,
+  useTicker,
+} from '../components';
+import { formatOrderTime } from '../format';
 import { colors, ui } from '../theme';
 import { useAsync } from '../useAsync';
 
@@ -27,12 +46,31 @@ export function RestaurantScreen({
   const cartHere = cart.restaurant?.id === restaurant.id && cart.count > 0;
   const belowMin = cart.subtotal < info.minOrderAmount;
   // Başka restoranın sepeti varken ürün eklenirse önce sor
-  const [confirmItem, setConfirmItem] = useState<MenuItemDto | null>(null);
+  const [confirmItem, setConfirmItem] = useState<{ item: MenuItemDto; kind?: 'package' } | null>(
+    null,
+  );
+  const [reviews, setReviews] = useState<ReviewsPage | null>(null);
+  const [showAllReviews, setShowAllReviews] = useState(false);
+  const times = effectiveTimes(info);
+  const packages = data?.surprisePackages ?? [];
+  const now = useTicker(packages.length > 0);
+
+  useEffect(() => {
+    api
+      .reviews(restaurant.id)
+      .then(setReviews)
+      .catch(() => undefined);
+  }, [restaurant.id]);
   const otherCart = cart.count > 0 && cart.restaurant && cart.restaurant.id !== restaurant.id;
 
   const add = (item: MenuItemDto) => {
-    if (otherCart) setConfirmItem(item);
+    if (otherCart) setConfirmItem({ item });
     else cart.add(info, item);
+  };
+
+  const addPackage = (pkg: SurprisePackageDto) => {
+    if (otherCart) setConfirmItem({ item: packageItem(pkg), kind: 'package' });
+    else cart.addPackage(info, pkg);
   };
 
   return (
@@ -60,17 +98,78 @@ export function RestaurantScreen({
           <View style={{ gap: 4 }}>
             {info.description ? <Text style={ui.muted}>{info.description}</Text> : null}
             <Text style={ui.muted}>
-              {info.etaMinutes} dk · Teslimat{' '}
+              {times.busy ? '🔥 Yoğun · ' : ''}
+              {times.etaMinutes} dk · Teslimat{' '}
               {info.deliveryFee ? formatTRY(info.deliveryFee) : 'ücretsiz'} · Min. sepet{' '}
               {formatTRY(info.minOrderAmount)}
             </Text>
             <Text style={ui.muted}>📍 {info.address}</Text>
+            {reviews?.summary.count ? (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                <Stars value={reviews.summary.average} />
+                <Text style={{ fontWeight: '700' }}>
+                  {reviews.summary.average.toLocaleString('tr-TR')}
+                </Text>
+                <Text style={ui.muted}>({reviews.summary.count} değerlendirme)</Text>
+              </View>
+            ) : null}
             {!info.isOpen ? (
               <Text style={[ui.error, { fontWeight: '700' }]}>
                 Restoran şu an kapalı, sipariş alınmıyor.
               </Text>
             ) : null}
           </View>
+
+          {data?.campaigns.map((c) => (
+            <View
+              key={c.id}
+              style={[ui.card, { backgroundColor: colors.brandSoft, borderColor: colors.brand, gap: 2 }]}
+            >
+              <Text style={{ fontWeight: '800', color: colors.brand }}>🏷️ {c.title}</Text>
+              <Text>{campaignLabel(c, formatTRY)}</Text>
+              <Text style={ui.muted}>Sepette kendiliğinden uygulanır.</Text>
+            </View>
+          ))}
+
+          {packages.length ? (
+            <View style={{ gap: 8 }}>
+              <Text style={ui.h2}>🎁 Sürpriz paketler</Text>
+              {packages.map((p) => {
+                const inCart = cart.quantityOf(p.id);
+                const left = formatCountdown(new Date(p.availableUntil).getTime() - now);
+                return (
+                  <View key={p.id} style={[ui.card, { gap: 6, borderColor: '#f79009' }]}>
+                    <Text style={{ fontWeight: '700', fontSize: 16 }}>{p.title}</Text>
+                    {p.description ? <Text style={ui.muted}>{p.description}</Text> : null}
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                      <Text style={[ui.muted, { textDecorationLine: 'line-through' }]}>
+                        {formatTRY(p.originalPrice)}
+                      </Text>
+                      <Text style={{ fontWeight: '800', color: colors.brand, fontSize: 16 }}>
+                        {formatTRY(p.price)}
+                      </Text>
+                    </View>
+                    <Text style={ui.muted}>
+                      Son {p.remaining} adet · {left ? `${left} içinde bitiyor` : 'Süresi doldu'}
+                    </Text>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                      {inCart ? (
+                        <>
+                          <Stepper label="−" onPress={() => cart.remove(p.id)} />
+                          <Text style={{ fontWeight: '700' }}>{inCart}</Text>
+                        </>
+                      ) : null}
+                      <Stepper
+                        label="+"
+                        onPress={() => addPackage(p)}
+                        disabled={!info.isOpen || !left || inCart >= p.remaining}
+                      />
+                    </View>
+                  </View>
+                );
+              })}
+            </View>
+          ) : null}
 
           {data && data.categories.every((c) => c.items.length === 0) ? (
             <Text style={ui.muted}>Bu restoran menüsünü henüz eklemedi.</Text>
@@ -91,6 +190,34 @@ export function RestaurantScreen({
               ))}
             </View>
           ))}
+
+          {reviews?.reviews.length ? (
+            <View style={{ gap: 8 }}>
+              <Text style={ui.h2}>Yorumlar</Text>
+              {(showAllReviews ? reviews.reviews : reviews.reviews.slice(0, 3)).map((r) => (
+                <View key={r.id} style={[ui.card, { gap: 4 }]}>
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                    <Text style={{ fontWeight: '700' }}>{r.customerName}</Text>
+                    <Text style={ui.muted}>{formatOrderTime(r.createdAt)}</Text>
+                  </View>
+                  <Stars value={r.restaurantRating} />
+                  {r.comment ? <Text>{r.comment}</Text> : null}
+                  {r.reply ? (
+                    <View style={{ backgroundColor: colors.brandSoft, borderRadius: 10, padding: 8 }}>
+                      <Text style={{ fontWeight: '700' }}>{info.name}</Text>
+                      <Text>{r.reply}</Text>
+                    </View>
+                  ) : null}
+                </View>
+              ))}
+              {reviews.reviews.length > 3 && !showAllReviews ? (
+                <LinkButton
+                  label={`Tüm yorumlar (${reviews.reviews.length})`}
+                  onPress={() => setShowAllReviews(true)}
+                />
+              ) : null}
+            </View>
+          ) : null}
         </ScrollView>
       )}
 
@@ -138,7 +265,7 @@ export function RestaurantScreen({
             <Button
               label="Yeni sepet başlat"
               onPress={() => {
-                if (confirmItem) cart.add(info, confirmItem);
+                if (confirmItem) cart.increment(info, { ...confirmItem, quantity: 1 });
                 setConfirmItem(null);
               }}
             />

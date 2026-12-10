@@ -9,6 +9,6 @@ import { RestaurantsService } from './restaurants.service.js';
   imports: [ImagesModule],
   controllers: [RestaurantsController, MenuController],
   providers: [RestaurantsService, MenuService],
-  exports: [RestaurantsService],
+  exports: [RestaurantsService, MenuService],
 })
 export class RestaurantsModule {}

@@ -1,8 +1,11 @@
 import { NestFactory } from '@nestjs/core';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { AppModule } from './app.module.js';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create<NestExpressApplication>(AppModule);
+  // Asistana menü fotoğrafı gönderilebildiği için JSON sınırı 100 KB yerine 6 MB
+  app.useBodyParser('json', { limit: '6mb' });
   app.enableCors();
   app.setGlobalPrefix('api', { exclude: ['health'] });
   const port = Number(process.env.PORT ?? 3000);

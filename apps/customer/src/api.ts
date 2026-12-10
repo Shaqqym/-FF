@@ -2,6 +2,13 @@ import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 import { imageSrc } from '@uff/shared';
 import type {
+  CampaignDto,
+  GameStateDto,
+  ReviewDto,
+  ReviewInput,
+  ReviewsPage,
+  SurprisePackageDto,
+  WalletDto,
   CreateOrderRequest,
   CustomerAuthResponse,
   CustomerDto,
@@ -98,4 +105,21 @@ export const api = {
   updateMe: (name: string) =>
     call<CustomerDto>('/auth/customer/me', { method: 'PATCH', body: JSON.stringify({ name }) }),
   logout: () => post<{ ok: true }>('/auth/customer/logout'),
+
+  campaigns: (city: string) => call<CampaignDto[]>(`/campaigns?city=${encodeURIComponent(city)}`),
+  surprisePackages: (city: string) =>
+    call<SurprisePackageDto[]>(`/surprise-packages?city=${encodeURIComponent(city)}`),
+  reviews: (restaurantId: string) => call<ReviewsPage>(`/restaurants/${restaurantId}/reviews`),
+
+  wallet: () => call<WalletDto>('/me/wallet'),
+  game: (orderId: string) => call<GameStateDto>(`/me/orders/${orderId}/game`),
+  startGame: (orderId: string) => post<GameStateDto>(`/me/orders/${orderId}/game/start`),
+  guess: (orderId: string, guess: string) =>
+    post<GameStateDto>(`/me/orders/${orderId}/game/guess`, { guess }),
+  myReview: (orderId: string) =>
+    call<ReviewDto | Record<string, never>>(`/me/orders/${orderId}/review`).then((r) =>
+      'id' in r ? (r as ReviewDto) : null,
+    ),
+  review: (orderId: string, body: ReviewInput) =>
+    post<ReviewDto>(`/me/orders/${orderId}/review`, body),
 };

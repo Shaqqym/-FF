@@ -13,11 +13,16 @@ import {
   PAYMENT_METHOD_LABELS_TR,
   formatTRY,
   normalizeTrPhone,
+  bestCampaign,
+  pointsToKurus,
+  usablePoints,
+  MIN_POINTS_TO_SPEND,
+  type CampaignDto,
   type OrderDto,
   type PaymentMethod,
 } from '@uff/shared';
 import { api } from '../api';
-import { MAX_QUANTITY, type Cart } from '../cart';
+import { maxQuantity, type Cart } from '../cart';
 import { Button, Centered, Header, LinkButton } from '../components';
 import { useSession } from '../session';
 import { loadAddresses, loadCustomer, rememberAddress, saveCustomer } from '../storage';
@@ -44,6 +49,9 @@ export function CheckoutScreen({
   const [notice, setNotice] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [restaurantOpen, setRestaurantOpen] = useState(true);
+  const [campaigns, setCampaigns] = useState<CampaignDto[]>([]);
+  const [pointsBalance, setPointsBalance] = useState(0);
+  const [usePoints, setUsePoints] = useState(false);
 
   const restaurantId = cart.restaurant?.id;
 
@@ -55,10 +63,18 @@ export function CheckoutScreen({
       .restaurant(restaurantId)
       .then((detail) => {
         setRestaurantOpen(detail.isOpen);
+        setCampaigns(detail.campaigns);
         const items = new Map(detail.categories.flatMap((c) => c.items).map((i) => [i.id, i]));
+        const packages = new Map(detail.surprisePackages.map((p) => [p.id, p]));
+        const price = (l: (typeof cart.lines)[number]) =>
+          l.kind === 'package'
+            ? packages.get(l.item.id)?.price
+            : items.get(l.item.id)?.available
+              ? items.get(l.item.id)!.price
+              : undefined;
         const after = cart.lines
-          .filter((l) => items.get(l.item.id)?.available)
-          .map((l) => `${l.item.id}:${items.get(l.item.id)!.price}`)
+          .filter((l) => price(l) !== undefined)
+          .map((l) => `${l.item.id}:${price(l)}`)
           .join(',');
         if (after !== before) setNotice('Sepetin restoranın güncel menüsüne göre güncellendi.');
         cart.sync(detail);
@@ -66,6 +82,14 @@ export function CheckoutScreen({
       .catch(() => undefined);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [restaurantId]);
+
+  useEffect(() => {
+    if (!customer) return;
+    api
+      .wallet()
+      .then((w) => setPointsBalance(w.balance))
+      .catch(() => undefined);
+  }, [customer]);
 
   useEffect(() => {
     void Promise.all([loadCustomer(), loadAddresses()]).then(([saved, list]) => {
@@ -101,6 +125,14 @@ export function CheckoutScreen({
   }
 
   const belowMin = cart.subtotal < restaurant.minOrderAmount;
+  // Kampanya yalnızca menü ürünlerine uygulanır (sürpriz paketler zaten indirimli)
+  const menuSubtotal = cart.lines
+    .filter((l) => l.kind !== 'package')
+    .reduce((sum, l) => sum + l.item.price * l.quantity, 0);
+  const campaign = bestCampaign(campaigns, menuSubtotal);
+  const payable = cart.total - (campaign?.discount ?? 0);
+  const points = usePoints ? usablePoints(pointsBalance, payable) : 0;
+  const finalTotal = payable - pointsToKurus(points);
   const otherAddresses = addresses.filter((a) => a !== address.trim());
 
   async function submit() {
@@ -114,7 +146,13 @@ export function CheckoutScreen({
     try {
       const order = await api.createOrder({
         restaurantId: restaurant!.id,
-        items: cart.lines.map((l) => ({ menuItemId: l.item.id, quantity: l.quantity })),
+        items: cart.lines
+          .filter((l) => l.kind !== 'package')
+          .map((l) => ({ menuItemId: l.item.id, quantity: l.quantity })),
+        surprisePackages: cart.lines
+          .filter((l) => l.kind === 'package')
+          .map((l) => ({ packageId: l.item.id, quantity: l.quantity })),
+        usePoints: points > 0,
         paymentMethod: payment,
         customerName: name.trim(),
         customerPhone: normalizedPhone,
@@ -159,8 +197,8 @@ export function CheckoutScreen({
               </Text>
               <Qty
                 label="+"
-                onPress={() => cart.add(restaurant, l.item)}
-                disabled={l.quantity >= MAX_QUANTITY}
+                onPress={() => cart.increment(restaurant, l)}
+                disabled={l.quantity >= maxQuantity(l)}
               />
             </View>
           ))}
@@ -170,7 +208,17 @@ export function CheckoutScreen({
             label="Teslimat"
             value={cart.deliveryFee ? formatTRY(cart.deliveryFee) : 'Ücretsiz'}
           />
-          <Row label="Toplam" value={formatTRY(cart.total)} bold />
+          {campaign ? (
+            <Row
+              label={`🏷️ ${campaign.campaign.title}`}
+              value={`−${formatTRY(campaign.discount)}`}
+              green
+            />
+          ) : null}
+          {points ? (
+            <Row label={`👛 ${points} puan`} value={`−${formatTRY(pointsToKurus(points))}`} green />
+          ) : null}
+          <Row label={points ? 'Kapıda ödenecek' : 'Toplam'} value={formatTRY(finalTotal)} bold />
           {belowMin ? (
             <Text style={ui.error}>
               Minimum sepet tutarı {formatTRY(restaurant.minOrderAmount)}.{' '}
@@ -228,6 +276,36 @@ export function CheckoutScreen({
           />
         </View>
 
+        {pointsBalance > 0 ? (
+          <Pressable
+            onPress={() => pointsBalance >= MIN_POINTS_TO_SPEND && setUsePoints((v) => !v)}
+            style={[
+              ui.card,
+              { flexDirection: 'row', alignItems: 'center', gap: 10 },
+              usePoints && { borderColor: colors.brand },
+            ]}
+          >
+            <View
+              style={{
+                width: 20,
+                height: 20,
+                borderRadius: 4,
+                borderWidth: 2,
+                borderColor: usePoints ? colors.brand : colors.muted,
+                backgroundColor: usePoints ? colors.brand : 'transparent',
+              }}
+            />
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontWeight: '700' }}>Puanlarımı kullan ({pointsBalance} puan)</Text>
+              <Text style={ui.muted}>
+                {pointsBalance >= MIN_POINTS_TO_SPEND
+                  ? `${formatTRY(pointsToKurus(usablePoints(pointsBalance, payable)))} indirim`
+                  : `Puan harcamak için en az ${MIN_POINTS_TO_SPEND} puan gerekli`}
+              </Text>
+            </View>
+          </Pressable>
+        ) : null}
+
         <View style={{ gap: 8 }}>
           <Text style={ui.h2}>Ödeme (kapıda)</Text>
           {ENABLED_PAYMENT_METHODS.map((m) => (
@@ -263,7 +341,7 @@ export function CheckoutScreen({
         ) : null}
         {error ? <Text style={ui.error}>{error}</Text> : null}
         <Button
-          label={`Siparişi ver · ${formatTRY(cart.total)}`}
+          label={`Siparişi ver · ${formatTRY(finalTotal)}`}
           onPress={() => void submit()}
           loading={submitting}
           disabled={belowMin || !restaurantOpen}
@@ -301,8 +379,22 @@ function Qty({
   );
 }
 
-function Row({ label, value, bold }: { label: string; value: string; bold?: boolean }) {
-  const style = bold ? { fontWeight: '700' as const, fontSize: 16 } : ui.muted;
+function Row({
+  label,
+  value,
+  bold,
+  green,
+}: {
+  label: string;
+  value: string;
+  bold?: boolean;
+  green?: boolean;
+}) {
+  const style = bold
+    ? { fontWeight: '700' as const, fontSize: 16 }
+    : green
+      ? { color: colors.success, fontWeight: '600' as const }
+      : ui.muted;
   return (
     <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
       <Text style={style}>{label}</Text>

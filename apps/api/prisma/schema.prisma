@@ -55,18 +55,22 @@ model District {
 }
 
 model User {
-  id           String        @id @default(cuid())
-  phone        String        @unique
-  name         String?
-  email        String?       @unique
-  role         UserRole      @default(CUSTOMER)
+  id            String             @id @default(cuid())
+  phone         String             @unique
+  name          String?
+  email         String?            @unique
+  role          UserRole           @default(CUSTOMER)
   // Restoran paneli girişi için (scrypt). Müşteriler şimdilik şifresiz.
-  passwordHash String?
-  createdAt    DateTime      @default(now())
-  orders       Order[]
-  sessions     AuthSession[]
-  restaurant   Restaurant?   @relation("RestaurantStaff", fields: [restaurantId], references: [id])
-  restaurantId String?
+  passwordHash  String?
+  createdAt     DateTime           @default(now())
+  orders        Order[]
+  sessions      AuthSession[]
+  // Cüzdan: oyunlardan kazanılan puan (1 puan değeri: POINT_VALUE_KURUS)
+  pointsBalance Int                @default(0)
+  pointEntries  PointTransaction[]
+  reviews       Review[]
+  restaurant    Restaurant?        @relation("RestaurantStaff", fields: [restaurantId], references: [id])
+  restaurantId  String?
 }
 
 /**
@@ -84,39 +88,46 @@ model AuthSession {
 }
 
 model Restaurant {
-  id              String         @id @default(cuid())
-  name            String
-  slug            String         @unique
-  description     String?
+  id               String            @id @default(cuid())
+  name             String
+  slug             String            @unique
+  description      String?
   // Mutfak etiketleri, ör. ["Kebap", "Pide"]
-  cuisines        String[]       @default([])
-  imageUrl        String?
+  cuisines         String[]          @default([])
+  imageUrl         String?
   // Tahmini teslimat süresi (dakika)
-  etaMinutes      Int            @default(35)
-  cityId          String
-  city            City           @relation(fields: [cityId], references: [id])
-  address         String
+  etaMinutes       Int               @default(35)
+  // Tahmini hazırlanma süresi (dakika); müşteri ekranındaki geri sayım için
+  prepMinutes      Int               @default(15)
+  // Yoğun mod: 0 değilse hazırlanma ve teslimat süresine eklenen dakika
+  busyExtraMinutes Int               @default(0)
+  cityId           String
+  city             City              @relation(fields: [cityId], references: [id])
+  address          String
   // Restoranın müşteriye ve fişe yazılacak telefonu
-  phone           String?
+  phone            String?
   // Konum ve teslimat bölgesi için PostGIS kolonları migration'da eklenecek.
-  latitude        Float?
-  longitude       Float?
-  minOrderAmount  Int            @default(0)
-  deliveryFee     Int            @default(0)
+  latitude         Float?
+  longitude        Float?
+  minOrderAmount   Int               @default(0)
+  deliveryFee      Int               @default(0)
   // Ödeme sağlayıcısındaki alt üye işyeri anahtarı (pazaryeri / bölünmüş ödeme)
-  subMerchantKey  String?
-  isOpen          Boolean        @default(false)
+  subMerchantKey   String?
+  isOpen           Boolean           @default(false)
   // Kayıt sırasında kabul edilen komisyon oranı (baz puan: 1000 = %10)
-  commissionBps   Int?
+  commissionBps    Int?
   // Kabul edilen restoran sözleşmesinin sürümü ve kabul anı
-  termsVersion    String?
-  termsAcceptedAt DateTime?
-  createdAt       DateTime       @default(now())
-  staff           User[]         @relation("RestaurantStaff")
-  categories      MenuCategory[]
-  menuItems       MenuItem[]
-  orders          Order[]
-  images          Image[]
+  termsVersion     String?
+  termsAcceptedAt  DateTime?
+  createdAt        DateTime          @default(now())
+  staff            User[]            @relation("RestaurantStaff")
+  categories       MenuCategory[]
+  menuItems        MenuItem[]
+  orders           Order[]
+  images           Image[]
+  reviews          Review[]
+  campaigns        Campaign[]
+  surprisePackages SurprisePackage[]
 
   @@index([cityId])
 }
@@ -169,28 +180,43 @@ model MenuItem {
 }
 
 model Order {
-  id              String        @id @default(cuid())
+  id               String        @id @default(cuid())
   // Müşteri ve restoranın konuşurken kullanacağı kısa sipariş numarası
-  code            String        @unique
-  customerId      String
-  customer        User          @relation(fields: [customerId], references: [id])
-  restaurantId    String
-  restaurant      Restaurant    @relation(fields: [restaurantId], references: [id])
-  status          OrderStatus   @default(PENDING)
-  paymentMethod   PaymentMethod
-  subtotal        Int
-  deliveryFee     Int
-  total           Int
+  code             String        @unique
+  customerId       String
+  customer         User          @relation(fields: [customerId], references: [id])
+  restaurantId     String
+  restaurant       Restaurant    @relation(fields: [restaurantId], references: [id])
+  status           OrderStatus   @default(PENDING)
+  paymentMethod    PaymentMethod
+  subtotal         Int
+  deliveryFee      Int
+  // Restoran kampanyası indirimi (restoran karşılar)
+  campaignDiscount Int           @default(0)
+  campaignId       String?
+  campaignTitle    String?
+  // Puanla ödenen kısım: kullanılan puan ve TL karşılığı (platform karşılar)
+  pointsUsed       Int           @default(0)
+  pointsDiscount   Int           @default(0)
+  // Müşterinin kapıda ödeyeceği tutar = subtotal + deliveryFee - indirimler
+  total            Int
+  // Sipariş anındaki tahmini süreler (dakika; yoğun mod dahil)
+  prepMinutes      Int           @default(15)
+  etaMinutes       Int           @default(35)
+  preparingAt      DateTime?
+  onTheWayAt       DateTime?
   // Sipariş anındaki müşteri bilgileri (kullanıcı profili sonradan değişse de korunur)
-  customerName    String
-  customerPhone   String
-  deliveryAddress String
-  note            String?
-  createdAt       DateTime      @default(now())
-  updatedAt       DateTime      @updatedAt
+  customerName     String
+  customerPhone    String
+  deliveryAddress  String
+  note             String?
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
   // Teslim edildiği an (kazanç raporları bu tarihe göre hesaplanır)
-  deliveredAt     DateTime?
-  items           OrderItem[]
+  deliveredAt      DateTime?
+  items            OrderItem[]
+  review           Review?
+  game             OrderGame?
 
   @@index([restaurantId, status])
   @@index([restaurantId, createdAt])
@@ -199,13 +225,120 @@ model Order {
 }
 
 model OrderItem {
-  id         String   @id @default(cuid())
-  orderId    String
-  order      Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  menuItemId String
-  menuItem   MenuItem @relation(fields: [menuItemId], references: [id])
+  id                String           @id @default(cuid())
+  orderId           String
+  order             Order            @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  // Menü ürünü ya da sürpriz paket (biri dolu)
+  menuItemId        String?
+  menuItem          MenuItem?        @relation(fields: [menuItemId], references: [id])
+  surprisePackageId String?
+  surprisePackage   SurprisePackage? @relation(fields: [surprisePackageId], references: [id])
   // Sipariş anındaki ürün adı ve fiyatı
-  name       String
-  quantity   Int
-  unitPrice  Int
+  name              String
+  quantity          Int
+  unitPrice         Int
+}
+
+enum PointReason {
+  GAME_WIN
+  ORDER_PAYMENT
+  ORDER_REFUND
+}
+
+/**
+ * Cüzdan hareketleri (puan defteri). amount: + kazanç, - harcama
+ */
+model PointTransaction {
+  id        String      @id @default(cuid())
+  userId    String
+  user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  amount    Int
+  reason    PointReason
+  orderId   String?
+  createdAt DateTime    @default(now())
+
+  @@index([userId, createdAt])
+}
+
+/**
+ * Teslim edilen siparişten sonra oynanan kelime bulmacası (sipariş başına bir kez).
+ */
+model OrderGame {
+  id         String    @id @default(cuid())
+  orderId    String    @unique
+  order      Order     @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  word       String
+  attempts   Int       @default(0)
+  won        Boolean?
+  startedAt  DateTime  @default(now())
+  finishedAt DateTime?
+}
+
+/**
+ * Müşterinin sipariş sonrası puanı ve yorumu; restoran cevap yazabilir.
+ */
+model Review {
+  id               String     @id @default(cuid())
+  orderId          String     @unique
+  order            Order      @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  restaurantId     String
+  restaurant       Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  customerId       String
+  customer         User       @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  // 1-5 yıldız: restoran (hizmet, hız) ve sipariş (lezzet)
+  restaurantRating Int
+  orderRating      Int
+  comment          String?
+  reply            String?
+  repliedAt        DateTime?
+  createdAt        DateTime   @default(now())
+
+  @@index([restaurantId, createdAt])
+}
+
+enum CampaignType {
+  PERCENT
+  AMOUNT
+}
+
+/**
+ * Restoran kampanyası: sepet min. tutarı geçince yüzde ya da TL indirim.
+ */
+model Campaign {
+  id             String       @id @default(cuid())
+  restaurantId   String
+  restaurant     Restaurant   @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  title          String
+  description    String?
+  type           CampaignType
+  // PERCENT: yüzde (ör. 20), AMOUNT: kuruş
+  value          Int
+  minOrderAmount Int          @default(0)
+  active         Boolean      @default(true)
+  endsAt         DateTime?
+  createdAt      DateTime     @default(now())
+
+  @@index([restaurantId])
+}
+
+/**
+ * "Rafta kalmasın": günün sonunda kalan ürünler indirimli, sınırlı adet ve
+ * süreyle satılır. Müşteri uygulamasında "Sürpriz paketler".
+ */
+model SurprisePackage {
+  id             String      @id @default(cuid())
+  restaurantId   String
+  restaurant     Restaurant  @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  title          String
+  description    String?
+  originalPrice  Int
+  price          Int
+  quantity       Int
+  remaining      Int
+  availableUntil DateTime
+  cancelledAt    DateTime?
+  createdAt      DateTime    @default(now())
+  orderItems     OrderItem[]
+
+  @@index([restaurantId, availableUntil])
 }

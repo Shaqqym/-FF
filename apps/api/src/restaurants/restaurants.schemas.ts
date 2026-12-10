@@ -68,6 +68,18 @@ export const restaurantSettingsSchema: z.ZodType<RestaurantSettingsInput> =
       .min(5, 'Teslimat süresi en az 5 dakika olmalı')
       .max(180, 'Teslimat süresi en fazla 180 dakika olabilir')
       .optional(),
+    prepMinutes: z
+      .number({ error: 'Hazırlanma süresi sayı olmalı' })
+      .int()
+      .min(1, 'Hazırlanma süresi en az 1 dakika olmalı')
+      .max(120, 'Hazırlanma süresi en fazla 120 dakika olabilir')
+      .optional(),
+    busyExtraMinutes: z
+      .number({ error: 'Yoğunluk süresi sayı olmalı' })
+      .int()
+      .min(0)
+      .max(90, 'Yoğunlukta en fazla 90 dakika eklenebilir')
+      .optional(),
     minOrderAmount: kurus('Minimum sipariş tutarı').optional(),
     deliveryFee: kurus('Teslimat ücreti').optional(),
     isOpen: z.boolean({ error: 'isOpen true veya false olmalı' }).optional(),

@@ -6,6 +6,7 @@ import type { Kurus } from './money.js';
 import type { OrderStatus } from './orders.js';
 import type { PaymentMethod } from './payments.js';
 import type { ReportPeriod } from './time.js';
+import type { CampaignDto, RatingSummary, SurprisePackageDto } from './growth.js';
 
 export interface RestaurantSummary {
   id: string;
@@ -17,9 +18,18 @@ export interface RestaurantSummary {
   address: string;
   phone: string | null;
   etaMinutes: number;
+  /** Tahmini hazırlanma süresi (dakika) */
+  prepMinutes: number;
+  /** Yoğun mod: 0 değilse sürelere eklenen dakika */
+  busyExtraMinutes: number;
   minOrderAmount: Kurus;
   deliveryFee: Kurus;
   isOpen: boolean;
+  /** Müşteri puanı (listede ve detayda gelir) */
+  rating?: RatingSummary | null;
+  /** Geçerli kampanya sayısı / satıştaki sürpriz paket sayısı (listede) */
+  campaignCount?: number;
+  packageCount?: number;
 }
 
 export interface MenuItemDto {
@@ -50,6 +60,8 @@ export interface MenuCategoryDto {
 
 export interface RestaurantDetail extends RestaurantSummary {
   categories: MenuCategoryDto[];
+  campaigns: CampaignDto[];
+  surprisePackages: SurprisePackageDto[];
 }
 
 export interface CreateOrderItem {
@@ -60,6 +72,10 @@ export interface CreateOrderItem {
 export interface CreateOrderRequest {
   restaurantId: string;
   items: CreateOrderItem[];
+  /** Sürpriz paketler (rafta kalmasın) */
+  surprisePackages?: { packageId: string; quantity: number }[];
+  /** Cüzdandaki puanla öde (bakiye en az MIN_POINTS_TO_SPEND olmalı) */
+  usePoints?: boolean;
   paymentMethod: PaymentMethod;
   customerName: string;
   /** 05XXXXXXXXX biçiminde */
@@ -70,7 +86,9 @@ export interface CreateOrderRequest {
 
 export interface OrderItemDto {
   id: string;
-  menuItemId: string;
+  /** Sürpriz pakette null */
+  menuItemId: string | null;
+  surprisePackageId: string | null;
   name: string;
   quantity: number;
   unitPrice: Kurus;
@@ -83,7 +101,18 @@ export interface OrderDto {
   paymentMethod: PaymentMethod;
   subtotal: Kurus;
   deliveryFee: Kurus;
+  campaignDiscount: Kurus;
+  campaignTitle: string | null;
+  pointsUsed: number;
+  pointsDiscount: Kurus;
+  /** Kapıda ödenecek tutar (indirimler düşülmüş) */
   total: Kurus;
+  prepMinutes: number;
+  etaMinutes: number;
+  preparingAt: string | null;
+  onTheWayAt: string | null;
+  /** Müşteri bu siparişi puanladı mı */
+  reviewed?: boolean;
   customerName: string;
   customerPhone: string;
   deliveryAddress: string;
@@ -138,6 +167,8 @@ export interface RestaurantSettingsInput {
   phone?: string | null;
   cuisines?: string[];
   etaMinutes?: number;
+  prepMinutes?: number;
+  busyExtraMinutes?: number;
   minOrderAmount?: Kurus;
   deliveryFee?: Kurus;
   isOpen?: boolean;

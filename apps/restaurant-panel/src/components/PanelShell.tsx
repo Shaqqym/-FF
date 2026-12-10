@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { OrderStatus, type RestaurantSessionDto } from "@uff/shared";
+import { BUSY_EXTRA_OPTIONS, OrderStatus, type RestaurantSessionDto } from "@uff/shared";
 import { api, session, setUnauthorizedHandler } from "@/lib/api";
 import { BRAND } from "@/lib/format";
 import { AuthScreen } from "./AuthScreen";
@@ -64,6 +64,10 @@ const NAV = [
   { href: "/gecmis", label: "Geçmiş siparişler", icon: "🧾" },
   { href: "/kazanc", label: "Kazançlar", icon: "📈" },
   { href: "/menu", label: "Menü", icon: "🍽️" },
+  { href: "/rafta-kalmasin", label: "Rafta kalmasın", icon: "🎁" },
+  { href: "/kampanyalar", label: "Kampanyalar", icon: "🏷️" },
+  { href: "/yorumlar", label: "Yorumlar", icon: "⭐" },
+  { href: "/asistan", label: "Yapay zeka asistanı", icon: "✨" },
   { href: "/ayarlar", label: "Ayarlar", icon: "⚙️" },
 ] as const;
 
@@ -71,6 +75,17 @@ function Layout({ children }: { children: React.ReactNode }) {
   const { restaurant, setRestaurant, logout, connected, active, error, setError, selected, openOrder } = usePanel();
   const pathname = usePathname();
   const pending = active.filter((o) => o.status === OrderStatus.PENDING).length;
+
+  const [busyMenu, setBusyMenu] = useState(false);
+
+  async function setBusy(minutes: number) {
+    setBusyMenu(false);
+    try {
+      setRestaurant(await api.updateSettings(restaurant.id, { busyExtraMinutes: minutes }));
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
 
   async function toggleOpen() {
     try {
@@ -106,6 +121,29 @@ function Layout({ children }: { children: React.ReactNode }) {
             </Link>
           ))}
         </nav>
+        <div className="busy-box">
+          {restaurant.busyExtraMinutes ? (
+            <button className="toggle busy on" onClick={() => void setBusy(0)} title="Teslimat süreleri normale döner">
+              Yoğun (+{restaurant.busyExtraMinutes} dk) · Normale dön
+            </button>
+          ) : (
+            <button className="toggle busy" onClick={() => setBusyMenu((v) => !v)} aria-expanded={busyMenu}>
+              Yoğuna al
+            </button>
+          )}
+          {busyMenu && !restaurant.busyExtraMinutes ? (
+            <div className="busy-options">
+              <span className="small">Teslimat süresine eklensin:</span>
+              <div>
+                {BUSY_EXTRA_OPTIONS.map((m) => (
+                  <button key={m} onClick={() => void setBusy(m)}>
+                    +{m} dk
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : null}
+        </div>
         <button className={`toggle ${restaurant.isOpen ? "open" : "closed"}`} onClick={toggleOpen}>
           {restaurant.isOpen ? "Sipariş alıyor · Kapat" : "Kapalı · Siparişe aç"}
         </button>

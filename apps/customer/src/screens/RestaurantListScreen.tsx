@@ -3,6 +3,7 @@ import { FlatList, Image, Pressable, RefreshControl, Text, TextInput, View } fro
 import {
   LAUNCH_CITY,
   ORDER_STATUS_LABELS_TR,
+  effectiveTimes,
   formatTRY,
   type OrderDto,
   type RestaurantSummary,
@@ -138,6 +139,7 @@ export function RestaurantListScreen({
       }
       renderItem={({ item }) => {
         const cover = photoUrl(item.imageUrl);
+        const times = effectiveTimes(item);
         return (
           <Pressable
             onPress={() => onOpen(item)}
@@ -161,8 +163,23 @@ export function RestaurantListScreen({
               {item.cuisines.length ? (
                 <Text style={ui.muted}>{item.cuisines.join(' · ')}</Text>
               ) : null}
+              {item.rating?.count || item.packageCount || item.campaignCount ? (
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
+                  {item.rating?.count ? (
+                    <Text style={{ fontWeight: '700' }}>
+                      <Text style={{ color: '#f79009' }}>★</Text>{' '}
+                      {item.rating.average.toLocaleString('tr-TR')}{' '}
+                      <Text style={ui.muted}>({item.rating.count})</Text>
+                    </Text>
+                  ) : null}
+                  {item.packageCount ? (
+                    <Badge label={`🎁 ${item.packageCount} sürpriz paket`} />
+                  ) : null}
+                  {item.campaignCount ? <Badge label="🏷️ Kampanya" /> : null}
+                </View>
+              ) : null}
               <Text style={[ui.muted, { marginTop: 6 }]}>
-                ⏱ {item.etaMinutes} dk · Teslimat{' '}
+                {times.busy ? '🔥 Yoğun · ' : ''}⏱ {times.etaMinutes} dk · Teslimat{' '}
                 {item.deliveryFee ? formatTRY(item.deliveryFee) : 'ücretsiz'} · Min.{' '}
                 {formatTRY(item.minOrderAmount)}
               </Text>
@@ -171,5 +188,24 @@ export function RestaurantListScreen({
         );
       }}
     />
+  );
+}
+
+function Badge({ label }: { label: string }) {
+  return (
+    <Text
+      style={{
+        backgroundColor: colors.brandSoft,
+        color: colors.brand,
+        fontWeight: '700',
+        fontSize: 12,
+        borderRadius: 999,
+        paddingHorizontal: 8,
+        paddingVertical: 2,
+        overflow: 'hidden',
+      }}
+    >
+      {label}
+    </Text>
   );
 }
