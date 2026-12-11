@@ -118,8 +118,11 @@ export function Settings() {
           <input {...field("name")} />
         </label>
         <label>
-          Telefon
+          Telefon (müşteri &quot;Restoranı ara&quot; ile bunu arar)
           <input {...field("phone")} inputMode="tel" placeholder="0246 123 45 67" />
+          {!restaurant.phone ? (
+            <span className="error small">Boşsa müşteri hesaptaki cep telefonunu arar.</span>
+          ) : null}
         </label>
         <label className="wide">
           Adres
