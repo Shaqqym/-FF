@@ -105,6 +105,7 @@ export const api = {
   updateMe: (name: string) =>
     call<CustomerDto>('/auth/customer/me', { method: 'PATCH', body: JSON.stringify({ name }) }),
   logout: () => post<{ ok: true }>('/auth/customer/logout'),
+  acceptKvkk: (version: string) => post<CustomerDto>('/auth/customer/kvkk', { version }),
 
   campaigns: (city: string) => call<CampaignDto[]>(`/campaigns?city=${encodeURIComponent(city)}`),
   surprisePackages: (city: string) =>

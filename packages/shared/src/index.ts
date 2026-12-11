@@ -6,3 +6,5 @@ export * from './api.js';
 export * from './time.js';
 export * from './auth.js';
 export * from './growth.js';
+export * from './service.js';
+export * from './kvkk.js';

@@ -119,7 +119,13 @@ export const customerSignupSchema = z.object({
   name: customerNameSchema,
   phone: mobilePhone,
   password,
+  acceptKvkk: z.boolean().optional(),
+  kvkkVersion: z.string().max(50).optional(),
 }) as unknown as z.ZodType<CustomerSignupRequest>;
+
+export const kvkkAcceptSchema = z.object({
+  version: z.string({ error: 'Metin sürümü gerekli' }).min(1).max(50),
+});
 
 export const customerLoginSchema = z.object({
   phone: z

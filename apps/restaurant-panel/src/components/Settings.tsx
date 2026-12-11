@@ -6,6 +6,7 @@ import { api } from "@/lib/api";
 import { kurusToInput, parseTL } from "@/lib/format";
 import { usePanel } from "./PanelProvider";
 import { PhotoPicker } from "./PhotoPicker";
+import { BlockedCustomersCard, CouriersCard, DeliveryAreasCard, OpeningHoursCard } from "./ServiceSettings";
 
 /** Restoran ayarları: bilgiler, teslimat koşulları, açık/kapalı. */
 export function Settings() {
@@ -87,6 +88,7 @@ export function Settings() {
           <h2>Sipariş alımı</h2>
           <p className="muted">
             {restaurant.isOpen ? "Restoran şu an açık, sipariş alıyor." : "Restoran kapalı, müşteriler sipariş veremez."}
+            {restaurant.autoOpenClose ? " Çalışma saatlerine göre otomatik açılıp kapanıyor." : ""}
           </p>
         </div>
         <button className={`toggle ${restaurant.isOpen ? "open" : "closed"}`} onClick={toggleOpen}>
@@ -161,6 +163,11 @@ export function Settings() {
           </button>
         </div>
       </form>
+
+      <OpeningHoursCard />
+      <DeliveryAreasCard />
+      <CouriersCard />
+      <BlockedCustomersCard />
 
       <section className="card">
         <h2>Hesap</h2>

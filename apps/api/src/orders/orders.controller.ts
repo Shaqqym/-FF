@@ -88,7 +88,12 @@ export class OrdersController {
     @Body(new ZodValidationPipe(updateOrderStatusSchema))
     body: UpdateOrderStatusRequest,
   ) {
-    return this.orders.updateStatus(id, body.status, auth.restaurantId);
+    return this.orders.updateStatus(
+      id,
+      body.status,
+      auth.restaurantId,
+      body.courier ?? null,
+    );
   }
 
   @Get('restaurants/:id/orders')

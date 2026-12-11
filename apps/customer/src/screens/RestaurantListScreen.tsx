@@ -5,10 +5,12 @@ import {
   ORDER_STATUS_LABELS_TR,
   effectiveTimes,
   formatTRY,
+  servesArea,
   type OrderDto,
   type RestaurantSummary,
 } from '@uff/shared';
 import { api, photoUrl } from '../api';
+import { AreaPicker, useArea } from '../area';
 import { Chip, ErrorView, Loading } from '../components';
 import { colors, ui } from '../theme';
 import { useAsync } from '../useAsync';
@@ -40,6 +42,8 @@ export function RestaurantListScreen({
   const { data, error, loading, reload } = useAsync(() => api.restaurants(LAUNCH_CITY.slug), []);
   const [query, setQuery] = useState('');
   const [cuisine, setCuisine] = useState<string | null>(null);
+  const { area, setArea } = useArea();
+  const [picking, setPicking] = useState(false);
 
   const cuisines = useMemo(() => {
     const counts = new Map<string, number>();
@@ -49,17 +53,22 @@ export function RestaurantListScreen({
 
   const filtered = useMemo(() => {
     const q = fold(query.trim());
-    return (data ?? []).filter(
-      (r) =>
-        (!cuisine || r.cuisines.includes(cuisine)) &&
-        (!q || fold([r.name, r.description ?? '', ...r.cuisines].join(' ')).includes(q)),
-    );
-  }, [data, query, cuisine]);
+    const serves = (r: RestaurantSummary) => !area || servesArea(r.deliveryAreas ?? [], area);
+    return (data ?? [])
+      .filter(
+        (r) =>
+          (!cuisine || r.cuisines.includes(cuisine)) &&
+          (!q || fold([r.name, r.description ?? '', ...r.cuisines].join(' ')).includes(q)),
+      )
+      // Bölgene teslim edenler önce
+      .sort((a, b) => Number(serves(b)) - Number(serves(a)));
+  }, [data, query, cuisine, area]);
 
   if (loading && !data) return <Loading />;
   if (error && !data) return <ErrorView message={error} onRetry={reload} />;
 
   const openCount = (data ?? []).filter((r) => r.isOpen).length;
+  const servesHere = (r: RestaurantSummary) => !area || servesArea(r.deliveryAreas ?? [], area);
 
   return (
     <FlatList
@@ -79,9 +88,27 @@ export function RestaurantListScreen({
               accessibilityLabel="ÜFF"
             />
             <Text style={ui.muted}>
-              📍 {LAUNCH_CITY.name} · {openCount} restoran şu an açık
+              {LAUNCH_CITY.name} · {openCount} restoran şu an açık
             </Text>
           </View>
+
+          <Pressable
+            onPress={() => setPicking(true)}
+            style={[ui.card, { paddingVertical: 10, flexDirection: 'row', alignItems: 'center', gap: 8 }]}
+          >
+            <Text style={{ fontSize: 18 }}>📍</Text>
+            <View style={{ flex: 1 }}>
+              <Text style={ui.muted}>Teslimat mahallen</Text>
+              <Text style={{ fontWeight: '700' }}>{area ?? 'Mahalleni seç'}</Text>
+            </View>
+            <Text style={{ color: colors.brand, fontWeight: '700' }}>Değiştir</Text>
+          </Pressable>
+          <AreaPicker
+            visible={picking}
+            onClose={() => setPicking(false)}
+            onPick={setArea}
+            selected={area}
+          />
 
           {activeOrders.map((o) => (
             <Pressable
@@ -143,7 +170,11 @@ export function RestaurantListScreen({
         return (
           <Pressable
             onPress={() => onOpen(item)}
-            style={[ui.card, { padding: 0, overflow: 'hidden' }, !item.isOpen && { opacity: 0.55 }]}
+            style={[
+              ui.card,
+              { padding: 0, overflow: 'hidden' },
+              (!item.isOpen || !servesHere(item)) && { opacity: 0.55 },
+            ]}
           >
             {cover ? (
               <Image
@@ -162,6 +193,12 @@ export function RestaurantListScreen({
               </View>
               {item.cuisines.length ? (
                 <Text style={ui.muted}>{item.cuisines.join(' · ')}</Text>
+              ) : null}
+              <Text style={ui.muted} numberOfLines={1}>
+                📍 {item.address}
+              </Text>
+              {!servesHere(item) ? (
+                <Text style={[ui.error, { fontWeight: '700' }]}>Mahallene teslimat yapmıyor</Text>
               ) : null}
               {item.rating?.count || item.packageCount || item.campaignCount ? (
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>

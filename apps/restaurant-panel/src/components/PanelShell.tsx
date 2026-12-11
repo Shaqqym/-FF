@@ -12,6 +12,13 @@ import { PanelProvider, usePanel } from "./PanelProvider";
 
 /** Oturum yoksa giriş/kayıt ekranı, varsa panel. */
 export function PanelShell({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+  // Tanıtım ve kayıt sitesi girişsiz açılır
+  if (pathname === "/kayit" || pathname.startsWith("/kayit/")) return <>{children}</>;
+  return <AuthGate>{children}</AuthGate>;
+}
+
+function AuthGate({ children }: { children: React.ReactNode }) {
   const [account, setAccount] = useState<RestaurantSessionDto | null>(null);
   const [ready, setReady] = useState(false);
 

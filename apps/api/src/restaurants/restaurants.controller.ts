@@ -5,13 +5,19 @@ import {
   Get,
   Param,
   Patch,
+  Post,
   Put,
   Query,
   Req,
   UseGuards,
 } from '@nestjs/common';
 import type { Request } from 'express';
-import { LAUNCH_CITY, type RestaurantSettingsInput } from '@uff/shared';
+import {
+  LAUNCH_CITY,
+  type BlockCustomerRequest,
+  type CourierDto,
+  type RestaurantSettingsInput,
+} from '@uff/shared';
 import type { RestaurantAuth } from '../auth/auth.service.js';
 import {
   assertOwnRestaurant,
@@ -20,7 +26,11 @@ import {
 } from '../auth/restaurant-auth.guard.js';
 import { readImageBody } from '../images/images.js';
 import { ZodValidationPipe } from '../common/zod-validation.pipe.js';
-import { restaurantSettingsSchema } from './restaurants.schemas.js';
+import {
+  blockCustomerSchema,
+  couriersSchema,
+  restaurantSettingsSchema,
+} from './restaurants.schemas.js';
 import { RestaurantsService } from './restaurants.service.js';
 
 // Liste ve detay müşteri uygulaması için açık; değişiklik panel girişi ister.
@@ -71,5 +81,59 @@ export class RestaurantsController {
   ) {
     assertOwnRestaurant(auth, id);
     return this.restaurants.setImage(id, null);
+  }
+
+  /** Kayıtlı kuryeler (yola çıkarken seçilir) */
+  @Get(':id/couriers')
+  @UseGuards(RestaurantAuthGuard)
+  couriers(
+    @CurrentRestaurant() auth: RestaurantAuth,
+    @Param('id') id: string,
+  ) {
+    assertOwnRestaurant(auth, id);
+    return this.restaurants.couriers(id);
+  }
+
+  @Put(':id/couriers')
+  @UseGuards(RestaurantAuthGuard)
+  setCouriers(
+    @CurrentRestaurant() auth: RestaurantAuth,
+    @Param('id') id: string,
+    @Body(new ZodValidationPipe(couriersSchema))
+    body: { couriers: CourierDto[] },
+  ) {
+    assertOwnRestaurant(auth, id);
+    return this.restaurants.setCouriers(id, body.couriers);
+  }
+
+  /** Sipariş vermesi engellenen müşteriler */
+  @Get(':id/blocks')
+  @UseGuards(RestaurantAuthGuard)
+  blocks(@CurrentRestaurant() auth: RestaurantAuth, @Param('id') id: string) {
+    assertOwnRestaurant(auth, id);
+    return this.restaurants.blocks(id);
+  }
+
+  @Post(':id/blocks')
+  @UseGuards(RestaurantAuthGuard)
+  block(
+    @CurrentRestaurant() auth: RestaurantAuth,
+    @Param('id') id: string,
+    @Body(new ZodValidationPipe(blockCustomerSchema))
+    body: BlockCustomerRequest,
+  ) {
+    assertOwnRestaurant(auth, id);
+    return this.restaurants.block(id, body.orderId, body.reason ?? null);
+  }
+
+  @Delete(':id/blocks/:blockId')
+  @UseGuards(RestaurantAuthGuard)
+  unblock(
+    @CurrentRestaurant() auth: RestaurantAuth,
+    @Param('id') id: string,
+    @Param('blockId') blockId: string,
+  ) {
+    assertOwnRestaurant(auth, id);
+    return this.restaurants.unblock(id, blockId);
   }
 }

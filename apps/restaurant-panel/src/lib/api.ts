@@ -4,6 +4,8 @@ import type {
   AssistantStatus,
   CampaignDto,
   CampaignInput,
+  CourierDto,
+  CustomerBlockDto,
   ReviewDto,
   ReviewsPage,
   SurprisePackageDto,
@@ -99,8 +101,18 @@ export const api = {
   activeOrders: (restaurantId: string) => call<OrderDto[]>(`/restaurants/${restaurantId}/orders?scope=active`),
   history: (restaurantId: string, date: string) =>
     call<OrderDto[]>(`/restaurants/${restaurantId}/orders?scope=history&date=${date}`),
-  updateStatus: (orderId: string, status: OrderStatus) =>
-    call<OrderDto>(`/orders/${orderId}/status`, json("PATCH", { status })),
+  updateStatus: (orderId: string, status: OrderStatus, courier?: CourierDto | null) =>
+    call<OrderDto>(`/orders/${orderId}/status`, json("PATCH", { status, ...(courier ? { courier } : {}) })),
+
+  couriers: (restaurantId: string) => call<CourierDto[]>(`/restaurants/${restaurantId}/couriers`),
+  setCouriers: (restaurantId: string, couriers: CourierDto[]) =>
+    call<CourierDto[]>(`/restaurants/${restaurantId}/couriers`, json("PUT", { couriers })),
+
+  blocks: (restaurantId: string) => call<CustomerBlockDto[]>(`/restaurants/${restaurantId}/blocks`),
+  block: (restaurantId: string, orderId: string, reason: string | null) =>
+    call<CustomerBlockDto>(`/restaurants/${restaurantId}/blocks`, json("POST", { orderId, reason })),
+  unblock: (restaurantId: string, blockId: string) =>
+    call<{ id: string }>(`/restaurants/${restaurantId}/blocks/${blockId}`, { method: "DELETE" }),
 
   earnings: (restaurantId: string, period: ReportPeriod, date: string) =>
     call<EarningsReport>(`/restaurants/${restaurantId}/earnings?period=${period}&date=${date}`),

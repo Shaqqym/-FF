@@ -71,6 +71,10 @@ model User {
   reviews       Review[]
   restaurant    Restaurant?        @relation("RestaurantStaff", fields: [restaurantId], references: [id])
   restaurantId  String?
+  // Müşterinin onayladığı KVKK aydınlatma metni sürümü ve onay anı
+  kvkkVersion    String?
+  kvkkAcceptedAt DateTime?
+  blockedBy      CustomerBlock[]
 }
 
 /**
@@ -119,7 +123,18 @@ model Restaurant {
   // Kabul edilen restoran sözleşmesinin sürümü ve kabul anı
   termsVersion     String?
   termsAcceptedAt  DateTime?
+  // Teslimat yapılan bölgeler (boş: her yere), ör. ["Fatih Mah.", "Eğirdir (tüm ilçe)"]
+  deliveryAreas    String[]          @default([])
+  // Çalışma saatleri: Pazartesi..Pazar [{open:"10:00",close:"22:00"} | null]
+  openingHours     Json?
+  // Açıksa sunucu çalışma saatlerinde restoranı kendisi açar/kapatır
+  autoOpenClose    Boolean           @default(false)
+  // Otomatik açma/kapamanın en son uyguladığı durum (elle değişiklik bir sonraki saate kadar korunur)
+  scheduleOpen     Boolean?
+  // Kayıtlı kuryeler [{name, phone}]; yola çıkarken seçilir
+  couriers         Json              @default("[]")
   createdAt        DateTime          @default(now())
+  blockedCustomers CustomerBlock[]
   staff            User[]            @relation("RestaurantStaff")
   categories       MenuCategory[]
   menuItems        MenuItem[]
@@ -209,6 +224,11 @@ model Order {
   customerName     String
   customerPhone    String
   deliveryAddress  String
+  // Müşterinin seçtiği teslimat bölgesi
+  deliveryArea     String?
+  // Yola çıkarken seçilen kurye (müşteri "Kuryeyi ara" ile arar)
+  courierName      String?
+  courierPhone     String?
   note             String?
   createdAt        DateTime      @default(now())
   updatedAt        DateTime      @updatedAt
@@ -341,4 +361,22 @@ model SurprisePackage {
   orderItems     OrderItem[]
 
   @@index([restaurantId, availableUntil])
+}
+
+/**
+ * Restoranın sipariş almak istemediği müşteri (spam, sahte sipariş vb.).
+ */
+model CustomerBlock {
+  id            String     @id @default(cuid())
+  restaurantId  String
+  restaurant    Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  customerId    String
+  customer      User       @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  // Engellendiği andaki ad ve telefon (panelde listelemek için)
+  customerName  String
+  customerPhone String
+  reason        String?
+  createdAt     DateTime   @default(now())
+
+  @@unique([restaurantId, customerId])
 }

@@ -65,6 +65,9 @@ export interface CustomerSignupRequest {
   /** 05XXXXXXXXX */
   phone: string;
   password: string;
+  /** KVKK aydınlatma metni onayı (yeni sürümlerde zorunlu) */
+  acceptKvkk?: boolean;
+  kvkkVersion?: string;
 }
 
 export interface CustomerLoginRequest {
@@ -76,6 +79,9 @@ export interface CustomerDto {
   id: string;
   name: string | null;
   phone: string;
+  /** Onaylanan KVKK metni sürümü; KVKK_VERSION'dan farklıysa yeniden onay istenir */
+  kvkkVersion: string | null;
+  kvkkAcceptedAt: string | null;
 }
 
 export interface CustomerAuthResponse {

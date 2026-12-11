@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { Text, TextInput, View } from 'react-native';
-import { PASSWORD_MIN_LENGTH, normalizeTrPhone } from '@uff/shared';
+import { KVKK_VERSION, PASSWORD_MIN_LENGTH, normalizeTrPhone } from '@uff/shared';
 import { api } from '../api';
 import { Button, LinkButton } from '../components';
 import { useSession } from '../session';
 import { colors, ui } from '../theme';
+import { CheckRow, KvkkModal } from './Kvkk';
 
 /**
  * Giriş / kayıt formu. Sipariş vermeden önce ve "Hesabım" sekmesinde
@@ -18,6 +19,8 @@ export function AuthForm({ intro, onDone }: { intro?: string; onDone?: () => voi
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [kvkk, setKvkk] = useState(false);
+  const [showKvkk, setShowKvkk] = useState(false);
 
   async function submit() {
     setError(null);
@@ -27,13 +30,21 @@ export function AuthForm({ intro, onDone }: { intro?: string; onDone?: () => voi
     if (mode === 'signup' && password.length < PASSWORD_MIN_LENGTH)
       return setError(`Şifre en az ${PASSWORD_MIN_LENGTH} karakter olmalı`);
     if (!password) return setError('Şifre gerekli');
+    if (mode === 'signup' && !kvkk)
+      return setError('Hesap oluşturmak için KVKK Aydınlatma Metni’ni onaylamalısın');
 
     setBusy(true);
     try {
       const res =
         mode === 'login'
           ? await api.login({ phone: p, password })
-          : await api.signup({ name: name.trim(), phone: p, password });
+          : await api.signup({
+              name: name.trim(),
+              phone: p,
+              password,
+              acceptKvkk: true,
+              kvkkVersion: KVKK_VERSION,
+            });
       await session.signIn(res);
       onDone?.();
     } catch (e) {
@@ -73,6 +84,21 @@ export function AuthForm({ intro, onDone }: { intro?: string; onDone?: () => voi
         autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
         onSubmitEditing={() => void submit()}
       />
+      {mode === 'signup' ? (
+        <CheckRow checked={kvkk} onToggle={() => setKvkk((v) => !v)}>
+          <Text>
+            <Text
+              style={{ color: colors.brand, fontWeight: '700' }}
+              onPress={() => setShowKvkk(true)}
+              suppressHighlighting
+            >
+              KVKK Aydınlatma Metni
+            </Text>
+            {"'ni okudum, kişisel verilerimin bu metinde açıklandığı şekilde işlenmesini onaylıyorum."}
+          </Text>
+        </CheckRow>
+      ) : null}
+      <KvkkModal visible={showKvkk} onClose={() => setShowKvkk(false)} />
       {error ? <Text style={ui.error}>{error}</Text> : null}
       <Button
         label={mode === 'login' ? 'Giriş yap' : 'Kayıt ol'}

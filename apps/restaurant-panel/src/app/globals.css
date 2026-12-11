@@ -1516,3 +1516,288 @@ textarea:focus {
   height: 48px;
   border-radius: 6px;
 }
+
+/* --- Teslimat bölgeleri, çalışma saatleri, kuryeler, engellenenler --- */
+.block {
+  display: block;
+  font-weight: 400;
+}
+
+.area-filter {
+  max-width: 320px;
+  margin: 10px 0;
+}
+
+.area-group {
+  margin: 12px 0;
+}
+
+.area-group-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.chip {
+  border: 1px solid var(--border);
+  background: #fff;
+  border-radius: 999px;
+  padding: 5px 12px;
+  font-size: 0.85rem;
+}
+
+.chip.on {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: #fff;
+  font-weight: 600;
+}
+
+.hours {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0;
+}
+
+.hours-row {
+  display: grid;
+  grid-template-columns: 110px 90px 120px auto 120px;
+  align-items: center;
+  gap: 8px;
+}
+
+.hours-row .check {
+  margin-top: 0;
+}
+
+.hours-closed {
+  grid-column: 3 / -1;
+}
+
+@media (max-width: 700px) {
+  .hours-row {
+    grid-template-columns: 1fr 1fr;
+  }
+  .hours-closed {
+    grid-column: 1 / -1;
+  }
+}
+
+.simple-list {
+  list-style: none;
+  padding: 0;
+  margin: 10px 0;
+  display: grid;
+  gap: 6px;
+}
+
+.simple-list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  border-top: 1px solid var(--border);
+  padding-top: 6px;
+}
+
+.inline-form {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.courier-backdrop {
+  z-index: 60;
+  cursor: default;
+}
+
+.courier-body {
+  display: grid;
+  gap: 8px;
+  background: #fff;
+}
+
+.courier-option {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border: 1px solid var(--border);
+  background: #fafaf9;
+  border-radius: 10px;
+  padding: 12px 14px;
+  text-align: left;
+}
+
+.courier-option:hover {
+  border-color: var(--brand);
+}
+
+.courier-new {
+  display: grid;
+  gap: 8px;
+  border: 1px dashed var(--border);
+  border-radius: 10px;
+  padding: 12px;
+}
+
+.courier-new .row,
+.block-box .row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.block-link {
+  color: var(--danger);
+  justify-self: start;
+}
+
+.block-box {
+  display: grid;
+  gap: 8px;
+  border: 1px solid #fecdca;
+  background: #fef3f2;
+  border-radius: 10px;
+  padding: 12px;
+}
+
+button.danger {
+  background: var(--danger);
+  color: #fff;
+  border: none;
+  border-radius: 8px;
+  padding: 10px 16px;
+  font-weight: 700;
+}
+
+.block-box .secondary {
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px 16px;
+}
+
+/* --- Restoran kayıt sitesi (/kayit) --- */
+.landing {
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: 0 20px 40px;
+}
+
+.landing-nav {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 18px 0;
+}
+
+.landing-logo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 800;
+  font-size: 1.2rem;
+  color: var(--brand);
+  text-decoration: none;
+}
+
+.landing-login {
+  font-weight: 700;
+  color: var(--brand);
+  text-decoration: none;
+}
+
+.landing-hero {
+  background: var(--brand-soft);
+  border-radius: 20px;
+  padding: 48px 36px;
+  margin-bottom: 24px;
+}
+
+.landing-hero h1 {
+  font-size: 2.2rem;
+  line-height: 1.15;
+  max-width: 640px;
+  margin-bottom: 12px;
+}
+
+.landing-hero p {
+  max-width: 600px;
+  font-size: 1.1rem;
+}
+
+.landing-cta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+  margin-top: 22px;
+}
+
+.landing-cta .primary {
+  text-decoration: none;
+  padding: 14px 22px;
+  font-size: 1.05rem;
+}
+
+.landing-rate strong {
+  color: var(--brand);
+  font-size: 1.2rem;
+}
+
+.landing-features {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 10px;
+}
+
+.landing-features .card {
+  margin: 0;
+}
+
+.landing-icon {
+  font-size: 1.6rem;
+}
+
+.landing-steps ol {
+  margin: 8px 0 0;
+  padding-left: 22px;
+  display: grid;
+  gap: 6px;
+}
+
+.landing-form {
+  max-width: 720px;
+  margin: 24px auto 0;
+}
+
+.landing-form > h2 {
+  font-size: 1.5rem;
+  margin-bottom: 12px;
+}
+
+.landing-footer {
+  text-align: center;
+  margin-top: 32px;
+}
+
+@media (max-width: 800px) {
+  .landing-features {
+    grid-template-columns: 1fr;
+  }
+  .landing-hero {
+    padding: 32px 20px;
+  }
+  .landing-hero h1 {
+    font-size: 1.7rem;
+  }
+}
