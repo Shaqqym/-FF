@@ -26,6 +26,6 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   logoImage: { width: 148, height: 100 },
-  logo: { fontSize: 36, fontWeight: '800', color: '#ff5a1f' },
+  logo: { fontSize: 36, fontWeight: '800', color: '#7a1c2c' },
   muted: { color: '#6b6b6b', textAlign: 'center' },
 });

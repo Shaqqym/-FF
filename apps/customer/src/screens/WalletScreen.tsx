@@ -46,7 +46,7 @@ export function WalletScreen({ onOpenOrders }: { onOpenOrders: () => void }) {
       <Text style={ui.title}>Cüzdan</Text>
 
       <View style={[ui.card, { backgroundColor: colors.brand, borderColor: colors.brand, gap: 6 }]}>
-        <Text style={{ color: '#ffe4d6' }}>Puan bakiyen</Text>
+        <Text style={{ color: '#f3d9dd' }}>Puan bakiyen</Text>
         <Text style={{ color: '#fff', fontSize: 40, fontWeight: '900' }}>{data.balance} puan</Text>
         <Text style={{ color: '#fff' }}>≈ {formatTRY(data.balanceValue)} değerinde</Text>
         <View
