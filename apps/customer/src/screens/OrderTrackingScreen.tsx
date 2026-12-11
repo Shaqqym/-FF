@@ -150,6 +150,9 @@ export function OrderTrackingScreen({
               onPress={() => void Linking.openURL(`tel:${courierPhone}`)}
             />
           ) : null}
+          {!phone && !finished ? (
+            <Text style={ui.muted}>Restoran telefon numarası eklememiş.</Text>
+          ) : null}
           {phone && !finished ? (
             order.status === 'PREPARING' || order.status === 'ACCEPTED' ? (
               <Button

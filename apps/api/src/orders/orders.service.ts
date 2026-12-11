@@ -32,7 +32,20 @@ import { buildEarningsReport } from './earnings.js';
 import { generateOrderCode, priceOrder, PricingError } from './pricing.js';
 
 const orderInclude = {
-  restaurant: { select: { id: true, name: true, address: true, phone: true } },
+  restaurant: {
+    select: {
+      id: true,
+      name: true,
+      address: true,
+      phone: true,
+      // Restoran telefonu girilmemişse müşteri yetkilinin cep telefonunu arar
+      staff: {
+        where: { role: 'RESTAURANT_OWNER' },
+        select: { phone: true },
+        take: 1,
+      },
+    },
+  },
   items: {
     select: {
       id: true,
@@ -55,10 +68,15 @@ function toDto(order: OrderRow): OrderDto {
     restaurantId: _r,
     campaignId: _cid,
     review,
+    restaurant: { staff, ...restaurant },
     ...rest
   } = order;
   return {
     ...rest,
+    restaurant: {
+      ...restaurant,
+      phone: restaurant.phone ?? staff[0]?.phone ?? null,
+    },
     reviewed: !!review,
     createdAt: order.createdAt.toISOString(),
     updatedAt: order.updatedAt.toISOString(),
