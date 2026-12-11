@@ -17,11 +17,13 @@ import {
   pointsToKurus,
   usablePoints,
   MIN_POINTS_TO_SPEND,
+  servesArea,
   type CampaignDto,
   type OrderDto,
   type PaymentMethod,
 } from '@uff/shared';
 import { api } from '../api';
+import { AreaPicker, useArea } from '../area';
 import { maxQuantity, type Cart } from '../cart';
 import { Button, Centered, Header, LinkButton } from '../components';
 import { useSession } from '../session';
@@ -52,6 +54,9 @@ export function CheckoutScreen({
   const [campaigns, setCampaigns] = useState<CampaignDto[]>([]);
   const [pointsBalance, setPointsBalance] = useState(0);
   const [usePoints, setUsePoints] = useState(false);
+  const { area, setArea } = useArea();
+  const [pickingArea, setPickingArea] = useState(false);
+  const [deliveryAreas, setDeliveryAreas] = useState<string[]>(cart.restaurant?.deliveryAreas ?? []);
 
   const restaurantId = cart.restaurant?.id;
 
@@ -63,6 +68,7 @@ export function CheckoutScreen({
       .restaurant(restaurantId)
       .then((detail) => {
         setRestaurantOpen(detail.isOpen);
+        setDeliveryAreas(detail.deliveryAreas ?? []);
         setCampaigns(detail.campaigns);
         const items = new Map(detail.categories.flatMap((c) => c.items).map((i) => [i.id, i]));
         const packages = new Map(detail.surprisePackages.map((p) => [p.id, p]));
@@ -134,12 +140,15 @@ export function CheckoutScreen({
   const points = usePoints ? usablePoints(pointsBalance, payable) : 0;
   const finalTotal = payable - pointsToKurus(points);
   const otherAddresses = addresses.filter((a) => a !== address.trim());
+  const areaServed = servesArea(deliveryAreas, area);
 
   async function submit() {
     setError(null);
     const normalizedPhone = normalizeTrPhone(phone);
     if (name.trim().length < 2) return setError('Ad soyad gerekli');
     if (!normalizedPhone) return setError('Telefon numarası 05XX XXX XX XX biçiminde olmalı');
+    if (!area) return setError('Teslimat mahalleni seç');
+    if (!areaServed) return setError(`${restaurant!.name} ${area} bölgesine teslimat yapmıyor`);
     if (address.trim().length < 10) return setError('Teslimat adresini biraz daha ayrıntılı yazın');
 
     setSubmitting(true);
@@ -157,6 +166,7 @@ export function CheckoutScreen({
         customerName: name.trim(),
         customerPhone: normalizedPhone,
         deliveryAddress: address.trim(),
+        deliveryArea: area,
         note: note.trim() || undefined,
       });
       await saveCustomer({ name: name.trim(), phone: normalizedPhone, address: address.trim() });
@@ -185,6 +195,7 @@ export function CheckoutScreen({
 
         <View style={[ui.card, { gap: 10 }]}>
           <Text style={ui.h2}>{restaurant.name}</Text>
+          <Text style={ui.muted}>📍 {restaurant.address}</Text>
           {cart.lines.map((l) => (
             <View key={l.item.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
               <View style={{ flex: 1 }}>
@@ -229,6 +240,32 @@ export function CheckoutScreen({
 
         <View style={{ gap: 8 }}>
           <Text style={ui.h2}>Teslimat adresi</Text>
+          <Pressable
+            onPress={() => setPickingArea(true)}
+            style={[
+              ui.card,
+              { paddingVertical: 10, flexDirection: 'row', alignItems: 'center', gap: 8 },
+              area && !areaServed && { borderColor: colors.danger },
+            ]}
+          >
+            <View style={{ flex: 1 }}>
+              <Text style={ui.muted}>Mahalle</Text>
+              <Text style={{ fontWeight: '700' }}>{area ?? 'Mahalleni seç'}</Text>
+            </View>
+            <Text style={{ color: colors.brand, fontWeight: '700' }}>Değiştir</Text>
+          </Pressable>
+          {area && !areaServed ? (
+            <Text style={ui.error}>
+              {restaurant.name} bu mahalleye teslimat yapmıyor. Teslimat bölgeleri:{' '}
+              {deliveryAreas.join(', ')}
+            </Text>
+          ) : null}
+          <AreaPicker
+            visible={pickingArea}
+            onClose={() => setPickingArea(false)}
+            onPick={setArea}
+            selected={area}
+          />
           {otherAddresses.length ? (
             <Text style={ui.muted}>Kayıtlı adreslerinden seç ya da aşağıya yeni adres yaz:</Text>
           ) : null}
@@ -344,7 +381,7 @@ export function CheckoutScreen({
           label={`Siparişi ver · ${formatTRY(finalTotal)}`}
           onPress={() => void submit()}
           loading={submitting}
-          disabled={belowMin || !restaurantOpen}
+          disabled={belowMin || !restaurantOpen || (!!area && !areaServed)}
         />
       </ScrollView>
     </KeyboardAvoidingView>

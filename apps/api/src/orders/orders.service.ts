@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -13,7 +14,9 @@ import {
   effectiveTimes,
   MAX_PACKAGES_PER_ORDER,
   pointsToKurus,
+  servesArea,
   usablePoints,
+  type CourierDto,
   type CreateOrderRequest,
   type OrderDto,
   type EarningsReport,
@@ -129,6 +132,7 @@ export class OrdersService {
         etaMinutes: true,
         prepMinutes: true,
         busyExtraMinutes: true,
+        deliveryAreas: true,
         menuItems: {
           where: {
             id: { in: input.items.map((i) => i.menuItemId) },
@@ -150,6 +154,14 @@ export class OrdersService {
     if (!restaurant) throw new NotFoundException('Restoran bulunamadı');
     if (!restaurant.isOpen)
       throw new BadRequestException('Restoran şu an sipariş almıyor');
+    if (restaurant.deliveryAreas.length && !input.deliveryArea)
+      throw new BadRequestException(
+        'Teslimat mahalleni seç. Seçenek görünmüyorsa uygulamayı güncelle.',
+      );
+    if (!servesArea(restaurant.deliveryAreas, input.deliveryArea))
+      throw new BadRequestException(
+        `Bu restoran ${input.deliveryArea} bölgesine teslimat yapmıyor`,
+      );
 
     let priced;
     try {
@@ -225,6 +237,20 @@ export class OrdersService {
           select: { id: true },
         });
 
+    const blocked = await this.prisma.customerBlock.findUnique({
+      where: {
+        restaurantId_customerId: {
+          restaurantId: restaurant.id,
+          customerId: customer.id,
+        },
+      },
+      select: { id: true },
+    });
+    if (blocked)
+      throw new ForbiddenException(
+        'Bu restoran şu an senden sipariş alamıyor. Başka bir restoran deneyebilirsin.',
+      );
+
     const times = effectiveTimes(restaurant);
 
     let order: OrderRow | undefined;
@@ -283,6 +309,7 @@ export class OrdersService {
               customerName: input.customerName,
               customerPhone: input.customerPhone,
               deliveryAddress: input.deliveryAddress,
+              deliveryArea: input.deliveryArea ?? null,
               note: input.note || null,
               items: { create: [...priced.lines, ...packageLines] },
             },
@@ -450,6 +477,7 @@ export class OrdersService {
     id: string,
     status: OrderStatus,
     restaurantId: string,
+    courier: CourierDto | null = null,
   ): Promise<OrderDto> {
     const current = await this.prisma.order.findUnique({
       where: { id },
@@ -472,7 +500,13 @@ export class OrdersService {
           status,
           ...(status === 'DELIVERED' ? { deliveredAt: now } : {}),
           ...(status === 'PREPARING' ? { preparingAt: now } : {}),
-          ...(status === 'ON_THE_WAY' ? { onTheWayAt: now } : {}),
+          ...(status === 'ON_THE_WAY'
+            ? {
+                onTheWayAt: now,
+                courierName: courier?.name ?? null,
+                courierPhone: courier?.phone ?? null,
+              }
+            : {}),
         },
       });
       if (count && (status === 'CANCELLED' || status === 'REJECTED'))

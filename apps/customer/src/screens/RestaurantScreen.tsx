@@ -5,12 +5,15 @@ import {
   effectiveTimes,
   formatCountdown,
   formatTRY,
+  servesArea,
+  todayHoursText,
   type MenuItemDto,
   type ReviewsPage,
   type RestaurantSummary,
   type SurprisePackageDto,
 } from '@uff/shared';
 import { api, photoUrl } from '../api';
+import { useArea } from '../area';
 import { packageItem, type Cart } from '../cart';
 import {
   Button,
@@ -52,6 +55,8 @@ export function RestaurantScreen({
   const [reviews, setReviews] = useState<ReviewsPage | null>(null);
   const [showAllReviews, setShowAllReviews] = useState(false);
   const times = effectiveTimes(info);
+  const { area } = useArea();
+  const areas = info.deliveryAreas ?? [];
   const packages = data?.surprisePackages ?? [];
   const now = useTicker(packages.length > 0);
 
@@ -103,7 +108,21 @@ export function RestaurantScreen({
               {info.deliveryFee ? formatTRY(info.deliveryFee) : 'ücretsiz'} · Min. sepet{' '}
               {formatTRY(info.minOrderAmount)}
             </Text>
-            <Text style={ui.muted}>📍 {info.address}</Text>
+            <Text style={ui.muted}>📍 Restoran adresi: {info.address}</Text>
+            {info.openingHours ? (
+              <Text style={ui.muted}>🕒 Bugün: {todayHoursText(info.openingHours)}</Text>
+            ) : null}
+            {areas.length ? (
+              area && !servesArea(areas, area) ? (
+                <Text style={[ui.error, { fontWeight: '700' }]}>
+                  Bu restoran {area} bölgesine teslimat yapmıyor.
+                </Text>
+              ) : (
+                <Text style={ui.muted}>
+                  🛵 Teslimat: {areas.length > 3 ? `${areas.slice(0, 3).join(', ')} ve ${areas.length - 3} bölge daha` : areas.join(', ')}
+                </Text>
+              )
+            ) : null}
             {reviews?.summary.count ? (
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                 <Stars value={reviews.summary.average} />

@@ -121,6 +121,7 @@ export function OrderTrackingScreen({
   const closed = order && RANK[order.status] < 0;
   const finished = order && (closed || order.status === 'DELIVERED');
   const phone = order?.restaurant.phone;
+  const courierPhone = order?.courierPhone;
 
   return (
     <View style={ui.screen}>
@@ -142,6 +143,26 @@ export function OrderTrackingScreen({
           </View>
 
           <CountdownCard order={order} />
+
+          {order.status === 'ON_THE_WAY' && courierPhone ? (
+            <Button
+              label={`🛵 Kuryeyi ara${order.courierName ? ` (${order.courierName})` : ''}`}
+              onPress={() => void Linking.openURL(`tel:${courierPhone}`)}
+            />
+          ) : null}
+          {phone && !finished ? (
+            order.status === 'PREPARING' || order.status === 'ACCEPTED' ? (
+              <Button
+                label="📞 Restoranı ara"
+                onPress={() => void Linking.openURL(`tel:${phone}`)}
+              />
+            ) : (
+              <SecondaryButton
+                label={`📞 Restoranı ara (${phone})`}
+                onPress={() => void Linking.openURL(`tel:${phone}`)}
+              />
+            )
+          ) : null}
 
           {customer && order.status === 'DELIVERED' ? (
             <>
@@ -175,6 +196,7 @@ export function OrderTrackingScreen({
 
           <View style={[ui.card, { gap: 6 }]}>
             <Text style={ui.h2}>{order.restaurant.name}</Text>
+            <Text style={ui.muted}>🏪 {order.restaurant.address}</Text>
             {order.items.map((i) => (
               <View key={i.id} style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
                 <Text style={{ flex: 1 }}>
@@ -201,18 +223,15 @@ export function OrderTrackingScreen({
               {formatTRY(order.total)}
             </Text>
             <Text style={ui.muted}>{PAYMENT_METHOD_LABELS_TR[order.paymentMethod]}</Text>
-            <Text style={ui.muted}>📍 {order.deliveryAddress}</Text>
+            <Text style={ui.muted}>
+              📍 Teslimat: {order.deliveryArea ? `${order.deliveryArea}, ` : ''}
+              {order.deliveryAddress}
+            </Text>
             {order.note ? <Text style={ui.muted}>Not: {order.note}</Text> : null}
           </View>
 
           {actionError ? <Text style={ui.error}>{actionError}</Text> : null}
 
-          {phone && !finished ? (
-            <SecondaryButton
-              label={`Restoranı ara (${phone})`}
-              onPress={() => void Linking.openURL(`tel:${phone}`)}
-            />
-          ) : null}
 
           {customer && canCustomerCancel(order.status) ? (
             confirmCancel ? (

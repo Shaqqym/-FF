@@ -1,4 +1,10 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  isWithinHours,
+  type CourierDto,
+  type CustomerBlockDto,
+  type OpeningHours,
+} from '@uff/shared';
 import type {
   CampaignDto,
   RatingSummary,
@@ -7,6 +13,7 @@ import type {
   RestaurantSettingsInput,
   RestaurantSummary,
 } from '@uff/shared';
+import { Prisma } from '../generated/prisma/client.js';
 import { ImagesService } from '../images/images.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 
@@ -25,7 +32,26 @@ export const summarySelect = {
   minOrderAmount: true,
   deliveryFee: true,
   isOpen: true,
+  deliveryAreas: true,
+  openingHours: true,
+  autoOpenClose: true,
 } as const;
+
+/** Veritabanındaki JSON alanını tipli hâle getirir */
+export function toSummary<T extends { openingHours: unknown }>(
+  r: T,
+): Omit<T, 'openingHours'> & { openingHours: OpeningHours | null } {
+  return {
+    ...r,
+    openingHours: Array.isArray(r.openingHours)
+      ? (r.openingHours as OpeningHours)
+      : null,
+  };
+}
+
+export function toCouriers(value: unknown): CourierDto[] {
+  return Array.isArray(value) ? (value as CourierDto[]) : [];
+}
 
 @Injectable()
 export class RestaurantsService {
@@ -63,7 +89,7 @@ export class RestaurantsService {
     });
     const ratings = await this.ratings(rows.map((r) => r.id));
     return rows.map(({ _count, ...r }) => ({
-      ...r,
+      ...toSummary(r),
       rating: ratings.get(r.id) ?? null,
       campaignCount: _count.campaigns,
       packageCount: _count.surprisePackages,
@@ -135,7 +161,7 @@ export class RestaurantsService {
     if (!restaurant) throw new NotFoundException('Restoran bulunamadı');
     const ratings = await this.ratings([id]);
     return {
-      ...restaurant,
+      ...toSummary(restaurant),
       rating: ratings.get(id) ?? null,
       campaigns: restaurant.campaigns.map(campaignToDto),
       surprisePackages: restaurant.surprisePackages.map(packageToDto),
@@ -146,12 +172,85 @@ export class RestaurantsService {
     id: string,
     input: RestaurantSettingsInput,
   ): Promise<RestaurantSummary> {
-    await this.ensureExists(id);
-    return this.prisma.restaurant.update({
+    const current = await this.prisma.restaurant.findUnique({
       where: { id },
-      data: input,
+      select: { openingHours: true, autoOpenClose: true },
+    });
+    if (!current) throw new NotFoundException('Restoran bulunamadı');
+    const { openingHours, ...rest } = input;
+    const data: Prisma.RestaurantUpdateInput = { ...rest };
+    if (openingHours !== undefined)
+      data.openingHours =
+        openingHours === null
+          ? Prisma.DbNull
+          : (openingHours as unknown as Prisma.InputJsonValue);
+
+    // Otomatik açma/kapama açıldıysa ya da saatler değiştiyse hemen uygula
+    const hours =
+      openingHours !== undefined
+        ? openingHours
+        : toSummary(current).openingHours;
+    const auto = input.autoOpenClose ?? current.autoOpenClose;
+    const scheduleChanged =
+      openingHours !== undefined || input.autoOpenClose !== undefined;
+    if (auto && hours && scheduleChanged && input.isOpen === undefined) {
+      const open = isWithinHours(hours);
+      data.isOpen = open;
+      data.scheduleOpen = open;
+    } else if (!auto) {
+      data.scheduleOpen = null;
+    }
+
+    const updated = await this.prisma.restaurant.update({
+      where: { id },
+      data,
       select: summarySelect,
     });
+    return toSummary(updated);
+  }
+
+  /**
+   * Çalışma saatlerine göre restoranları açar/kapatır. Yalnızca saat sınırı
+   * geçildiğinde değiştirir; restoran arada elle açıp kapattıysa bir sonraki
+   * açılış/kapanış saatine kadar dokunmaz. Değişen restoranların id'leri döner.
+   */
+  async applySchedules(now: Date = new Date()): Promise<string[]> {
+    const rows = await this.prisma.restaurant.findMany({
+      where: { autoOpenClose: true, openingHours: { not: Prisma.DbNull } },
+      select: { id: true, openingHours: true, scheduleOpen: true },
+    });
+    const changed: string[] = [];
+    for (const r of rows) {
+      const hours = toSummary(r).openingHours;
+      if (!hours) continue;
+      const open = isWithinHours(hours, now);
+      if (r.scheduleOpen === open) continue;
+      await this.prisma.restaurant.update({
+        where: { id: r.id },
+        data: { isOpen: open, scheduleOpen: open },
+      });
+      changed.push(r.id);
+    }
+    return changed;
+  }
+
+  async couriers(id: string): Promise<CourierDto[]> {
+    const r = await this.prisma.restaurant.findUnique({
+      where: { id },
+      select: { couriers: true },
+    });
+    if (!r) throw new NotFoundException('Restoran bulunamadı');
+    return toCouriers(r.couriers);
+  }
+
+  async setCouriers(id: string, couriers: CourierDto[]): Promise<CourierDto[]> {
+    await this.ensureExists(id);
+    const r = await this.prisma.restaurant.update({
+      where: { id },
+      data: { couriers: couriers as unknown as Prisma.InputJsonValue },
+      select: { couriers: true },
+    });
+    return toCouriers(r.couriers);
   }
 
   /** Kapak fotoğrafını değiştirir (null: kaldırır); eskisi silinir. */
@@ -173,7 +272,66 @@ export class RestaurantsService {
       select: summarySelect,
     });
     await this.images.remove(id, current.imageUrl);
-    return updated;
+    return toSummary(updated);
+  }
+
+  // ---- Engellenen müşteriler ----
+
+  async blocks(restaurantId: string): Promise<CustomerBlockDto[]> {
+    const rows = await this.prisma.customerBlock.findMany({
+      where: { restaurantId },
+      orderBy: { createdAt: 'desc' },
+    });
+    return rows.map(blockToDto);
+  }
+
+  /** Siparişi veren müşteriyi engeller (zaten engelliyse sebebi günceller). */
+  async block(
+    restaurantId: string,
+    orderId: string,
+    reason: string | null,
+  ): Promise<CustomerBlockDto> {
+    const order = await this.prisma.order.findUnique({
+      where: { id: orderId },
+      select: {
+        restaurantId: true,
+        customerId: true,
+        customerName: true,
+        customerPhone: true,
+      },
+    });
+    if (!order || order.restaurantId !== restaurantId)
+      throw new NotFoundException('Sipariş bulunamadı');
+    const row = await this.prisma.customerBlock.upsert({
+      where: {
+        restaurantId_customerId: { restaurantId, customerId: order.customerId },
+      },
+      create: {
+        restaurantId,
+        customerId: order.customerId,
+        customerName: order.customerName,
+        customerPhone: order.customerPhone,
+        reason,
+      },
+      update: { reason },
+    });
+    return blockToDto(row);
+  }
+
+  async unblock(restaurantId: string, blockId: string): Promise<{ id: string }> {
+    const { count } = await this.prisma.customerBlock.deleteMany({
+      where: { id: blockId, restaurantId },
+    });
+    if (!count) throw new NotFoundException('Engel bulunamadı');
+    return { id: blockId };
+  }
+
+  async isBlocked(restaurantId: string, customerId: string): Promise<boolean> {
+    const found = await this.prisma.customerBlock.findUnique({
+      where: { restaurantId_customerId: { restaurantId, customerId } },
+      select: { id: true },
+    });
+    return !!found;
   }
 
   async ensureExists(id: string): Promise<void> {
@@ -183,6 +341,22 @@ export class RestaurantsService {
     });
     if (!found) throw new NotFoundException('Restoran bulunamadı');
   }
+}
+
+function blockToDto(b: {
+  id: string;
+  customerName: string;
+  customerPhone: string;
+  reason: string | null;
+  createdAt: Date;
+}): CustomerBlockDto {
+  return {
+    id: b.id,
+    customerName: b.customerName,
+    customerPhone: b.customerPhone,
+    reason: b.reason,
+    createdAt: b.createdAt.toISOString(),
+  };
 }
 
 type CampaignRow = {

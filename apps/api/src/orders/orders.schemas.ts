@@ -1,5 +1,6 @@
 import {
   ENABLED_PAYMENT_METHODS,
+  isDeliveryArea,
   OrderStatus,
   normalizeTrPhone,
   type CreateOrderRequest,
@@ -7,6 +8,7 @@ import {
   type UpdateOrderStatusRequest,
 } from '@uff/shared';
 import { z } from 'zod';
+import { courierSchema } from '../restaurants/restaurants.schemas.js';
 
 export const createOrderSchema: z.ZodType<CreateOrderRequest> = z.object({
   restaurantId: z
@@ -35,6 +37,10 @@ export const createOrderSchema: z.ZodType<CreateOrderRequest> = z.object({
     .max(10)
     .optional(),
   usePoints: z.boolean().optional(),
+  deliveryArea: z
+    .string()
+    .refine(isDeliveryArea, 'Teslimat mahallesi listede yok')
+    .optional(),
   paymentMethod: z
     .string()
     .refine(
@@ -83,4 +89,5 @@ export const updateOrderStatusSchema: z.ZodType<UpdateOrderStatusRequest> =
         error: 'Geçersiz sipariş durumu',
       },
     ),
-  });
+    courier: courierSchema.nullish(),
+  }) as z.ZodType<UpdateOrderStatusRequest>;

@@ -73,3 +73,8 @@ export const saveSession = (s: SavedSession | null) =>
 
 export const loadCart = () => getJson<CartState>(CART_KEY);
 export const saveCart = (c: CartState) => (c.lines.length ? setJson(CART_KEY, c) : remove(CART_KEY));
+
+const AREA_KEY = 'uff:deliveryArea';
+/** Müşterinin seçtiği teslimat mahallesi */
+export const loadArea = () => AsyncStorage.getItem(AREA_KEY).catch(() => null);
+export const saveArea = (area: string) => AsyncStorage.setItem(AREA_KEY, area).catch(() => undefined);

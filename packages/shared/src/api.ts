@@ -7,6 +7,7 @@ import type { OrderStatus } from './orders.js';
 import type { PaymentMethod } from './payments.js';
 import type { ReportPeriod } from './time.js';
 import type { CampaignDto, RatingSummary, SurprisePackageDto } from './growth.js';
+import type { CourierDto, OpeningHours } from './service.js';
 
 export interface RestaurantSummary {
   id: string;
@@ -25,6 +26,12 @@ export interface RestaurantSummary {
   minOrderAmount: Kurus;
   deliveryFee: Kurus;
   isOpen: boolean;
+  /** Teslimat yapılan bölgeler (boş: her yere) */
+  deliveryAreas: string[];
+  /** Çalışma saatleri (Pazartesi..Pazar), girilmemişse null */
+  openingHours: OpeningHours | null;
+  /** Çalışma saatlerinde otomatik açılıp kapanır */
+  autoOpenClose: boolean;
   /** Müşteri puanı (listede ve detayda gelir) */
   rating?: RatingSummary | null;
   /** Geçerli kampanya sayısı / satıştaki sürpriz paket sayısı (listede) */
@@ -74,6 +81,8 @@ export interface CreateOrderRequest {
   items: CreateOrderItem[];
   /** Sürpriz paketler (rafta kalmasın) */
   surprisePackages?: { packageId: string; quantity: number }[];
+  /** Teslimat bölgesi (DELIVERY_AREA_GROUPS içinden) */
+  deliveryArea?: string;
   /** Cüzdandaki puanla öde (bakiye en az MIN_POINTS_TO_SPEND olmalı) */
   usePoints?: boolean;
   paymentMethod: PaymentMethod;
@@ -116,6 +125,10 @@ export interface OrderDto {
   customerName: string;
   customerPhone: string;
   deliveryAddress: string;
+  deliveryArea: string | null;
+  /** Yola çıkarken restoranın seçtiği kurye */
+  courierName: string | null;
+  courierPhone: string | null;
   note: string | null;
   createdAt: string;
   updatedAt: string;
@@ -126,6 +139,8 @@ export interface OrderDto {
 
 export interface UpdateOrderStatusRequest {
   status: OrderStatus;
+  /** Yola çıkarken (ON_THE_WAY) kurye; müşteri "Kuryeyi ara" ile arar */
+  courier?: CourierDto | null;
 }
 
 /** Restoran paneli: menü yönetimi (satıştan kaldırılan ürünler de gelir) */
@@ -172,6 +187,9 @@ export interface RestaurantSettingsInput {
   minOrderAmount?: Kurus;
   deliveryFee?: Kurus;
   isOpen?: boolean;
+  deliveryAreas?: string[];
+  openingHours?: OpeningHours | null;
+  autoOpenClose?: boolean;
 }
 
 export interface EarningsBucket {

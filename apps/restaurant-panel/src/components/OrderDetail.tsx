@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
+import { api } from "@/lib/api";
 import { createPortal } from "react-dom";
 import { ORDER_STATUS_LABELS_TR, type OrderDto } from "@uff/shared";
 import { formatDateTime } from "@/lib/format";
@@ -11,6 +12,19 @@ import { Receipt } from "./Receipt";
 /** Sipariş detayı: fiş görünümünde içerik + adres, durum butonları ve yazdırma. */
 export function OrderDetail({ order, onClose }: { order: OrderDto; onClose: () => void }) {
   const { restaurant } = usePanel();
+  const [blocking, setBlocking] = useState(false);
+  const [reason, setReason] = useState("");
+  const [blockMsg, setBlockMsg] = useState<{ ok: boolean; text: string } | null>(null);
+
+  async function block() {
+    try {
+      await api.block(restaurant.id, order.id, reason.trim() || null);
+      setBlocking(false);
+      setBlockMsg({ ok: true, text: `${order.customerName} engellendi. Ayarlar > Engellenen müşteriler'den kaldırabilirsin.` });
+    } catch (e) {
+      setBlockMsg({ ok: false, text: (e as Error).message });
+    }
+  }
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
@@ -43,7 +57,37 @@ export function OrderDetail({ order, onClose }: { order: OrderDto; onClose: () =
             <a className="call-btn" href={`tel:${order.customerPhone}`}>
               📞 Müşteriyi ara
             </a>
+            {order.courierName ? (
+              <a className="call-btn wide" href={`tel:${order.courierPhone}`}>
+                🛵 Kurye: {order.courierName} · {order.courierPhone}
+              </a>
+            ) : null}
             <OrderActions order={order} />
+            {blocking ? (
+              <div className="block-box wide">
+                <strong>{order.customerName} ({order.customerPhone}) engellensin mi?</strong>
+                <span className="muted small">Engellenen müşteri restoranına yeni sipariş veremez.</span>
+                <input
+                  placeholder="Sebep (isteğe bağlı, ör. sahte sipariş)"
+                  value={reason}
+                  maxLength={200}
+                  onChange={(e) => setReason(e.target.value)}
+                />
+                <div className="row">
+                  <button className="secondary" onClick={() => setBlocking(false)}>
+                    Vazgeç
+                  </button>
+                  <button className="danger" onClick={() => void block()}>
+                    Engelle
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <button className="link small block-link wide" onClick={() => setBlocking(true)}>
+                🚫 Bu müşteriyi engelle
+              </button>
+            )}
+            {blockMsg ? <p className={`${blockMsg.ok ? "success" : "error"} small wide`}>{blockMsg.text}</p> : null}
           </footer>
         </div>
       </div>

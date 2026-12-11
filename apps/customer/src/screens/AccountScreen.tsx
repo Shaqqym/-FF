@@ -6,6 +6,7 @@ import { useSession } from '../session';
 import { forgetAddress, loadAddresses } from '../storage';
 import { colors, ui } from '../theme';
 import { AuthForm } from './AuthForm';
+import { KvkkModal } from './Kvkk';
 
 export function AccountScreen() {
   const { customer, setCustomer, signOut } = useSession();
@@ -13,6 +14,7 @@ export function AccountScreen() {
   const [addresses, setAddresses] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const [showKvkk, setShowKvkk] = useState(false);
 
   useEffect(() => {
     setName(customer?.name ?? '');
@@ -96,6 +98,16 @@ export function AccountScreen() {
           <Text style={ui.muted}>Sipariş verdiğin adresler burada saklanır.</Text>
         )}
       </View>
+
+      <Pressable onPress={() => setShowKvkk(true)} style={[ui.card, { gap: 2 }]}>
+        <Text style={{ fontWeight: '700' }}>🔒 KVKK Aydınlatma Metni ›</Text>
+        <Text style={ui.muted}>
+          {customer.kvkkAcceptedAt
+            ? `Onayladın: ${new Date(customer.kvkkAcceptedAt).toLocaleDateString('tr-TR')}`
+            : 'Kişisel verilerinin nasıl işlendiği'}
+        </Text>
+      </Pressable>
+      <KvkkModal visible={showKvkk} onClose={() => setShowKvkk(false)} />
 
       <SecondaryButton label="Çıkış yap" danger onPress={() => void signOut()} />
     </ScrollView>

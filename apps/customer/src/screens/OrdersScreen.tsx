@@ -82,6 +82,9 @@ export function OrdersScreen({
               <Text style={{ fontWeight: '700' }}>{formatTRY(o.total)}</Text>
             </View>
             <Text style={ui.muted} numberOfLines={1}>
+              📍 {o.restaurant.address}
+            </Text>
+            <Text style={ui.muted} numberOfLines={1}>
               {o.items.map((i) => `${i.quantity}× ${i.name}`).join(', ')}
             </Text>
             <Text

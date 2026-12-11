@@ -2,8 +2,15 @@ import { useCallback, useEffect, useState } from 'react';
 import { BackHandler, Platform, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
-import { ACTIVE_ORDER_STATUSES, type OrderDto, type RestaurantSummary } from '@uff/shared';
+import {
+  ACTIVE_ORDER_STATUSES,
+  KVKK_VERSION,
+  type OrderDto,
+  type RestaurantSummary,
+} from '@uff/shared';
 import { api } from './src/api';
+import { AreaProvider } from './src/area';
+import { KvkkGate } from './src/screens/Kvkk';
 import { useCart } from './src/cart';
 import { Loading, TabBar, type Tab } from './src/components';
 import { AccountScreen } from './src/screens/AccountScreen';
@@ -28,10 +35,12 @@ export default function App() {
   return (
     <SafeAreaProvider>
       <SessionProvider>
-        <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
-          <Main />
-          <StatusBar style="dark" />
-        </SafeAreaView>
+        <AreaProvider>
+          <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
+            <Main />
+            <StatusBar style="dark" />
+          </SafeAreaView>
+        </AreaProvider>
       </SessionProvider>
     </SafeAreaProvider>
   );
@@ -116,6 +125,8 @@ function Main() {
   }
 
   if (!session.ready) return <Loading />;
+  // Güncel KVKK metnini onaylamamış girişli müşteri önce onaylar
+  if (session.customer && session.customer.kvkkVersion !== KVKK_VERSION) return <KvkkGate />;
 
   const activeOrders = (orders ?? []).filter((o) => ACTIVE_ORDER_STATUSES.includes(o.status));
 

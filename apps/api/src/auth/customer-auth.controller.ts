@@ -8,12 +8,17 @@ import {
   Post,
   UseGuards,
 } from '@nestjs/common';
-import type { CustomerLoginRequest, CustomerSignupRequest } from '@uff/shared';
+import {
+  KVKK_TEXT,
+  type CustomerLoginRequest,
+  type CustomerSignupRequest,
+} from '@uff/shared';
 import { ZodValidationPipe } from '../common/zod-validation.pipe.js';
 import {
   customerLoginSchema,
   customerSignupSchema,
   customerUpdateSchema,
+  kvkkAcceptSchema,
 } from './auth.schemas.js';
 import { AuthService, type CustomerAuth } from './auth.service.js';
 import { CurrentCustomer, CustomerAuthGuard } from './customer-auth.guard.js';
@@ -54,6 +59,22 @@ export class CustomerAuthController {
     @Body(new ZodValidationPipe(customerUpdateSchema)) body: { name: string },
   ) {
     return this.auth.updateCustomerName(auth.userId, body.name);
+  }
+
+  /** KVKK aydınlatma metni (uygulama gömülü kopyayı da gösterebilir) */
+  @Get('kvkk')
+  kvkk() {
+    return KVKK_TEXT;
+  }
+
+  @Post('kvkk')
+  @HttpCode(200)
+  @UseGuards(CustomerAuthGuard)
+  acceptKvkk(
+    @CurrentCustomer() auth: CustomerAuth,
+    @Body(new ZodValidationPipe(kvkkAcceptSchema)) body: { version: string },
+  ) {
+    return this.auth.acceptKvkk(auth.userId, body.version);
   }
 
   @Post('logout')

@@ -1,9 +1,11 @@
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
 import {
+  KVKK_VERSION,
   LAUNCH_CITY,
   normalizeTrPhone,
   type CustomerAuthResponse,
@@ -18,7 +20,10 @@ import {
 import { createHash, randomBytes } from 'node:crypto';
 import { Prisma, UserRole } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { summarySelect } from '../restaurants/restaurants.service.js';
+import {
+  summarySelect,
+  toSummary,
+} from '../restaurants/restaurants.service.js';
 import { hashPassword, verifyPassword } from './password.js';
 import { commissionPercent, TERMS_VERSION } from './restaurant-terms.js';
 import { slugify } from './slug.js';
@@ -60,9 +65,27 @@ function toSession(user: OwnerRow): RestaurantSessionDto {
       email: user.email,
       phone: user.phone,
     },
-    restaurant,
+    restaurant: toSummary(restaurant),
     commissionPercent: commissionBps === null ? null : commissionBps / 100,
   };
+}
+
+const customerSelect = {
+  id: true,
+  name: true,
+  phone: true,
+  kvkkVersion: true,
+  kvkkAcceptedAt: true,
+} as const;
+
+function toCustomer(u: {
+  id: string;
+  name: string | null;
+  phone: string;
+  kvkkVersion: string | null;
+  kvkkAcceptedAt: Date | null;
+}): CustomerDto {
+  return { ...u, kvkkAcceptedAt: u.kvkkAcceptedAt?.toISOString() ?? null };
 }
 
 const INVALID_LOGIN = 'E-posta/telefon ya da şifre hatalı';
@@ -219,6 +242,18 @@ export class AuthService {
   async customerSignup(
     input: CustomerSignupRequest,
   ): Promise<CustomerAuthResponse> {
+    // Eski uygulama sürümleri onay göndermez; onlardan sonra ilk açılışta istenir
+    if (input.acceptKvkk === false)
+      throw new BadRequestException(
+        'Hesap oluşturmak için KVKK Aydınlatma Metni onaylanmalı',
+      );
+    if (input.acceptKvkk && input.kvkkVersion !== KVKK_VERSION)
+      throw new ConflictException(
+        'KVKK metni güncellendi. Uygulamayı yeniden açıp yeni metni onaylayın.',
+      );
+    const kvkk = input.acceptKvkk
+      ? { kvkkVersion: KVKK_VERSION, kvkkAcceptedAt: new Date() }
+      : {};
     const existing = await this.prisma.user.findUnique({
       where: { phone: input.phone },
       select: { id: true, passwordHash: true },
@@ -231,11 +266,16 @@ export class AuthService {
     const user = existing
       ? await this.prisma.user.update({
           where: { id: existing.id },
-          data: { name: input.name, passwordHash },
+          data: { name: input.name, passwordHash, ...kvkk },
           select: { id: true },
         })
       : await this.prisma.user.create({
-          data: { phone: input.phone, name: input.name, passwordHash },
+          data: {
+            phone: input.phone,
+            name: input.name,
+            passwordHash,
+            ...kvkk,
+          },
           select: { id: true },
         });
     return this.issueCustomer(user.id);
@@ -262,18 +302,35 @@ export class AuthService {
   async customer(userId: string): Promise<CustomerDto> {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
-      select: { id: true, name: true, phone: true },
+      select: customerSelect,
     });
     if (!user) throw new UnauthorizedException('Oturum geçersiz');
-    return user;
+    return toCustomer(user);
   }
 
   async updateCustomerName(userId: string, name: string): Promise<CustomerDto> {
-    return this.prisma.user.update({
-      where: { id: userId },
-      data: { name },
-      select: { id: true, name: true, phone: true },
-    });
+    return toCustomer(
+      await this.prisma.user.update({
+        where: { id: userId },
+        data: { name },
+        select: customerSelect,
+      }),
+    );
+  }
+
+  /** Müşteri güncel KVKK aydınlatma metnini onaylar. */
+  async acceptKvkk(userId: string, version: string): Promise<CustomerDto> {
+    if (version !== KVKK_VERSION)
+      throw new ConflictException(
+        'KVKK metni güncellendi. Uygulamayı yeniden açıp yeni metni onaylayın.',
+      );
+    return toCustomer(
+      await this.prisma.user.update({
+        where: { id: userId },
+        data: { kvkkVersion: KVKK_VERSION, kvkkAcceptedAt: new Date() },
+        select: customerSelect,
+      }),
+    );
   }
 
   /** Müşteri token'ını doğrular; geçersizse null. */

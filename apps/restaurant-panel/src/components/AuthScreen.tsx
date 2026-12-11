@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { PASSWORD_MIN_LENGTH, type RestaurantAuthResponse, type RestaurantTerms } from "@uff/shared";
 import { api } from "@/lib/api";
@@ -18,7 +19,10 @@ export function AuthScreen({ onAuthed }: { onAuthed: (res: RestaurantAuthRespons
         <img src="/uff-mark.svg" alt="" className="logo-mark" />
         {BRAND}
       </h1>
-      <p className="muted">Restoran paneli: siparişlerini karşıla, menünü yönet, kazancını takip et.</p>
+      <p className="muted">
+        Restoran paneli: siparişlerini karşıla, menünü yönet, kazancını takip et.{" "}
+        <Link href="/kayit">ÜFF&apos;e katılmayı düşünüyor musun? Tanıtım sayfası →</Link>
+      </p>
 
       <div className="auth-tabs" role="tablist">
         <button role="tab" aria-selected={mode === "login"} className={mode === "login" ? "active" : ""} onClick={() => setMode("login")}>
@@ -92,7 +96,7 @@ const EMPTY = {
   cuisines: "",
 };
 
-function SignupForm({ onAuthed, onLogin }: { onAuthed: (r: RestaurantAuthResponse) => void; onLogin: () => void }) {
+export function SignupForm({ onAuthed, onLogin }: { onAuthed: (r: RestaurantAuthResponse) => void; onLogin: () => void }) {
   const [form, setForm] = useState(EMPTY);
   const [terms, setTerms] = useState<RestaurantTerms | null>(null);
   const [termsError, setTermsError] = useState<string | null>(null);

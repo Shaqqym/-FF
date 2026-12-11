@@ -7,6 +7,7 @@ import {
   OrderStatus,
   SocketEvents,
   trDateKey,
+  type CourierDto,
   type OrderDto,
   type OrderStatusChangedEvent,
   type RestaurantSessionDto,
@@ -35,7 +36,7 @@ interface PanelState {
   busyId: string | null;
   error: string | null;
   setError: (e: string | null) => void;
-  act: (order: OrderDto, status: OrderStatus) => Promise<void>;
+  act: (order: OrderDto, status: OrderStatus, courier?: CourierDto | null) => Promise<void>;
   /** Açık sipariş detayı (fiş penceresi) */
   selected: OrderDto | null;
   openOrder: (order: OrderDto | null) => void;
@@ -124,16 +125,17 @@ export function PanelProvider({
     };
   }, [initial.id, place, refresh]);
 
-  // Gece yarısı "bugün" listesini sıfırla
+  // Gece yarısı "bugün" listesini sıfırla; çalışma saatine göre açılıp kapanmayı da yansıt
   useEffect(() => {
     let day = trDateKey();
     const t = setInterval(() => {
+      api.restaurant(initial.id).then((r) => setRestaurant(r), () => undefined);
       if (trDateKey() === day) return;
       day = trDateKey();
       void refresh();
     }, 60_000);
     return () => clearInterval(t);
-  }, [refresh]);
+  }, [refresh, initial.id]);
 
   // Bekleyen sipariş varsa sekme başlığında göster
   const pending = active.filter((o) => o.status === OrderStatus.PENDING).length;
@@ -142,10 +144,10 @@ export function PanelProvider({
   }, [pending]);
 
   const act = useCallback(
-    async (order: OrderDto, status: OrderStatus) => {
+    async (order: OrderDto, status: OrderStatus, courier?: CourierDto | null) => {
       setBusyId(order.id);
       try {
-        place(await api.updateStatus(order.id, status));
+        place(await api.updateStatus(order.id, status, courier));
         setFreshIds((s) => {
           const next = new Set(s);
           next.delete(order.id);

@@ -1,5 +1,10 @@
 import {
+  isDeliveryArea,
+  isTimeText,
+  MAX_COURIERS,
   normalizeTrPhone,
+  type BlockCustomerRequest,
+  type CourierDto,
   type MenuCategoryInput,
   type MenuItemInput,
   type RestaurantSettingsInput,
@@ -83,6 +88,31 @@ export const restaurantSettingsSchema: z.ZodType<RestaurantSettingsInput> =
     minOrderAmount: kurus('Minimum sipariş tutarı').optional(),
     deliveryFee: kurus('Teslimat ücreti').optional(),
     isOpen: z.boolean({ error: 'isOpen true veya false olmalı' }).optional(),
+    deliveryAreas: z
+      .array(
+        z
+          .string()
+          .refine(isDeliveryArea, 'Listede olmayan bir teslimat bölgesi seçildi'),
+      )
+      .max(200)
+      .transform((list) => [...new Set(list)])
+      .optional(),
+    openingHours: z
+      .array(
+        z
+          .object({
+            open: z.string().refine(isTimeText, 'Saat SS:DD biçiminde olmalı'),
+            close: z.string().refine(isTimeText, 'Saat SS:DD biçiminde olmalı'),
+          })
+          .refine((d) => d.open !== d.close, {
+            message: 'Açılış ve kapanış saati aynı olamaz',
+          })
+          .nullable(),
+      )
+      .length(7, 'Haftanın 7 günü için saat girilmeli')
+      .nullable()
+      .optional(),
+    autoOpenClose: z.boolean().optional(),
   }) as z.ZodType<RestaurantSettingsInput>;
 
 export const menuCategorySchema: z.ZodType<MenuCategoryInput> = z.object({
@@ -124,3 +154,35 @@ export const menuItemSchema = z.object(
 export const menuItemUpdateSchema = z
   .object(menuItemFields)
   .partial() as z.ZodType<Partial<MenuItemInput>>;
+
+export const courierSchema = z.object({
+  name: z
+    .string({ error: 'Kurye adı gerekli' })
+    .trim()
+    .min(2, 'Kurye adını yazın')
+    .max(60),
+  phone: z
+    .string({ error: 'Kurye telefonu gerekli' })
+    .transform((v, ctx) => {
+      const phone = normalizeTrPhone(v);
+      if (!phone) {
+        ctx.addIssue({
+          code: 'custom',
+          message: 'Kurye telefonu 05XX XXX XX XX biçiminde olmalı',
+        });
+        return z.NEVER;
+      }
+      return phone;
+    }),
+}) as unknown as z.ZodType<CourierDto>;
+
+export const couriersSchema = z.object({
+  couriers: z
+    .array(courierSchema)
+    .max(MAX_COURIERS, `En fazla ${MAX_COURIERS} kurye kaydedilebilir`),
+}) as z.ZodType<{ couriers: CourierDto[] }>;
+
+export const blockCustomerSchema = z.object({
+  orderId: z.string({ error: 'Sipariş gerekli' }).min(1, 'Sipariş gerekli'),
+  reason: optionalText(200, 'Sebep'),
+}) as z.ZodType<BlockCustomerRequest>;
