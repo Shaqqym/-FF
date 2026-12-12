@@ -1,0 +1,21 @@
+# ÜFF yönetim paneli (Next.js) — sunucuya yayın için.
+# Depo kökünden derlenir:  docker build -f apps/admin-panel/Dockerfile .
+FROM node:22-slim
+WORKDIR /app
+RUN corepack enable
+
+# API adresi derleme sırasında sayfalara gömülür (ör. https://uff-api.up.railway.app).
+ARG NEXT_PUBLIC_API_URL
+ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL
+ENV NEXT_TELEMETRY_DISABLED=1
+
+COPY . .
+RUN pnpm install --frozen-lockfile --filter "@uff/admin-panel..." \
+ && pnpm --filter @uff/shared build \
+ && pnpm --filter @uff/admin-panel build
+
+ENV NODE_ENV=production
+ENV PORT=3002
+EXPOSE 3002
+WORKDIR /app/apps/admin-panel
+CMD ["sh", "-c", "exec /app/node_modules/.bin/next start -H 0.0.0.0 -p ${PORT:-3002}"]

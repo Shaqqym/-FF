@@ -66,6 +66,34 @@ NEXT_PUBLIC_API_URL=https://${{api.RAILWAY_PUBLIC_DOMAIN}}
 5. Verilen adresi açın: ÜFF'LETEN giriş ekranı gelmeli.
    Örnek restoran girişi: `<restoran-slug>@ornek.uff` / `ornek1234`.
 
+### 5c. Yönetim panelini (admin) ekleyin
+Tüm restoranların sipariş, ciro, online/kapıda ödeme, ÜFF komisyonu ve
+performansını gösteren panel. Restoran panelinden ayrı bir servistir.
+
+1. Önce **api** servisine **Variables** → **New Variable** ile şifreyi ekleyin
+   (en az 12 karakter, kimseyle paylaşmayın):
+
+```
+ADMIN_PASSWORD=buraya-guclu-bir-sifre-yazin
+```
+
+   Şifre girilmezse yönetim paneli kapalı kalır (giriş yapılamaz).
+2. Proje ekranında **+ Create** → **GitHub Repo** → **Shaqqym/-FF**.
+3. Yeni kutucuğun adını **Settings**'ten `admin` yapın.
+4. **Variables** → **Raw Editor** → yapıştırın:
+
+```
+RAILWAY_DOCKERFILE_PATH=apps/admin-panel/Dockerfile
+NEXT_PUBLIC_API_URL=https://${{api.RAILWAY_PUBLIC_DOMAIN}}
+```
+
+5. **Settings** → **Networking** → **Generate Domain**, port sorulursa `3002`.
+6. Verilen adresi açın, 1. adımdaki şifreyle girin.
+
+Şifreyi değiştirmek için api'deki `ADMIN_PASSWORD`'ü değiştirin; açık
+oturumların hepsi kapanır. Oturum 12 saat sürer; aynı yerden 5 hatalı
+denemeden sonra giriş 15 dakika kilitlenir.
+
 ### 5b. (İsteğe bağlı) Paneli Railway yerine Vercel'e koymak
 1. https://vercel.com → GitHub hesabınızla girin → **Add New…** → **Project**.
 2. **Shaqqym/-FF** deposunun yanındaki **Import**'a basın.

@@ -3,7 +3,8 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "ÜFF Yönetim Paneli",
-  description: "Platform yönetimi: şehirler, restoranlar, siparişler.",
+  robots: { index: false, follow: false },
+  description: "ÜFF restoranlarının sipariş, kazanç ve performansı.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

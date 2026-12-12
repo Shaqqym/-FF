@@ -8,5 +8,6 @@ import { OrdersService } from './orders.service.js';
   imports: [RealtimeModule, RestaurantsModule],
   controllers: [OrdersController],
   providers: [OrdersService],
+  exports: [OrdersService],
 })
 export class OrdersModule {}

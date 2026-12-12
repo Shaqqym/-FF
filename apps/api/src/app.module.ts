@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
+import { AdminModule } from './admin/admin.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { OrdersModule } from './orders/orders.module.js';
 import { GrowthModule } from './growth/growth.module.js';
@@ -22,6 +23,7 @@ import { RealtimeModule } from './realtime/realtime.module.js';
     RestaurantsModule,
     OrdersModule,
     GrowthModule,
+    AdminModule,
   ],
 })
 export class AppModule {}
