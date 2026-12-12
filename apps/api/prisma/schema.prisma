@@ -133,6 +133,13 @@ model Restaurant {
   scheduleOpen     Boolean?
   // Kayıtlı kuryeler [{name, phone}]; yola çıkarken seçilir
   couriers         Json              @default("[]")
+  // ÜFF yönetimi askıya aldıysa: müşteri uygulamasında görünmez, sipariş alamaz
+  // (panel girişi açık kalır). null: normal.
+  suspendedAt      DateTime?
+  suspendReason    String?
+  // Yönetimden silindi (soft delete): hiçbir yerde görünmez, panel girişi
+  // kapanır; geçmiş siparişler ve komisyon raporları için kayıt korunur.
+  deletedAt        DateTime?
   createdAt        DateTime          @default(now())
   blockedCustomers CustomerBlock[]
   staff            User[]            @relation("RestaurantStaff")

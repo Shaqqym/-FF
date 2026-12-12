@@ -79,7 +79,8 @@ const NAV = [
 ] as const;
 
 function Layout({ children }: { children: React.ReactNode }) {
-  const { restaurant, setRestaurant, logout, connected, active, error, setError, selected, openOrder } = usePanel();
+  const { restaurant, setRestaurant, logout, connected, active, error, setError, selected, openOrder, suspension } =
+    usePanel();
   const pathname = usePathname();
   const pending = active.filter((o) => o.status === OrderStatus.PENDING).length;
 
@@ -156,6 +157,12 @@ function Layout({ children }: { children: React.ReactNode }) {
         </button>
       </aside>
       <main className="content">
+        {suspension ? (
+          <p className="error banner">
+            ⛔ Restoranınız ÜFF yönetimi tarafından geçici olarak kapatıldı. Müşteriler sizi şu an göremiyor ve yeni sipariş
+            gelmiyor.{suspension.reason ? ` Sebep: ${suspension.reason}.` : ""} Bilgi için ÜFF ile iletişime geçin.
+          </p>
+        ) : null}
         {error ? (
           <p className="error banner">
             {error}{" "}

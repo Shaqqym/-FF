@@ -2,6 +2,13 @@ import type { AdminRestaurantRow } from "@uff/shared";
 
 /** Açık / Kapalı + çalışma saati uyarısı (saat içinde ama kapalı, ya da tersi) */
 export function OpenBadge({ r }: { r: AdminRestaurantRow }) {
+  if (r.status === "deleted") return <span className="badge danger">🗑 Silindi</span>;
+  if (r.status === "suspended")
+    return (
+      <span className="badge danger" title={r.suspendReason ?? undefined}>
+        ⛔ ÜFF kapattı
+      </span>
+    );
   const mismatch = r.withinHoursNow !== null && r.withinHoursNow !== r.isOpen;
   return (
     <span className="badge-wrap">

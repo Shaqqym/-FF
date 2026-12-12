@@ -51,13 +51,27 @@ const ownerSelect = {
   email: true,
   phone: true,
   passwordHash: true,
-  restaurant: { select: { ...summarySelect, commissionBps: true } },
+  restaurant: {
+    select: {
+      ...summarySelect,
+      commissionBps: true,
+      suspendedAt: true,
+      suspendReason: true,
+      deletedAt: true,
+    },
+  },
 } as const;
 
 type OwnerRow = Prisma.UserGetPayload<{ select: typeof ownerSelect }>;
 
 function toSession(user: OwnerRow): RestaurantSessionDto {
-  const { commissionBps, ...restaurant } = user.restaurant!;
+  const {
+    commissionBps,
+    suspendedAt,
+    suspendReason,
+    deletedAt: _deleted,
+    ...restaurant
+  } = user.restaurant!;
   return {
     owner: {
       id: user.id,
@@ -67,6 +81,9 @@ function toSession(user: OwnerRow): RestaurantSessionDto {
     },
     restaurant: toSummary(restaurant),
     commissionPercent: commissionBps === null ? null : commissionBps / 100,
+    suspension: suspendedAt
+      ? { at: suspendedAt.toISOString(), reason: suspendReason }
+      : null,
   };
 }
 
@@ -190,7 +207,12 @@ export class AuthService {
     const phone = normalizeTrPhone(login);
     const user = await this.prisma.user.findFirst({
       where: phone ? { phone } : { email: login.toLowerCase() },
-      select: { id: true, passwordHash: true, restaurantId: true },
+      select: {
+        id: true,
+        passwordHash: true,
+        restaurantId: true,
+        restaurant: { select: { deletedAt: true } },
+      },
     });
     if (
       !user?.passwordHash ||
@@ -199,6 +221,10 @@ export class AuthService {
       throw new UnauthorizedException(INVALID_LOGIN);
     if (!user.restaurantId)
       throw new UnauthorizedException('Bu hesaba bağlı bir restoran yok');
+    if (user.restaurant?.deletedAt)
+      throw new UnauthorizedException(
+        'Bu restoran hesabı ÜFF yönetimi tarafından kapatıldı',
+      );
     return this.issue(user.id);
   }
 
@@ -213,7 +239,8 @@ export class AuthService {
       where: { id: userId },
       select: ownerSelect,
     });
-    if (!user?.restaurant) throw new UnauthorizedException('Oturum geçersiz');
+    if (!user?.restaurant || user.restaurant.deletedAt)
+      throw new UnauthorizedException('Oturum geçersiz');
     return toSession(user);
   }
 
@@ -226,10 +253,17 @@ export class AuthService {
       where: { tokenHash: hashToken(token) },
       select: {
         expiresAt: true,
-        user: { select: { id: true, restaurantId: true } },
+        user: {
+          select: {
+            id: true,
+            restaurantId: true,
+            restaurant: { select: { deletedAt: true } },
+          },
+        },
       },
     });
     if (!s || s.expiresAt < new Date() || !s.user.restaurantId) return null;
+    if (s.user.restaurant?.deletedAt) return null;
     return { userId: s.user.id, restaurantId: s.user.restaurantId };
   }
 

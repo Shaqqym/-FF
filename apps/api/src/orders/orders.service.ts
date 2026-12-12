@@ -145,6 +145,8 @@ export class OrdersService {
       select: {
         id: true,
         isOpen: true,
+        suspendedAt: true,
+        deletedAt: true,
         deliveryFee: true,
         minOrderAmount: true,
         etaMinutes: true,
@@ -169,8 +171,9 @@ export class OrdersService {
         },
       },
     });
-    if (!restaurant) throw new NotFoundException('Restoran bulunamadı');
-    if (!restaurant.isOpen)
+    if (!restaurant || restaurant.deletedAt)
+      throw new NotFoundException('Restoran bulunamadı');
+    if (!restaurant.isOpen || restaurant.suspendedAt)
       throw new BadRequestException('Restoran şu an sipariş almıyor');
     if (restaurant.deliveryAreas.length && !input.deliveryArea)
       throw new BadRequestException(

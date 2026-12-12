@@ -45,7 +45,7 @@ export function Dashboard() {
   const [data, setData] = useState<AdminOverview | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
-  const [filter, setFilter] = useState<"all" | "open" | "closed">("all");
+  const [filter, setFilter] = useState<"all" | "open" | "closed" | "suspended">("all");
   const [sort, setSort] = useState<{ key: SortKey; desc: boolean }>({ key: "revenue", desc: true });
   const [tick, setTick] = useState(0);
 
@@ -74,7 +74,8 @@ export function Dashboard() {
     const q = query.trim().toLocaleLowerCase("tr");
     const list = data.restaurants.filter(
       (r) =>
-        (filter === "all" || (filter === "open") === r.isOpen) &&
+        (filter === "all" ||
+          (filter === "suspended" ? r.status !== "active" : r.status === "active" && (filter === "open") === r.isOpen)) &&
         (!q || `${r.name} ${r.city} ${r.ownerName ?? ""} ${r.ownerPhone ?? ""}`.toLocaleLowerCase("tr").includes(q)),
     );
     const f = sortValue[sort.key];
@@ -128,6 +129,7 @@ export function Dashboard() {
                 </strong>
                 <small>
                   Şu an {d.totals.activeOrderCount} aktif sipariş · {d.totals.restaurantsWithOrders} restoran sipariş aldı
+                  {d.totals.suspendedCount ? ` · ${d.totals.suspendedCount} restoranı ÜFF kapattı` : ""}
                 </small>
               </div>
             }
@@ -146,6 +148,7 @@ export function Dashboard() {
                   ["all", "Hepsi"],
                   ["open", "Açık"],
                   ["closed", "Kapalı"],
+                  ["suspended", "ÜFF kapattı / silindi"],
                 ] as const
               ).map(([k, l]) => (
                 <button key={k} className={filter === k ? "active" : ""} onClick={() => setFilter(k)}>
@@ -175,7 +178,7 @@ export function Dashboard() {
               </thead>
               <tbody>
                 {rows.map((r) => (
-                  <tr key={r.id}>
+                  <tr key={r.id} className={r.status === "deleted" ? "dim" : ""}>
                     <td>
                       <Link href={`/restoran?id=${encodeURIComponent(r.id)}&period=${period}&date=${date}`} className="rest-link">
                         {r.name}
