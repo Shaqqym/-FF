@@ -1,8 +1,8 @@
 import { StyleSheet } from 'react-native';
 
 export const colors = {
-  brand: '#ff5a1f',
-  brandSoft: '#fff1eb',
+  brand: '#7a1c2c',
+  brandSoft: '#f8ebed',
   text: '#171717',
   muted: '#6b6b6b',
   border: '#ececec',

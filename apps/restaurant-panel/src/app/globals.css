@@ -1,6 +1,6 @@
 :root {
-  --brand: #ff5a1f;
-  --brand-soft: #fff1eb;
+  --brand: #7a1c2c;
+  --brand-soft: #f8ebed;
   --background: #ffffff;
   --foreground: #171717;
   --muted: #6b6b6b;
@@ -388,18 +388,18 @@ textarea:focus {
 }
 
 .order:hover {
-  border-color: #fdba9b;
+  border-color: #e3aeb6;
 }
 
 .order.fresh {
   border-color: var(--brand);
-  box-shadow: 0 0 0 3px rgba(255, 90, 31, 0.2);
+  box-shadow: 0 0 0 3px rgba(122, 28, 44, 0.2);
   animation: pulse 1.5s ease-in-out 3;
 }
 
 @keyframes pulse {
   50% {
-    box-shadow: 0 0 0 8px rgba(255, 90, 31, 0.05);
+    box-shadow: 0 0 0 8px rgba(122, 28, 44, 0.05);
   }
 }
 
@@ -582,7 +582,7 @@ textarea:focus {
 }
 
 .stat.hero .muted {
-  color: #ffe4d6;
+  color: #f3d9dd;
 }
 
 .stat.hero strong {
@@ -699,7 +699,7 @@ textarea:focus {
 
 .bar-slot:hover .bar,
 .bar-slot:focus .bar {
-  background: #e04812;
+  background: #5e1421;
 }
 
 .bar-label {
@@ -1800,4 +1800,13 @@ button.danger {
   .landing-hero h1 {
     font-size: 1.7rem;
   }
+}
+
+/* Bordo marka rengi koyu kenar çubuğunda kaybolmasın diye logo beyaz */
+.sidebar .logo {
+  color: #fff;
+}
+
+.sidebar .logo-mark {
+  filter: brightness(0) invert(1);
 }
