@@ -52,8 +52,20 @@ export interface AdminRestaurantStats {
   avgDeliveryMinutes: number | null;
 }
 
+/**
+ * Yönetimin koyduğu durum:
+ * - active: normal
+ * - suspended: askıya alındı (müşteri uygulamasında görünmez, sipariş alamaz; geri açılabilir)
+ * - deleted: silindi (soft delete; geçmiş siparişler ve raporlar korunur)
+ */
+export type AdminRestaurantStatus = 'active' | 'suspended' | 'deleted';
+
 export interface AdminRestaurantRow {
   id: string;
+  status: AdminRestaurantStatus;
+  suspendedAt: string | null;
+  suspendReason: string | null;
+  deletedAt: string | null;
   name: string;
   slug: string;
   city: string;
@@ -87,13 +99,85 @@ export interface AdminOverview {
   endDate: string;
   generatedAt: string;
   totals: AdminRestaurantStats & {
+    /** Silinenler hariç */
     restaurantCount: number;
+    suspendedCount: number;
     openCount: number;
     activeOrderCount: number;
     /** Dönemde en az bir sipariş alan restoran */
     restaurantsWithOrders: number;
   };
+  /** Silinenler yalnızca dönemde siparişleri varsa listelenir (raporlar tutsun diye) */
   restaurants: AdminRestaurantRow[];
+}
+
+export interface AdminSuspendRequest {
+  reason?: string | null;
+}
+
+/** Silme onayı: restoranın adı birebir yazılmalı */
+export interface AdminDeleteRestaurantRequest {
+  confirmName: string;
+}
+
+// ---- Müşteriler ----
+
+export type AdminCustomerSort = 'recent' | 'spent' | 'orders' | 'newest';
+
+export interface AdminCustomerRow {
+  id: string;
+  name: string | null;
+  phone: string;
+  email: string | null;
+  /** Şifreli hesap açtı mı (yoksa yalnızca misafir sipariş vermiş) */
+  registered: boolean;
+  createdAt: string;
+  kvkkAcceptedAt: string | null;
+  pointsBalance: number;
+  orderCount: number;
+  deliveredCount: number;
+  /** İptal + ret */
+  cancelledCount: number;
+  /** Teslim edilen siparişlerin toplamı (puanla ödenen kısım dahil) */
+  totalSpent: Kurus;
+  lastOrderAt: string | null;
+  lastAddress: string | null;
+  lastArea: string | null;
+  /** Kaç restoran engelledi */
+  blockedByCount: number;
+}
+
+export interface AdminCustomerList {
+  total: number;
+  page: number;
+  pageSize: number;
+  totals: { customerCount: number; registeredCount: number; orderingCount: number };
+  customers: AdminCustomerRow[];
+}
+
+export interface AdminCustomerOrder extends AdminRecentOrder {
+  restaurantId: string;
+  restaurantName: string;
+  deliveryAddress: string;
+  itemSummary: string;
+}
+
+export interface AdminCustomerDetail {
+  customer: AdminCustomerRow;
+  /** Siparişlerde kullandığı adresler, en son kullanılan önce */
+  addresses: { address: string; area: string | null; orderCount: number; lastUsedAt: string }[];
+  orders: AdminCustomerOrder[];
+  reviews: {
+    id: string;
+    restaurantName: string;
+    restaurantRating: number;
+    orderRating: number;
+    comment: string | null;
+    createdAt: string;
+  }[];
+  blocks: { restaurantName: string; reason: string | null; createdAt: string }[];
+  /** En çok sipariş verdiği restoranlar */
+  favoriteRestaurants: { restaurantId: string; name: string; orderCount: number }[];
 }
 
 export interface AdminRecentOrder {

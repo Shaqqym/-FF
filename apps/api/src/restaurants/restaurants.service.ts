@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import {
   isWithinHours,
   type CourierDto,
@@ -37,6 +41,18 @@ export const summarySelect = {
   autoOpenClose: true,
 } as const;
 
+/**
+ * Müşteri uygulamasında görünen restoranlar: yönetimin askıya aldığı ya da
+ * sildiği restoranlar listelenmez ve sipariş alamaz.
+ */
+export const visibleRestaurant = {
+  suspendedAt: null,
+  deletedAt: null,
+} as const;
+
+export const SUSPENDED_MESSAGE =
+  'Restoranınız ÜFF yönetimi tarafından geçici olarak kapatıldı. Siparişe açmak için ÜFF ile iletişime geçin.';
+
 /** Veritabanındaki JSON alanını tipli hâle getirir */
 export function toSummary<T extends { openingHours: unknown }>(
   r: T,
@@ -64,7 +80,7 @@ export class RestaurantsService {
   async list(citySlug: string): Promise<RestaurantSummary[]> {
     const now = new Date();
     const rows = await this.prisma.restaurant.findMany({
-      where: { city: { slug: citySlug } },
+      where: { city: { slug: citySlug }, ...visibleRestaurant },
       select: {
         ...summarySelect,
         _count: {
@@ -122,6 +138,8 @@ export class RestaurantsService {
       where: { id },
       select: {
         ...summarySelect,
+        suspendedAt: true,
+        deletedAt: true,
         campaigns: {
           where: {
             active: true,
@@ -158,10 +176,14 @@ export class RestaurantsService {
         },
       },
     });
-    if (!restaurant) throw new NotFoundException('Restoran bulunamadı');
+    if (!restaurant || restaurant.deletedAt)
+      throw new NotFoundException('Restoran bulunamadı');
     const ratings = await this.ratings([id]);
+    // Askıdaki restoran (panel bu ucu kullandığı için) kapalı görünür
+    const { suspendedAt, deletedAt: _deleted, ...rest } = restaurant;
     return {
-      ...toSummary(restaurant),
+      ...toSummary(rest),
+      ...(suspendedAt ? { isOpen: false } : {}),
       rating: ratings.get(id) ?? null,
       campaigns: restaurant.campaigns.map(campaignToDto),
       surprisePackages: restaurant.surprisePackages.map(packageToDto),
@@ -174,9 +196,11 @@ export class RestaurantsService {
   ): Promise<RestaurantSummary> {
     const current = await this.prisma.restaurant.findUnique({
       where: { id },
-      select: { openingHours: true, autoOpenClose: true },
+      select: { openingHours: true, autoOpenClose: true, suspendedAt: true },
     });
     if (!current) throw new NotFoundException('Restoran bulunamadı');
+    if (current.suspendedAt && input.isOpen === true)
+      throw new BadRequestException(SUSPENDED_MESSAGE);
     const { openingHours, ...rest } = input;
     const data: Prisma.RestaurantUpdateInput = { ...rest };
     if (openingHours !== undefined)
@@ -193,7 +217,11 @@ export class RestaurantsService {
     const auto = input.autoOpenClose ?? current.autoOpenClose;
     const scheduleChanged =
       openingHours !== undefined || input.autoOpenClose !== undefined;
-    if (auto && hours && scheduleChanged && input.isOpen === undefined) {
+    if (current.suspendedAt) {
+      // Askıdayken saat ayarı kaydedilir ama restoran açılmaz
+      data.isOpen = false;
+      data.scheduleOpen = null;
+    } else if (auto && hours && scheduleChanged && input.isOpen === undefined) {
       const open = isWithinHours(hours);
       data.isOpen = open;
       data.scheduleOpen = open;
@@ -216,7 +244,11 @@ export class RestaurantsService {
    */
   async applySchedules(now: Date = new Date()): Promise<string[]> {
     const rows = await this.prisma.restaurant.findMany({
-      where: { autoOpenClose: true, openingHours: { not: Prisma.DbNull } },
+      where: {
+        autoOpenClose: true,
+        openingHours: { not: Prisma.DbNull },
+        ...visibleRestaurant,
+      },
       select: { id: true, openingHours: true, scheduleOpen: true },
     });
     const changed: string[] = [];
@@ -318,7 +350,10 @@ export class RestaurantsService {
     return blockToDto(row);
   }
 
-  async unblock(restaurantId: string, blockId: string): Promise<{ id: string }> {
+  async unblock(
+    restaurantId: string,
+    blockId: string,
+  ): Promise<{ id: string }> {
     const { count } = await this.prisma.customerBlock.deleteMany({
       where: { id: blockId, restaurantId },
     });

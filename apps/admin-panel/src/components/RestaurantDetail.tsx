@@ -16,6 +16,7 @@ import { ago, formatDateKey, formatDateTime, periodLabel, tl, today } from "@/li
 import { OpenBadge, Rating } from "./Badges";
 import { Kpis } from "./Kpis";
 import { PeriodBar } from "./PeriodBar";
+import { RestaurantActions } from "./RestaurantActions";
 
 /** Tek restoranın ayrıntısı: kazanç grafiği, performans, son siparişler. */
 export function RestaurantDetail() {
@@ -29,6 +30,7 @@ export function RestaurantDetail() {
   });
   const [data, setData] = useState<AdminRestaurantDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [reload, setReload] = useState(0);
 
   useEffect(() => {
     if (!id) return;
@@ -44,7 +46,7 @@ export function RestaurantDetail() {
     return () => {
       cancelled = true;
     };
-  }, [id, period, date]);
+  }, [id, period, date, reload]);
 
   if (!id) return <p className="error">Restoran seçilmedi.</p>;
   const d = data?.earnings.period === period ? data : null;
@@ -93,6 +95,7 @@ export function RestaurantDetail() {
               <dl className="facts">
                 <dt>Durum</dt>
                 <dd>
+                  {r.status === "deleted" ? "Silindi · " : r.status === "suspended" ? "ÜFF kapattı · " : ""}
                   {r.isOpen ? "Açık" : "Kapalı"}
                   {r.autoOpenClose ? " (çalışma saatine göre otomatik)" : " (elle)"}
                 </dd>
@@ -151,6 +154,8 @@ export function RestaurantDetail() {
               )}
             </section>
           </div>
+
+          <RestaurantActions r={r} onChanged={() => setReload((x) => x + 1)} />
 
           <section className="card">
             <h2>Son 20 sipariş</h2>

@@ -47,6 +47,8 @@ export interface RestaurantSessionDto {
   restaurant: RestaurantSummary;
   /** Kayıtta kabul edilen komisyon yüzdesi */
   commissionPercent: number | null;
+  /** ÜFF yönetimi restoranı askıya aldıysa: müşteriler göremez, sipariş gelmez */
+  suspension?: { at: string; reason: string | null } | null;
 }
 
 export interface RestaurantAuthResponse extends RestaurantSessionDto {

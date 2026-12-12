@@ -1,4 +1,9 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import {
   ACTIVE_ORDER_STATUSES,
   addDays,
@@ -33,6 +38,9 @@ const restaurantSelect = {
   openingHours: true,
   busyExtraMinutes: true,
   commissionBps: true,
+  suspendedAt: true,
+  suspendReason: true,
+  deletedAt: true,
   city: { select: { name: true } },
   staff: {
     where: { role: 'RESTAURANT_OWNER' },
@@ -129,6 +137,82 @@ export class AdminService {
     };
   }
 
+  // ---- Restoranı askıya alma / açma / silme ----
+
+  /**
+   * Askıya alır: müşteri uygulamasında görünmez, yeni sipariş alamaz,
+   * paneli kendisi açamaz. Süren siparişler tamamlanabilir.
+   */
+  async suspend(id: string, reason: string | null): Promise<{ ok: true }> {
+    const r = await this.findLive(id);
+    await this.prisma.restaurant.update({
+      where: { id: r.id },
+      data: {
+        suspendedAt: r.suspendedAt ?? new Date(),
+        suspendReason: reason,
+        isOpen: false,
+        scheduleOpen: null,
+      },
+    });
+    return { ok: true };
+  }
+
+  /** Askıyı kaldırır. Restoran kapalı kalır; sahibi panelden açar (otomatik saatliyse bir dakika içinde açılır). */
+  async unsuspend(id: string): Promise<{ ok: true }> {
+    const r = await this.findLive(id);
+    await this.prisma.restaurant.update({
+      where: { id: r.id },
+      data: { suspendedAt: null, suspendReason: null, scheduleOpen: null },
+    });
+    return { ok: true };
+  }
+
+  /**
+   * Siler (soft delete): kayıt, geçmiş siparişler ve komisyon raporları için
+   * korunur; restoran hiçbir yerde görünmez, panel oturumları kapanır.
+   * Onay için restoranın adı birebir yazılmalıdır.
+   */
+  async remove(id: string, confirmName: string): Promise<{ ok: true }> {
+    const r = await this.findLive(id);
+    const norm = (x: string) => x.trim().toLocaleLowerCase('tr');
+    if (norm(confirmName) !== norm(r.name))
+      throw new BadRequestException('Onay için restoranın adını aynen yazın');
+    const active = await this.prisma.order.count({
+      where: { restaurantId: id, status: { in: [...ACTIVE_ORDER_STATUSES] } },
+    });
+    if (active)
+      throw new ConflictException(
+        `Restoranın ${active} süren siparişi var. Önce kapatın (askıya alın), siparişler bitince silin.`,
+      );
+    const now = new Date();
+    await this.prisma.$transaction([
+      this.prisma.restaurant.update({
+        where: { id },
+        data: {
+          deletedAt: now,
+          suspendedAt: r.suspendedAt ?? now,
+          isOpen: false,
+          autoOpenClose: false,
+          scheduleOpen: null,
+        },
+      }),
+      this.prisma.authSession.deleteMany({
+        where: { user: { restaurantId: id } },
+      }),
+    ]);
+    return { ok: true };
+  }
+
+  private async findLive(id: string) {
+    const r = await this.prisma.restaurant.findUnique({
+      where: { id },
+      select: { id: true, name: true, suspendedAt: true, deletedAt: true },
+    });
+    if (!r) throw new NotFoundException('Restoran bulunamadı');
+    if (r.deletedAt) throw new BadRequestException('Bu restoran silinmiş');
+    return r;
+  }
+
   private async build(
     period: ReportPeriod,
     date: string,
@@ -147,6 +231,7 @@ export class AdminService {
       ratings,
     ] = await Promise.all([
       this.prisma.restaurant.findMany({
+        // Silinenler de çekilir; dönemde siparişi yoksa aşağıda listeden çıkar
         where: onlyId ? { id: onlyId } : {},
         select: restaurantSelect,
         orderBy: { name: 'asc' },
@@ -216,7 +301,7 @@ export class AdminService {
           ?._count._all ?? 0,
     });
 
-    const rows: AdminRestaurantRow[] = restaurants.map((r) => {
+    const allRows: AdminRestaurantRow[] = restaurants.map((r) => {
       const hours = hoursOf(r.openingHours);
       const owner = r.staff[0];
       const rating = ratings.find((x) => x.restaurantId === r.id);
@@ -224,6 +309,14 @@ export class AdminService {
         .createdAt;
       return {
         id: r.id,
+        status: r.deletedAt
+          ? 'deleted'
+          : r.suspendedAt
+            ? 'suspended'
+            : 'active',
+        suspendedAt: r.suspendedAt?.toISOString() ?? null,
+        suspendReason: r.suspendReason,
+        deletedAt: r.deletedAt?.toISOString() ?? null,
         name: r.name,
         slug: r.slug,
         city: r.city.name,
@@ -233,7 +326,7 @@ export class AdminService {
         ownerPhone: owner?.phone ?? null,
         ownerEmail: owner?.email ?? null,
         createdAt: r.createdAt.toISOString(),
-        isOpen: r.isOpen,
+        isOpen: r.isOpen && !r.suspendedAt && !r.deletedAt,
         autoOpenClose: r.autoOpenClose,
         openingHours: hours,
         withinHoursNow: hours ? isWithinHours(hours, now) : null,
@@ -259,6 +352,17 @@ export class AdminService {
       };
     });
 
+    // Silinen restoran, dönemde siparişi/teslimi varsa görünür (toplamlar tutsun)
+    const rows = allRows.filter(
+      (r) =>
+        r.status !== 'deleted' ||
+        onlyId ||
+        r.stats.orderCount > 0 ||
+        r.stats.deliveredCount > 0 ||
+        r.stats.cancelledCount + r.stats.rejectedCount > 0,
+    );
+    const live = rows.filter((r) => r.status !== 'deleted');
+
     const sum = (f: (c: AdminCounts) => number) =>
       rows.reduce((s, r) => s + f(r.stats), 0);
     const totals = buildStats(
@@ -279,8 +383,9 @@ export class AdminService {
       generatedAt: now.toISOString(),
       totals: {
         ...totals,
-        restaurantCount: rows.length,
-        openCount: rows.filter((r) => r.isOpen).length,
+        restaurantCount: live.length,
+        suspendedCount: live.filter((r) => r.status === 'suspended').length,
+        openCount: live.filter((r) => r.isOpen).length,
         activeOrderCount: rows.reduce((s, r) => s + r.activeOrderCount, 0),
         restaurantsWithOrders: rows.filter((r) => r.stats.orderCount > 0)
           .length,

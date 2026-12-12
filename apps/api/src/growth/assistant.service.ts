@@ -18,6 +18,7 @@ import {
 import { z } from 'zod';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { MenuService } from '../restaurants/menu.service.js';
+import { SUSPENDED_MESSAGE } from '../restaurants/restaurants.service.js';
 
 /** Restoran asistanının kullandığı model; ASSISTANT_MODEL ile değiştirilebilir. */
 const DEFAULT_MODEL = 'claude-opus-5-5';
@@ -580,6 +581,14 @@ export class AssistantService {
         : {}),
     };
     if (!Object.keys(data).length) return { result: { changed: false } };
+    if (input.is_open) {
+      const current = await this.prisma.restaurant.findUnique({
+        where: { id: restaurantId },
+        select: { suspendedAt: true },
+      });
+      if (current?.suspendedAt)
+        return { result: { changed: false, error: SUSPENDED_MESSAGE } };
+    }
     const r = await this.prisma.restaurant.update({
       where: { id: restaurantId },
       data,

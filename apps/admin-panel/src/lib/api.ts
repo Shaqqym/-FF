@@ -1,4 +1,12 @@
-import type { AdminLoginResponse, AdminOverview, AdminRestaurantDetail, ReportPeriod } from "@uff/shared";
+import type {
+  AdminCustomerDetail,
+  AdminCustomerList,
+  AdminCustomerSort,
+  AdminLoginResponse,
+  AdminOverview,
+  AdminRestaurantDetail,
+  ReportPeriod,
+} from "@uff/shared";
 
 export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3000";
 
@@ -49,4 +57,19 @@ export const api = {
     call<AdminOverview>(`/admin/overview?period=${period}&date=${date}`),
   restaurant: (id: string, period: ReportPeriod, date: string) =>
     call<AdminRestaurantDetail>(`/admin/restaurants/${encodeURIComponent(id)}?period=${period}&date=${date}`),
+  suspend: (id: string, reason: string) =>
+    call<{ ok: true }>(`/admin/restaurants/${encodeURIComponent(id)}/suspend`, {
+      method: "POST",
+      body: JSON.stringify({ reason }),
+    }),
+  unsuspend: (id: string) =>
+    call<{ ok: true }>(`/admin/restaurants/${encodeURIComponent(id)}/unsuspend`, { method: "POST" }),
+  removeRestaurant: (id: string, confirmName: string) =>
+    call<{ ok: true }>(`/admin/restaurants/${encodeURIComponent(id)}`, {
+      method: "DELETE",
+      body: JSON.stringify({ confirmName }),
+    }),
+  customers: (q: string, sort: AdminCustomerSort, page: number) =>
+    call<AdminCustomerList>(`/admin/customers?q=${encodeURIComponent(q)}&sort=${sort}&page=${page}`),
+  customer: (id: string) => call<AdminCustomerDetail>(`/admin/customers/${encodeURIComponent(id)}`),
 };

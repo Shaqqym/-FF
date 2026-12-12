@@ -11,6 +11,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import {
   campaignToDto,
   packageToDto,
+  visibleRestaurant,
 } from '../restaurants/restaurants.service.js';
 import { reviewToDto } from './customer-growth.service.js';
 
@@ -71,7 +72,9 @@ export class RestaurantGrowthService {
         distribution,
       },
       // Müşteri uygulamasında sipariş kodu gösterilmez
-      reviews: rows.map((r) => reviewToDto(forPanel ? r : { ...r, order: undefined })),
+      reviews: rows.map((r) =>
+        reviewToDto(forPanel ? r : { ...r, order: undefined }),
+      ),
     };
   }
 
@@ -108,7 +111,7 @@ export class RestaurantGrowthService {
     const rows = await this.prisma.campaign.findMany({
       where: {
         ...liveCampaign(new Date()),
-        restaurant: { city: { slug: citySlug } },
+        restaurant: { city: { slug: citySlug }, ...visibleRestaurant },
       },
       include: { restaurant: { select: { name: true } } },
       orderBy: { createdAt: 'desc' },
@@ -184,7 +187,11 @@ export class RestaurantGrowthService {
     const rows = await this.prisma.surprisePackage.findMany({
       where: {
         ...livePackage(new Date()),
-        restaurant: { city: { slug: citySlug }, isOpen: true },
+        restaurant: {
+          city: { slug: citySlug },
+          isOpen: true,
+          ...visibleRestaurant,
+        },
       },
       include: { restaurant: { select: { name: true, imageUrl: true } } },
       orderBy: { availableUntil: 'asc' },

@@ -26,6 +26,8 @@ interface PanelState {
   /** Kayıtta kabul edilen komisyon yüzdesi */
   commissionPercent: number | null;
   owner: RestaurantSessionDto["owner"];
+  /** ÜFF yönetimi restoranı kapattıysa */
+  suspension: RestaurantSessionDto["suspension"];
   logout: () => void;
   connected: boolean;
   /** Süren siparişler (en eski önce) */
@@ -63,6 +65,7 @@ export function PanelProvider({
 }) {
   const initial = account.restaurant;
   const [restaurant, setRestaurant] = useState(initial);
+  const [suspension, setSuspension] = useState(account.suspension ?? null);
   const [active, setActive] = useState<OrderDto[]>([]);
   const [todayClosed, setTodayClosed] = useState<OrderDto[]>([]);
   const [connected, setConnected] = useState(false);
@@ -130,6 +133,7 @@ export function PanelProvider({
     let day = trDateKey();
     const t = setInterval(() => {
       api.restaurant(initial.id).then((r) => setRestaurant(r), () => undefined);
+      api.me().then((a) => setSuspension(a.suspension ?? null), () => undefined);
       if (trDateKey() === day) return;
       day = trDateKey();
       void refresh();
@@ -188,6 +192,7 @@ export function PanelProvider({
         setRestaurant,
         commissionPercent: account.commissionPercent,
         owner: account.owner,
+        suspension,
         logout: onLogout,
         connected,
         active,
