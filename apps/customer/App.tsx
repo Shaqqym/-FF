@@ -37,7 +37,10 @@ export default function App() {
       <SessionProvider>
         <AreaProvider>
           <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
-            <Main />
+            {/* Web'de geniş ekranda uygulama ortada, telefon genişliğinde durur */}
+            <View style={Platform.OS === 'web' ? webFrame : { flex: 1 }}>
+              <Main />
+            </View>
             <StatusBar style="dark" />
           </SafeAreaView>
         </AreaProvider>
@@ -45,6 +48,17 @@ export default function App() {
     </SafeAreaProvider>
   );
 }
+
+const webFrame = {
+  flex: 1,
+  width: '100%',
+  maxWidth: 640,
+  alignSelf: 'center',
+  backgroundColor: colors.bg,
+  borderLeftWidth: 1,
+  borderRightWidth: 1,
+  borderColor: colors.border,
+} as const;
 
 function Main() {
   const cart = useCart();

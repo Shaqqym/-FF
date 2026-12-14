@@ -7,6 +7,7 @@ import { forgetAddress, loadAddresses } from '../storage';
 import { colors, ui } from '../theme';
 import { AuthForm } from './AuthForm';
 import { KvkkModal } from './Kvkk';
+import { WebFooter } from '../WebFooter';
 
 export function AccountScreen() {
   const { customer, setCustomer, signOut } = useSession();
@@ -29,6 +30,7 @@ export function AccountScreen() {
         keyboardShouldPersistTaps="handled"
       >
         <AuthForm intro="Siparişlerini takip etmek ve adreslerini hatırlamak için giriş yap." />
+        <WebFooter />
       </ScrollView>
     );
   }
@@ -110,6 +112,7 @@ export function AccountScreen() {
       <KvkkModal visible={showKvkk} onClose={() => setShowKvkk(false)} />
 
       <SecondaryButton label="Çıkış yap" danger onPress={() => void signOut()} />
+      <WebFooter />
     </ScrollView>
   );
 }

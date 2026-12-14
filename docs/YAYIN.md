@@ -10,6 +10,7 @@ Yayında 3 parça çalışır:
 | PostgreSQL | Veritabanı | `Postgres` |
 | API (NestJS) | Uygulamanın beyni | `api` |
 | ÜFF'LETEN (Next.js) | Restoran paneli | `panel` |
+| Müşteri web sitesi (Expo web) | Müşterilerin tarayıcıdan sipariş verdiği site | `web` |
 
 API sürekli açık kalan bir sunucu ister (canlı sipariş bildirimleri WebSocket ile gelir) ve
 veritabanı gerektirir; Vercel buna uygun değil, bu yüzden API ve veritabanı Railway'de.
@@ -93,6 +94,50 @@ NEXT_PUBLIC_API_URL=https://${{api.RAILWAY_PUBLIC_DOMAIN}}
 Şifreyi değiştirmek için api'deki `ADMIN_PASSWORD`'ü değiştirin; açık
 oturumların hepsi kapanır. Oturum 12 saat sürer; aynı yerden 5 hatalı
 denemeden sonra giriş 15 dakika kilitlenir.
+
+### 5d. Müşteri web sitesini ekleyin (www)
+Müşteri uygulamasının web sürümü: restoranlar, menüler, fiyatlar, sepet ve sipariş,
+mobil uygulamayla aynı API ve aynı hesaplarla. Altında yasal sayfalar vardır
+(ödeme kuruluşu başvurusu, ör. iyzico, bunları ister):
+
+| Sayfa | Adres |
+|---|---|
+| Hakkımızda | `/hakkimizda` |
+| İletişim | `/iletisim` |
+| Mesafeli Satış Sözleşmesi | `/mesafeli-satis-sozlesmesi` |
+| İptal ve İade Koşulları | `/iptal-ve-iade` |
+| Gizlilik ve KVKK | `/gizlilik-ve-kvkk` |
+
+1. Proje ekranında **+ Create** → **GitHub Repo** → **Shaqqym/-FF**.
+2. Yeni kutucuğun adını **Settings**'ten `web` yapın.
+3. **Variables** → **Raw Editor** → yapıştırın:
+
+```
+RAILWAY_DOCKERFILE_PATH=apps/customer/Dockerfile
+EXPO_PUBLIC_API_URL=https://${{api.RAILWAY_PUBLIC_DOMAIN}}
+SITE_URL=https://${{RAILWAY_PUBLIC_DOMAIN}}
+```
+
+4. **Settings** → **Networking** → **Generate Domain**, port sorulursa `8080`.
+5. Verilen adresi açın: restoran listesi gelmeli. En alttaki bağlantılardan yasal sayfaları açın.
+
+**Yasal metinler taslaktır.** Şirket unvanı, adres, vergi no, telefon ve e-posta
+`packages/shared/src/legal.ts` dosyasındaki `COMPANY_INFO` içinde köşeli parantezli
+yerlere yazılır (tek yer; tüm sayfalar oradan alır). Yayından önce bir avukata
+kontrol ettirin.
+
+#### Kendi alan adınızı bağlamak (ör. uff.com.tr)
+1. Alan adını bir firmadan alın (ör. isimtescil, natro, turhost; `.com.tr` için
+   şirket/marka belgesi istenebilir, `.com` hemen alınır).
+2. Railway'de `web` → **Settings** → **Networking** → **Custom Domain** → `www.uff.com.tr` yazın.
+   Railway size bir **CNAME** değeri gösterir (ör. `xxxx.up.railway.app`).
+3. Alan adını aldığınız firmanın **DNS yönetimi** ekranında yeni kayıt ekleyin:
+   Tür `CNAME`, Ad `www`, Değer Railway'in verdiği adres. Gerekirse Railway'in
+   gösterdiği `TXT` doğrulama kaydını da ekleyin.
+4. Birkaç dakika–birkaç saat içinde Railway yeşil tik gösterir; HTTPS sertifikası otomatik gelir.
+5. `web` servisindeki `SITE_URL`'yi `https://www.uff.com.tr` yapın (sitemap için).
+6. Çıplak adres (`uff.com.tr`) için firmanızın panelinde `www.uff.com.tr`'ye
+   yönlendirme (forwarding) açın ya da firmanız destekliyorsa Railway'e onu da ekleyin.
 
 ### 5b. (İsteğe bağlı) Paneli Railway yerine Vercel'e koymak
 1. https://vercel.com → GitHub hesabınızla girin → **Add New…** → **Project**.

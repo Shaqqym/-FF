@@ -27,7 +27,9 @@
     "web": "expo start --web",
     "dev": "expo start --port 8081",
     "typecheck": "tsc --noEmit",
-    "eas-build-post-install": "pnpm --filter @uff/shared build"
+    "eas-build-post-install": "pnpm --filter @uff/shared build",
+    "build:web": "expo export --platform web && node web/build-site.mjs",
+    "serve:web": "node web/server.mjs"
   },
   "private": true
 }
