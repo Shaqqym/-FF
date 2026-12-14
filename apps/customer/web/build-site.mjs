@@ -1,0 +1,96 @@
+// Müşteri web sitesini tamamlar: `expo export --platform web` çıktısına (dist/)
+// yasal sayfaları düz HTML olarak ekler, index.html'e Türkçe başlık/açıklama koyar.
+// Kullanım (apps/customer içinde): node web/build-site.mjs [dist]
+import { copyFileSync, readFileSync, writeFileSync } from 'node:fs';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { COMPANY_INFO, LEGAL_PAGES } from '@uff/shared';
+
+const appDir = join(dirname(fileURLToPath(import.meta.url)), '..');
+const dist = join(appDir, process.argv[2] ?? 'dist');
+const rawSiteUrl = (process.env.SITE_URL ?? '').replace(/\/$/, '');
+// "https://" gibi boş adresler (alan adı henüz verilmemiş) yok sayılır
+const SITE_URL = /^https?:\/\/[^/]+\.[^/]+/.test(rawSiteUrl) ? rawSiteUrl : '';
+
+const TITLE = 'ÜFF · Isparta online yemek siparişi';
+const DESCRIPTION =
+  'Isparta restoranlarının menülerini ve fiyatlarını gör, sepetini oluştur, siparişini ver ve anlık takip et.';
+
+const esc = (s) =>
+  String(s).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
+
+copyFileSync(join(appDir, 'assets/logo.png'), join(dist, 'logo.png'));
+
+// 1) Uygulama sayfası (index.html): dil, başlık, açıklama
+let index = readFileSync(join(dist, 'index.html'), 'utf8');
+index = index
+  .replace(/<html[^>]*>/, '<html lang="tr">')
+  .replace(/<title>[\s\S]*?<\/title>/, `<title>${esc(TITLE)}</title>`)
+  .replace('</head>', `<meta name="description" content="${esc(DESCRIPTION)}" /></head>`);
+// JavaScript kapalıyken (ve arama motorları için) yasal bağlantılar görünsün
+const noscriptLinks = LEGAL_PAGES.map((p) => `<a href="/${p.slug}">${esc(p.linkLabel)}</a>`).join(' · ');
+index = index.replace(/<noscript>[\s\S]*?<\/noscript>/, `<noscript>ÜFF'ü kullanmak için JavaScript'i açın. ${noscriptLinks}</noscript>`);
+writeFileSync(join(dist, 'index.html'), index);
+
+// 2) Yasal sayfalar: /<slug>  (dist/<slug>.html)
+const footer = `
+<footer>
+  <nav>${LEGAL_PAGES.map((p) => `<a href="/${p.slug}">${esc(p.linkLabel)}</a>`).join('')}</nav>
+  <p class="muted">Güvenli ödeme: kapıda nakit, kapıda kart ve iyzico ile online kart</p>
+  <div class="badges"><span style="background:#1E64FF">iyzico ile Öde</span><span style="background:#1A1F71">VISA</span><span style="background:#EB001B">Mastercard</span><span style="background:#00A5A8">TROY</span><span style="background:#2E77BC">American Express</span></div>
+  <p class="muted">© ${new Date().getFullYear()} ${esc(COMPANY_INFO.brand)} · ${esc(COMPANY_INFO.title)} · ${esc(COMPANY_INFO.address)}</p>
+</footer>`;
+
+const css = `
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#f7f7f7;color:#171717;line-height:1.6}
+.wrap{max-width:760px;margin:0 auto;padding:16px}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0 16px}
+header img{height:48px}
+.cta{background:#7a1c2c;color:#fff;text-decoration:none;font-weight:700;padding:10px 16px;border-radius:12px}
+main{background:#fff;border:1px solid #ececec;border-radius:14px;padding:20px 24px}
+h1{font-size:26px;margin:0 0 8px}h2{font-size:18px;margin:24px 0 6px}
+p{margin:0 0 8px;white-space:pre-line}.muted{color:#6b6b6b;font-size:13px}
+.draft{background:#fff6e5;border:1px solid #f5c26b;border-radius:10px;padding:8px 12px;font-size:14px}
+footer{margin-top:24px;padding-top:16px;border-top:1px solid #ececec}
+footer nav{display:flex;flex-wrap:wrap;gap:6px 16px;margin-bottom:12px}
+footer nav a{color:#7a1c2c;font-weight:600;text-decoration:none}
+.badges{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 12px}
+.badges span{color:#fff;font-weight:800;font-size:12px;padding:3px 8px;border-radius:4px}`;
+
+for (const page of LEGAL_PAGES) {
+  const html = `<!DOCTYPE html>
+<html lang="tr"><head>
+<meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>${esc(page.title)} · ÜFF</title>
+<meta name="description" content="${esc(`ÜFF ${page.title}`)}" />
+<link rel="icon" href="/favicon.ico" />
+<style>${css}</style>
+</head><body><div class="wrap">
+<header><a href="/"><img src="/logo.png" alt="ÜFF" /></a><a class="cta" href="/">Sipariş ver</a></header>
+<main>
+<h1>${esc(page.title)}</h1>
+${page.draftNotice ? `<p class="draft">${esc(page.draftNotice)}</p>` : ''}
+${page.sections.map((s) => `<h2>${esc(s.heading)}</h2>\n<p>${esc(s.body)}</p>`).join('\n')}
+</main>
+${footer}
+</div></body></html>
+`;
+  writeFileSync(join(dist, `${page.slug}.html`), html);
+}
+
+// 3) Arama motorları
+writeFileSync(
+  join(dist, 'robots.txt'),
+  `User-agent: *\nAllow: /\n${SITE_URL ? `Sitemap: ${SITE_URL}/sitemap.xml\n` : ''}`,
+);
+if (SITE_URL) {
+  const urls = ['/', ...LEGAL_PAGES.map((p) => `/${p.slug}`)];
+  writeFileSync(
+    join(dist, 'sitemap.xml'),
+    `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls
+      .map((u) => `  <url><loc>${SITE_URL}${u}</loc></url>`)
+      .join('\n')}\n</urlset>\n`,
+  );
+}
+
+console.log(`Web sitesi hazır: ${dist} (${LEGAL_PAGES.length} yasal sayfa)`);
