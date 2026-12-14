@@ -16,6 +16,7 @@ import {
   type AssistantStatus,
 } from '@uff/shared';
 import { z } from 'zod';
+import { VISIBLE_ORDER } from '../orders/visibility.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { MenuService } from '../restaurants/menu.service.js';
 import { SUSPENDED_MESSAGE } from '../restaurants/restaurants.service.js';
@@ -492,6 +493,7 @@ export class AssistantService {
         by: ['status'],
         where: {
           restaurantId,
+          ...VISIBLE_ORDER,
           status: { in: ['CANCELLED', 'REJECTED'] },
           updatedAt: { gte: start, lt: end },
         },

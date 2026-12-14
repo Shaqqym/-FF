@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { OrderStatus, RESTAURANT_PANEL_ACTIONS, normalizeTrPhone, type CourierDto, type OrderDto } from "@uff/shared";
+import { OrderStatus, RESTAURANT_PANEL_ACTIONS, isPrepaid, normalizeTrPhone, type CourierDto, type OrderDto } from "@uff/shared";
 import { api } from "@/lib/api";
 import { usePanel } from "./PanelProvider";
 
@@ -21,7 +21,14 @@ export function OrderActions({ order }: { order: OrderDto }) {
           onClick={(e) => {
             e.stopPropagation();
             if (a.status === OrderStatus.ON_THE_WAY) return setPicking(true);
-            if (a.destructive && !confirm(`#${order.code} siparişi için "${a.label}" emin misin?`)) return;
+            if (
+              a.destructive &&
+              !confirm(
+                `#${order.code} siparişi için "${a.label}" emin misin?` +
+                  (isPrepaid(order) ? "\n\nMüşteri online ödedi, para kartına otomatik iade edilecek." : ""),
+              )
+            )
+              return;
             void act(order, a.status);
           }}
         >

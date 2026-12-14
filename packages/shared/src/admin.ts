@@ -109,6 +109,37 @@ export interface AdminOverview {
   };
   /** Silinenler yalnızca dönemde siparişleri varsa listelenir (raporlar tutsun diye) */
   restaurants: AdminRestaurantRow[];
+  /** Online ödemeler (yalnızca genel bakışta) */
+  payments?: AdminPaymentsSummary;
+}
+
+/** Yönetim paneli: online kart ödemeleri (para tek ÜFF hesabında toplanır) */
+export interface AdminPaymentsSummary {
+  /** Sunucuda ödeme sağlayıcısı anahtarları var mı */
+  enabled: boolean;
+  sandbox: boolean;
+  provider: string | null;
+  /** Dönemde (ödeme anına göre) alınan ödemeler */
+  paidCount: number;
+  paidTotal: Kurus;
+  /** Dönemde iade edilenler */
+  refundedCount: number;
+  refundedTotal: Kurus;
+  /** Şu an ödeme sayfasında bekleyen siparişler */
+  awaitingCount: number;
+  /** İadesi başarısız olanlar (tüm zamanlar): elle ilgilenilmeli */
+  refundFailed: AdminPaymentProblem[];
+}
+
+export interface AdminPaymentProblem {
+  orderId: string;
+  code: string;
+  restaurantName: string;
+  customerName: string;
+  customerPhone: string;
+  total: Kurus;
+  error: string | null;
+  createdAt: string;
 }
 
 export interface AdminSuspendRequest {
@@ -185,6 +216,7 @@ export interface AdminRecentOrder {
   code: string;
   status: OrderStatus;
   paymentMethod: OrderDto['paymentMethod'];
+  paymentStatus?: OrderDto['paymentStatus'];
   total: Kurus;
   customerName: string;
   deliveryArea: string | null;

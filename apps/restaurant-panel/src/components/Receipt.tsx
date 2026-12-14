@@ -1,4 +1,4 @@
-import { ORDER_STATUS_LABELS_TR, PAYMENT_METHOD_LABELS_TR, formatTRY, type OrderDto } from "@uff/shared";
+import { ORDER_STATUS_LABELS_TR, formatTRY, isPrepaid, paymentLabelTR, type OrderDto } from "@uff/shared";
 import { BRAND, formatDateTime } from "@/lib/format";
 
 /**
@@ -78,13 +78,20 @@ export function Receipt({
         </div>
       ) : null}
       <div className="r-row r-total">
-        <span>{order.pointsDiscount || order.campaignDiscount ? "KAPIDA ALINACAK" : "TOPLAM"}</span>
+        <span>
+          {isPrepaid(order)
+            ? "ONLINE ÖDENDİ"
+            : order.pointsDiscount || order.campaignDiscount
+              ? "KAPIDA ALINACAK"
+              : "TOPLAM"}
+        </span>
         <span>{formatTRY(order.total)}</span>
       </div>
       <div className="r-row">
         <span>Ödeme</span>
-        <span className="r-strong">{PAYMENT_METHOD_LABELS_TR[order.paymentMethod]}</span>
+        <span className="r-strong">{paymentLabelTR(order)}</span>
       </div>
+      {isPrepaid(order) ? <div className="r-center r-strong">*** KAPIDA ÜCRET ALINMAYACAK ***</div> : null}
       <div className="r-sep" />
       <div className="r-section-title">Teslimat adresi</div>
       <div className="r-strong">{order.customerName}</div>

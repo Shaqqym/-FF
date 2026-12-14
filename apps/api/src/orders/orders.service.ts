@@ -26,108 +26,20 @@ import {
   trDateKey,
 } from '@uff/shared';
 import { Prisma } from '../generated/prisma/client.js';
+import { PaymentsService } from '../payments/payments.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { OrdersGateway } from '../realtime/orders.gateway.js';
 import { buildEarningsReport } from './earnings.js';
+import { orderInclude, releaseOrder, toDto, type OrderRow } from './order-dto.js';
+import { VISIBLE_ORDER } from './visibility.js';
 import { generateOrderCode, priceOrder, PricingError } from './pricing.js';
-
-const orderInclude = {
-  restaurant: {
-    select: {
-      id: true,
-      name: true,
-      address: true,
-      phone: true,
-      // Restoran telefonu girilmemişse müşteri yetkilinin cep telefonunu arar
-      staff: {
-        where: { role: 'RESTAURANT_OWNER' },
-        select: { phone: true },
-        take: 1,
-      },
-    },
-  },
-  items: {
-    select: {
-      id: true,
-      menuItemId: true,
-      surprisePackageId: true,
-      name: true,
-      quantity: true,
-      unitPrice: true,
-    },
-  },
-  review: { select: { id: true } },
-} as const;
-
-type OrderRow = Prisma.OrderGetPayload<{ include: typeof orderInclude }>;
-type Tx = Prisma.TransactionClient;
-
-function toDto(order: OrderRow): OrderDto {
-  const {
-    customerId: _c,
-    restaurantId: _r,
-    campaignId: _cid,
-    review,
-    restaurant: { staff, ...restaurant },
-    ...rest
-  } = order;
-  return {
-    ...rest,
-    restaurant: {
-      ...restaurant,
-      phone: restaurant.phone ?? staff[0]?.phone ?? null,
-    },
-    reviewed: !!review,
-    createdAt: order.createdAt.toISOString(),
-    updatedAt: order.updatedAt.toISOString(),
-    deliveredAt: order.deliveredAt?.toISOString() ?? null,
-    preparingAt: order.preparingAt?.toISOString() ?? null,
-    onTheWayAt: order.onTheWayAt?.toISOString() ?? null,
-  };
-}
-
-/**
- * İptal/ret: kullanılan puanları iade eder, sürpriz paket adetlerini geri koyar.
- * Siparişin durumu değiştirildikten sonra aynı işlem içinde çağrılır.
- */
-async function releaseOrder(tx: Tx, orderId: string) {
-  const order = await tx.order.findUnique({
-    where: { id: orderId },
-    select: {
-      customerId: true,
-      pointsUsed: true,
-      items: { select: { surprisePackageId: true, quantity: true } },
-    },
-  });
-  if (!order) return;
-  if (order.pointsUsed > 0) {
-    await tx.user.update({
-      where: { id: order.customerId },
-      data: { pointsBalance: { increment: order.pointsUsed } },
-    });
-    await tx.pointTransaction.create({
-      data: {
-        userId: order.customerId,
-        amount: order.pointsUsed,
-        reason: 'ORDER_REFUND',
-        orderId,
-      },
-    });
-  }
-  for (const item of order.items) {
-    if (!item.surprisePackageId) continue;
-    await tx.surprisePackage.update({
-      where: { id: item.surprisePackageId },
-      data: { remaining: { increment: item.quantity } },
-    });
-  }
-}
 
 @Injectable()
 export class OrdersService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly gateway: OrdersGateway,
+    private readonly payments: PaymentsService,
   ) {}
 
   /**
@@ -139,6 +51,12 @@ export class OrdersService {
     customerUserId: string | null = null,
   ): Promise<OrderDto> {
     const now = new Date();
+    const online = input.paymentMethod === 'ONLINE_CARD';
+    if (online) {
+      this.payments.assertAvailable();
+      if (!customerUserId)
+        throw new BadRequestException('Online ödeme için giriş yapmalısın');
+    }
     const packageRequests = input.surprisePackages ?? [];
     const restaurant = await this.prisma.restaurant.findUnique({
       where: { id: input.restaurantId },
@@ -311,12 +229,18 @@ export class OrdersService {
               );
           }
           const pointsDiscount = pointsToKurus(pointsUsed);
+          if (online && payable - pointsDiscount <= 0)
+            throw new BadRequestException(
+              'Tutarın tamamı puanla ödeniyor, ödeme yöntemi olarak kapıda ödemeyi seç',
+            );
           const created = await tx.order.create({
             data: {
               code: generateOrderCode(),
               customerId: customer.id,
               restaurantId: restaurant.id,
               paymentMethod: input.paymentMethod,
+              // Online ödemede restoran siparişi ödeme alınınca görür
+              paymentStatus: online ? 'AWAITING' : 'NONE',
               subtotal,
               deliveryFee: restaurant.deliveryFee,
               campaignDiscount,
@@ -358,7 +282,7 @@ export class OrdersService {
     }
 
     const dto = toDto(order);
-    this.gateway.emitOrderCreated(dto);
+    if (!online) this.gateway.emitOrderCreated(dto);
     return dto;
   }
 
@@ -386,10 +310,25 @@ export class OrdersService {
   async cancelByCustomer(id: string, customerId: string): Promise<OrderDto> {
     const current = await this.prisma.order.findUnique({
       where: { id },
-      select: { status: true, customerId: true },
+      select: { status: true, customerId: true, paymentStatus: true },
     });
     if (!current || current.customerId !== customerId)
       throw new NotFoundException('Sipariş bulunamadı');
+    // Ödeme sayfasından vazgeçti: ödenmedi olarak kapanır (son anda ödendiyse
+    // aşağıdaki normal iptal + iade akışına devam eder)
+    if (current.paymentStatus === 'AWAITING') {
+      if (await this.payments.abandon(id)) return this.get(id);
+      const fresh = await this.prisma.order.findUniqueOrThrow({
+        where: { id },
+        select: { status: true, paymentStatus: true },
+      });
+      if (fresh.paymentStatus === 'AWAITING')
+        throw new BadRequestException(
+          'Ödeme durumu şu an doğrulanamadı, biraz sonra tekrar dene',
+        );
+      current.status = fresh.status;
+      current.paymentStatus = fresh.paymentStatus;
+    }
     if (!canCustomerCancel(current.status))
       throw new BadRequestException(
         'Restoran siparişi onayladı, artık uygulamadan iptal edilemez. Restoranı arayın.',
@@ -406,8 +345,9 @@ export class OrdersService {
       throw new BadRequestException(
         'Restoran siparişi az önce onayladı, artık uygulamadan iptal edilemez.',
       );
-    const dto = await this.get(id);
+    let dto = await this.get(id);
     this.gateway.emitStatusChanged(dto.id, dto.restaurant.id, dto.status);
+    if (dto.paymentStatus === 'PAID') dto = await this.payments.refund(id);
     return dto;
   }
 
@@ -424,10 +364,15 @@ export class OrdersService {
   ): Promise<OrderDto[]> {
     let where: Prisma.OrderWhereInput;
     if (scope === 'active') {
-      where = { restaurantId, status: { in: [...ACTIVE_ORDER_STATUSES] } };
+      where = {
+        restaurantId,
+        ...VISIBLE_ORDER,
+        status: { in: [...ACTIVE_ORDER_STATUSES] },
+      };
     } else if (scope === 'recent') {
       where = {
         restaurantId,
+        ...VISIBLE_ORDER,
         status: { notIn: [...ACTIVE_ORDER_STATUSES] },
         updatedAt: { gte: new Date(Date.now() - 24 * 60 * 60 * 1000) },
       };
@@ -435,6 +380,7 @@ export class OrdersService {
       const { start, end } = periodRange('day', date);
       where = {
         restaurantId,
+        ...VISIBLE_ORDER,
         status: { notIn: [...ACTIVE_ORDER_STATUSES] },
         createdAt: { gte: start, lt: end },
       };
@@ -475,6 +421,7 @@ export class OrdersService {
         by: ['status'],
         where: {
           restaurantId,
+          ...VISIBLE_ORDER,
           status: { in: ['CANCELLED', 'REJECTED'] },
           updatedAt: { gte: range.start, lt: range.end },
         },
@@ -502,9 +449,14 @@ export class OrdersService {
   ): Promise<OrderDto> {
     const current = await this.prisma.order.findUnique({
       where: { id },
-      select: { status: true, restaurantId: true },
+      select: { status: true, restaurantId: true, paymentStatus: true },
     });
-    if (!current || current.restaurantId !== restaurantId)
+    if (
+      !current ||
+      current.restaurantId !== restaurantId ||
+      current.paymentStatus === 'AWAITING' ||
+      current.paymentStatus === 'UNPAID'
+    )
       throw new NotFoundException('Sipariş bulunamadı');
     if (!canRestaurantTransition(current.status, status)) {
       throw new BadRequestException(
@@ -539,8 +491,14 @@ export class OrdersService {
         'Sipariş az önce güncellendi, sayfayı yenileyin',
       );
 
-    const dto = await this.get(id);
+    let dto = await this.get(id);
     this.gateway.emitStatusChanged(dto.id, dto.restaurant.id, dto.status);
+    // Online ödenmiş sipariş iptal/ret edildiyse para otomatik iade edilir
+    if (
+      (status === 'CANCELLED' || status === 'REJECTED') &&
+      dto.paymentStatus === 'PAID'
+    )
+      dto = await this.payments.refund(id);
     return dto;
   }
 }

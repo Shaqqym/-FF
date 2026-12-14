@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import {
   isDateKey,
   ORDER_STATUS_LABELS_TR,
-  PAYMENT_METHOD_LABELS_TR,
+  paymentLabelTR,
   WEEKDAY_LABELS_TR,
   type AdminRestaurantDetail,
   type ReportPeriod,
@@ -183,7 +183,7 @@ export function RestaurantDetail() {
                       <td>
                         <span className={`status s-${o.status.toLowerCase()}`}>{ORDER_STATUS_LABELS_TR[o.status]}</span>
                       </td>
-                      <td className="small">{PAYMENT_METHOD_LABELS_TR[o.paymentMethod]}</td>
+                      <td className="small">{paymentLabelTR(o)}</td>
                       <td className="num">{tl(o.total)}</td>
                     </tr>
                   ))}

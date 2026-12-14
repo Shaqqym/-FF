@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import {
   ORDER_STATUS_LABELS_TR,
   OrderStatus,
-  PAYMENT_METHOD_LABELS_TR,
+  paymentLabelTR,
   formatTRY,
   type OrderDto,
 } from "@uff/shared";
@@ -113,7 +113,7 @@ export function OrderHistory() {
                     <div className="muted small">{o.deliveryAddress}</div>
                   </td>
                   <td className="small">{o.items.map((i) => `${i.quantity}× ${i.name}`).join(", ")}</td>
-                  <td className="small">{PAYMENT_METHOD_LABELS_TR[o.paymentMethod]}</td>
+                  <td className="small">{paymentLabelTR(o)}</td>
                   <td className="num">
                     <strong>{formatTRY(o.total)}</strong>
                   </td>

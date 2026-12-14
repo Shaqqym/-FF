@@ -139,6 +139,50 @@ kontrol ettirin.
 6. Çıplak adres (`uff.com.tr`) için firmanızın panelinde `www.uff.com.tr`'ye
    yönlendirme (forwarding) açın ya da firmanız destekliyorsa Railway'e onu da ekleyin.
 
+### 5e. Online kartla ödemeyi açın (iyzico)
+Müşteri uygulamasında **Online kartla öde** seçeneği, api servisinde iyzico
+anahtarları varsa görünür. Para tek ÜFF hesabında toplanır; restoranlara
+hakedişi ÜFF öder. Kart bilgisi ÜFF sunucusuna hiç gelmez (iyzico'nun
+güvenli ödeme sayfası, 3D Secure).
+
+**Önce test (sandbox), gerçek para çekilmez:**
+1. https://sandbox-merchant.iyzipay.com adresinde ücretsiz test hesabı açın.
+2. **Ayarlar → Firma Ayarları**'ndan **API Anahtarı** ve **Güvenlik Anahtarı**'nı kopyalayın.
+3. Railway'de **api** servisi → **Variables** → **Raw Editor** → ekleyin:
+
+```
+PAYMENT_PROVIDER=IYZICO
+IYZICO_API_KEY=sandbox-...
+IYZICO_SECRET_KEY=sandbox-...
+IYZICO_BASE_URL=https://sandbox-api.iyzipay.com
+```
+
+4. API yeniden açılınca loglarda `Online ödeme açık: IYZICO (TEST ortamı)` yazar.
+   Test kartı: `5528 7900 0000 0008` (son kullanma ileri bir tarih, CVC
+   herhangi 3 hane). Diğer test kartları: https://docs.iyzico.com/ek-bilgiler/test-kartlari
+
+**Canlıya geçiş:** iyzico üye işyeri başvurusu onaylanınca canlı paneldeki
+anahtarları girin ve adresi değiştirin:
+
+```
+IYZICO_API_KEY=(canlı anahtar)
+IYZICO_SECRET_KEY=(canlı güvenlik anahtarı)
+IYZICO_BASE_URL=https://api.iyzipay.com
+```
+
+İsteğe bağlı değişkenler:
+- `IYZICO_BUYER_EMAIL`: müşterinin e-postası yoksa iyzico'ya giden adres
+  (iyzico zorunlu tutuyor). Kendi alan adınızdan bir adres yazın.
+- `PUBLIC_API_URL`: API'nin dış adresi. Railway'de gerekmez (kendisi bulur);
+  kendi alan adınızı bağlarsanız ör. `https://api.uff.com.tr` yazın.
+
+Nasıl çalışır: müşteri kartla öde dediğinde sipariş **ödeme bekliyor** olur ve
+restoran görmez. Ödeme alınınca restoran panelinde "💳 Online ödendi" etiketiyle
+düşer (kurye kapıda para almaz). 20 dakikada ödenmezse sipariş kendiliğinden
+iptal olur. Ödenmiş sipariş iptal/ret edilirse para otomatik iade edilir; iade
+olmazsa yönetim panelinin ana ekranında **Online ödemeler** kartında görünür,
+oradan tekrar denenebilir.
+
 ### 5b. (İsteğe bağlı) Paneli Railway yerine Vercel'e koymak
 1. https://vercel.com → GitHub hesabınızla girin → **Add New…** → **Project**.
 2. **Shaqqym/-FF** deposunun yanındaki **Import**'a basın.

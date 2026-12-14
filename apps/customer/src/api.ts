@@ -15,7 +15,9 @@ import type {
   CustomerLoginRequest,
   CustomerSignupRequest,
   OrderDto,
+  PaymentConfigDto,
   RestaurantDetail,
+  StartPaymentResponse,
   RestaurantSummary,
 } from '@uff/shared';
 
@@ -97,6 +99,9 @@ export const api = {
   order: (id: string) => call<OrderDto>(`/orders/${id}`),
   myOrders: () => call<OrderDto[]>('/me/orders'),
   cancelOrder: (id: string) => post<OrderDto>(`/orders/${id}/cancel`),
+  paymentConfig: () => call<PaymentConfigDto>('/payments/config'),
+  startPayment: (orderId: string) => post<StartPaymentResponse>(`/orders/${orderId}/payment`),
+  checkPayment: (orderId: string) => post<OrderDto>(`/orders/${orderId}/payment/check`),
 
   signup: (body: CustomerSignupRequest) =>
     post<CustomerAuthResponse>('/auth/customer/signup', body),

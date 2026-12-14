@@ -131,6 +131,14 @@ export class AdminController {
     return this.admin.remove(id, name);
   }
 
+  /** Başarısız online ödeme iadesini tekrar dener */
+  @Post('orders/:id/refund')
+  @HttpCode(200)
+  @UseGuards(AdminAuthGuard)
+  retryRefund(@Param('id') id: string) {
+    return this.admin.retryRefund(id);
+  }
+
   @Get('customers')
   @UseGuards(AdminAuthGuard)
   customerList(

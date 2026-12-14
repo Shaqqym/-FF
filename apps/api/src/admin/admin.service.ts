@@ -11,6 +11,7 @@ import {
   periodRange,
   todayHoursText,
   type AdminOverview,
+  type AdminPaymentsSummary,
   type AdminRestaurantDetail,
   type AdminRestaurantRow,
   type OpeningHours,
@@ -18,6 +19,8 @@ import {
 } from '@uff/shared';
 import { commissionPercent } from '../auth/restaurant-terms.js';
 import { OrdersService } from '../orders/orders.service.js';
+import { PaymentsService } from '../payments/payments.service.js';
+import { VISIBLE_ORDER } from '../orders/visibility.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import {
   buildStats,
@@ -72,10 +75,83 @@ export class AdminService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly orders: OrdersService,
+    private readonly payments: PaymentsService,
   ) {}
 
   async overview(period: ReportPeriod, date: string): Promise<AdminOverview> {
-    return this.build(period, date);
+    const [overview, payments] = await Promise.all([
+      this.build(period, date),
+      this.paymentsSummary(period, date),
+    ]);
+    return { ...overview, payments };
+  }
+
+  /** Online ödemeler: dönemde alınan/iade edilen, bekleyen ve sorunlu iadeler */
+  private async paymentsSummary(
+    period: ReportPeriod,
+    date: string,
+  ): Promise<AdminPaymentsSummary> {
+    const range = periodRange(period, date);
+    const [paid, refunded, awaitingCount, failed] = await Promise.all([
+      this.prisma.order.aggregate({
+        where: { paidAt: { gte: range.start, lt: range.end } },
+        _count: { _all: true },
+        _sum: { total: true },
+      }),
+      this.prisma.order.aggregate({
+        where: {
+          paymentStatus: 'REFUNDED',
+          refundedAt: { gte: range.start, lt: range.end },
+        },
+        _count: { _all: true },
+        _sum: { total: true },
+      }),
+      this.prisma.order.count({ where: { paymentStatus: 'AWAITING' } }),
+      this.prisma.order.findMany({
+        where: { paymentStatus: 'REFUND_FAILED' },
+        orderBy: { createdAt: 'desc' },
+        take: 50,
+        select: {
+          id: true,
+          code: true,
+          total: true,
+          customerName: true,
+          customerPhone: true,
+          paymentError: true,
+          createdAt: true,
+          restaurant: { select: { name: true } },
+        },
+      }),
+    ]);
+    const cfg = this.payments.config();
+    return {
+      enabled: cfg.onlineCard,
+      sandbox: cfg.sandbox,
+      provider: cfg.onlineCard ? this.payments.providerName : null,
+      paidCount: paid._count._all,
+      paidTotal: paid._sum.total ?? 0,
+      refundedCount: refunded._count._all,
+      refundedTotal: refunded._sum.total ?? 0,
+      awaitingCount,
+      refundFailed: failed.map((o) => ({
+        orderId: o.id,
+        code: o.code,
+        restaurantName: o.restaurant.name,
+        customerName: o.customerName,
+        customerPhone: o.customerPhone,
+        total: o.total,
+        error: o.paymentError,
+        createdAt: o.createdAt.toISOString(),
+      })),
+    };
+  }
+
+  /** Başarısız iadeyi tekrar dener */
+  async retryRefund(orderId: string): Promise<{ ok: boolean; message: string }> {
+    const order = await this.payments.refund(orderId);
+    return order.paymentStatus === 'REFUNDED'
+      ? { ok: true, message: `#${order.code} iade edildi` }
+      : { ok: false, message: `#${order.code} iade edilemedi, iyzico panelinden kontrol edin` };
   }
 
   async restaurant(
@@ -92,7 +168,7 @@ export class AdminService {
       this.build(period, date, id),
       this.orders.earnings(id, period, date),
       this.prisma.order.findMany({
-        where: { restaurantId: id },
+        where: { restaurantId: id, ...VISIBLE_ORDER },
         orderBy: { createdAt: 'desc' },
         take: 20,
         select: {
@@ -100,6 +176,7 @@ export class AdminService {
           code: true,
           status: true,
           paymentMethod: true,
+          paymentStatus: true,
           total: true,
           pointsDiscount: true,
           customerName: true,
@@ -178,7 +255,11 @@ export class AdminService {
     if (norm(confirmName) !== norm(r.name))
       throw new BadRequestException('Onay için restoranın adını aynen yazın');
     const active = await this.prisma.order.count({
-      where: { restaurantId: id, status: { in: [...ACTIVE_ORDER_STATUSES] } },
+      where: {
+        restaurantId: id,
+        status: { in: [...ACTIVE_ORDER_STATUSES] },
+        paymentStatus: { not: 'UNPAID' },
+      },
     });
     if (active)
       throw new ConflictException(
@@ -219,7 +300,9 @@ export class AdminService {
     onlyId?: string,
   ): Promise<AdminOverview> {
     const range = periodRange(period, date);
-    const scope = onlyId ? { restaurantId: onlyId } : {};
+    const scope = onlyId
+      ? { restaurantId: onlyId, ...VISIBLE_ORDER }
+      : { ...VISIBLE_ORDER };
     const now = new Date();
     const [
       restaurants,
@@ -270,7 +353,7 @@ export class AdminService {
       }),
       this.prisma.review.groupBy({
         by: ['restaurantId'],
-        where: scope,
+        where: onlyId ? { restaurantId: onlyId } : {},
         _avg: { restaurantRating: true },
         _count: { _all: true },
       }),

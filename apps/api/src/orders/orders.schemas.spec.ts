@@ -15,11 +15,16 @@ describe('createOrderSchema', () => {
     expect(createOrderSchema.parse(valid).customerPhone).toBe('05321234567');
   });
 
-  it('online ödemeyi şimdilik kabul etmez', () => {
+  it('online kartı kabul eder (sağlayıcı ayarı serviste kontrol edilir)', () => {
     const r = createOrderSchema.safeParse({
       ...valid,
       paymentMethod: 'ONLINE_CARD',
     });
+    expect(r.success).toBe(true);
+  });
+
+  it('bilinmeyen ödeme yöntemini reddeder', () => {
+    const r = createOrderSchema.safeParse({ ...valid, paymentMethod: 'BITCOIN' });
     expect(r.success).toBe(false);
   });
 

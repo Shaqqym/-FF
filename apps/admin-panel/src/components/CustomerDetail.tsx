@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { ORDER_STATUS_LABELS_TR, PAYMENT_METHOD_LABELS_TR, type AdminCustomerDetail } from "@uff/shared";
+import { ORDER_STATUS_LABELS_TR, paymentLabelTR, type AdminCustomerDetail } from "@uff/shared";
 import { api } from "@/lib/api";
 import { ago, formatDateTime, tl } from "@/lib/format";
 
@@ -160,7 +160,7 @@ export function CustomerDetail() {
                       <td>
                         <span className={`status s-${o.status.toLowerCase()}`}>{ORDER_STATUS_LABELS_TR[o.status]}</span>
                       </td>
-                      <td className="small">{PAYMENT_METHOD_LABELS_TR[o.paymentMethod]}</td>
+                      <td className="small">{paymentLabelTR(o)}</td>
                       <td className="num">{tl(o.total)}</td>
                     </tr>
                   ))}

@@ -7,6 +7,7 @@ import { api } from "@/lib/api";
 import { ago, formatDateTime, mins, pct, periodLabel, tl, today } from "@/lib/format";
 import { OpenBadge, Rating } from "./Badges";
 import { Kpis } from "./Kpis";
+import { Payments } from "./Payments";
 import { PeriodBar } from "./PeriodBar";
 
 type SortKey =
@@ -134,6 +135,8 @@ export function Dashboard() {
               </div>
             }
           />
+
+          {d.payments ? <Payments p={d.payments} label={label} onChanged={() => setTick((x) => x + 1)} /> : null}
 
           <div className="toolbar">
             <input
