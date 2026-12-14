@@ -14,6 +14,7 @@ import { AreaPicker, useArea } from '../area';
 import { Chip, ErrorView, Loading } from '../components';
 import { colors, ui } from '../theme';
 import { useAsync } from '../useAsync';
+import { WebFooter } from '../WebFooter';
 
 /** Türkçe büyük/küçük harf ve aksan farkını yok sayan arama anahtarı */
 const fold = (s: string) =>
@@ -157,6 +158,7 @@ export function RestaurantListScreen({
           ) : null}
         </View>
       }
+      ListFooterComponent={<WebFooter />}
       ListEmptyComponent={
         <Text style={ui.muted}>
           {data?.length

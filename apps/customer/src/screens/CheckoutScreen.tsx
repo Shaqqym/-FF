@@ -31,6 +31,7 @@ import { useSession } from '../session';
 import { loadAddresses, loadCustomer, rememberAddress, saveCustomer } from '../storage';
 import { colors, ui } from '../theme';
 import { AuthForm } from './AuthForm';
+import { CheckoutLegalNotice } from '../WebFooter';
 
 export function CheckoutScreen({
   cart,
@@ -125,7 +126,25 @@ export function CheckoutScreen({
     return (
       <View style={ui.screen}>
         <Header title="Sepetim" onBack={onBack} />
-        <ScrollView contentContainerStyle={{ padding: 16 }} keyboardShouldPersistTaps="handled">
+        <ScrollView contentContainerStyle={{ padding: 16, gap: 16 }} keyboardShouldPersistTaps="handled">
+          {/* Girişsiz de sepetteki ürünler ve tutar görünsün */}
+          {cart.restaurant && cart.count ? (
+            <View style={[ui.card, { gap: 6 }]}>
+              <Text style={ui.h2}>{cart.restaurant.name}</Text>
+              {cart.lines.map((l) => (
+                <Row
+                  key={l.item.id}
+                  label={`${l.quantity} × ${l.item.name}`}
+                  value={formatTRY(l.item.price * l.quantity)}
+                />
+              ))}
+              <Row
+                label="Teslimat"
+                value={cart.deliveryFee ? formatTRY(cart.deliveryFee) : 'Ücretsiz'}
+              />
+              <Row label="Toplam" value={formatTRY(cart.subtotal + cart.deliveryFee)} bold />
+            </View>
+          ) : null}
           <AuthForm intro="Siparişini verebilmek ve takip edebilmek için giriş yap ya da hızlıca hesap oluştur. Sepetin korunur." />
         </ScrollView>
       </View>
@@ -414,6 +433,7 @@ export function CheckoutScreen({
           </Text>
         ) : null}
         {error ? <Text style={ui.error}>{error}</Text> : null}
+        <CheckoutLegalNotice />
         <Button
           label={online ? `Kartla öde · ${formatTRY(finalTotal)}` : `Siparişi ver · ${formatTRY(finalTotal)}`}
           onPress={() => void submit()}

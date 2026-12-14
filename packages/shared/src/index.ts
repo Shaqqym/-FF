@@ -9,3 +9,4 @@ export * from './growth.js';
 export * from './service.js';
 export * from './kvkk.js';
 export * from './admin.js';
+export * from './legal.js';
