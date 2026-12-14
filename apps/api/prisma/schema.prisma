@@ -35,6 +35,21 @@ enum PaymentMethod {
   CARD_ON_DELIVERY
 }
 
+/**
+ * Online ödemenin durumu. Kapıda ödemede NONE.
+ * AWAITING: müşteri kart sayfasında; restoran siparişi henüz görmez.
+ * UNPAID: ödeme yapılmadan vazgeçildi/süre doldu (sipariş iptal sayılır,
+ * restoran ve raporlar görmez).
+ */
+enum PaymentStatus {
+  NONE
+  AWAITING
+  PAID
+  UNPAID
+  REFUNDED
+  REFUND_FAILED
+}
+
 model City {
   id          String       @id @default(cuid())
   plateCode   Int          @unique
@@ -211,6 +226,17 @@ model Order {
   restaurant       Restaurant    @relation(fields: [restaurantId], references: [id])
   status           OrderStatus   @default(PENDING)
   paymentMethod    PaymentMethod
+  paymentStatus    PaymentStatus @default(NONE)
+  // Online ödeme ayrıntıları (sağlayıcı: IYZICO / PAYTR)
+  paymentProvider  String?
+  // Ödeme sayfası token'ı (sonucu sorgulamak için)
+  paymentToken     String?       @unique
+  // Sağlayıcıdaki ödeme numarası (iade için)
+  paymentId        String?
+  paidAt           DateTime?
+  refundedAt       DateTime?
+  // Son ödeme/iade hatası (yönetim panelinde gösterilir)
+  paymentError     String?
   subtotal         Int
   deliveryFee      Int
   // Restoran kampanyası indirimi (restoran karşılar)
@@ -220,7 +246,7 @@ model Order {
   // Puanla ödenen kısım: kullanılan puan ve TL karşılığı (platform karşılar)
   pointsUsed       Int           @default(0)
   pointsDiscount   Int           @default(0)
-  // Müşterinin kapıda ödeyeceği tutar = subtotal + deliveryFee - indirimler
+  // Müşterinin ödeyeceği tutar (kapıda ya da online) = subtotal + deliveryFee - indirimler
   total            Int
   // Sipariş anındaki tahmini süreler (dakika; yoğun mod dahil)
   prepMinutes      Int           @default(15)
@@ -246,6 +272,7 @@ model Order {
   game             OrderGame?
 
   @@index([restaurantId, status])
+  @@index([paymentStatus, createdAt])
   @@index([restaurantId, createdAt])
   @@index([restaurantId, deliveredAt])
   @@index([customerId])

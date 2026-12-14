@@ -1,6 +1,6 @@
 "use client";
 
-import { ORDER_STATUS_LABELS_TR, PAYMENT_METHOD_LABELS_TR, formatTRY, type OrderDto } from "@uff/shared";
+import { ORDER_STATUS_LABELS_TR, formatTRY, isPrepaid, paymentLabelTR, type OrderDto } from "@uff/shared";
 import { timeAgo } from "@/lib/format";
 import { OrderActions } from "./OrderActions";
 import { usePanel } from "./PanelProvider";
@@ -39,7 +39,8 @@ export function OrderCard({ order, now, actions = true }: { order: OrderDto; now
       <div className="address-line">📍 {order.deliveryAddress}</div>
       <div className="total">
         <span className="muted">
-          {itemCount} ürün · {PAYMENT_METHOD_LABELS_TR[order.paymentMethod]}
+          {itemCount} ürün ·{" "}
+          {isPrepaid(order) ? <strong className="paid-tag">{paymentLabelTR(order)}</strong> : paymentLabelTR(order)}
         </span>
         <strong>{formatTRY(order.total)}</strong>
       </div>

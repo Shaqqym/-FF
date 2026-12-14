@@ -1810,3 +1810,8 @@ button.danger {
 .sidebar .logo-mark {
   filter: brightness(0) invert(1);
 }
+
+/* Online ödenmiş sipariş: kurye kapıda para almaz */
+.paid-tag {
+  color: #1a7f37;
+}

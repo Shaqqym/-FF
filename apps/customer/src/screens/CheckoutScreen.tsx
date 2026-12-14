@@ -26,6 +26,7 @@ import { api } from '../api';
 import { AreaPicker, useArea } from '../area';
 import { maxQuantity, type Cart } from '../cart';
 import { Button, Centered, Header, LinkButton } from '../components';
+import { awaitingPayment, payOnline, paymentConfig } from '../payment';
 import { useSession } from '../session';
 import { loadAddresses, loadCustomer, rememberAddress, saveCustomer } from '../storage';
 import { colors, ui } from '../theme';
@@ -47,6 +48,13 @@ export function CheckoutScreen({
   const [addresses, setAddresses] = useState<string[]>([]);
   const [note, setNote] = useState('');
   const [payment, setPayment] = useState<PaymentMethod>(ENABLED_PAYMENT_METHODS[0]!);
+  // Online kart sunucuda açıksa listenin başında gösterilir
+  const [onlineCard, setOnlineCard] = useState(false);
+  const [sandbox, setSandbox] = useState(false);
+  const methods: readonly PaymentMethod[] = onlineCard
+    ? ['ONLINE_CARD', ...ENABLED_PAYMENT_METHODS]
+    : ENABLED_PAYMENT_METHODS;
+  const online = payment === 'ONLINE_CARD';
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -88,6 +96,13 @@ export function CheckoutScreen({
       .catch(() => undefined);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [restaurantId]);
+
+  useEffect(() => {
+    void paymentConfig().then((c) => {
+      setOnlineCard(c.onlineCard);
+      setSandbox(c.sandbox);
+    });
+  }, []);
 
   useEffect(() => {
     if (!customer) return;
@@ -171,6 +186,13 @@ export function CheckoutScreen({
       });
       await saveCustomer({ name: name.trim(), phone: normalizedPhone, address: address.trim() });
       await rememberAddress(address.trim());
+      if (awaitingPayment(order)) {
+        // Sipariş oluştu, ödeme sayfası açılır. Ödenmezse takip ekranında
+        // tekrar denenebilir ya da iptal edilebilir.
+        const paid = await payOnline(order.id).catch(() => order);
+        onPlaced(paid);
+        return;
+      }
       onPlaced(order);
     } catch (e) {
       setError((e as Error).message);
@@ -229,7 +251,11 @@ export function CheckoutScreen({
           {points ? (
             <Row label={`👛 ${points} puan`} value={`−${formatTRY(pointsToKurus(points))}`} green />
           ) : null}
-          <Row label={points ? 'Kapıda ödenecek' : 'Toplam'} value={formatTRY(finalTotal)} bold />
+          <Row
+            label={online ? 'Kartla ödenecek' : points ? 'Kapıda ödenecek' : 'Toplam'}
+            value={formatTRY(finalTotal)}
+            bold
+          />
           {belowMin ? (
             <Text style={ui.error}>
               Minimum sepet tutarı {formatTRY(restaurant.minOrderAmount)}.{' '}
@@ -344,8 +370,8 @@ export function CheckoutScreen({
         ) : null}
 
         <View style={{ gap: 8 }}>
-          <Text style={ui.h2}>Ödeme (kapıda)</Text>
-          {ENABLED_PAYMENT_METHODS.map((m) => (
+          <Text style={ui.h2}>Ödeme</Text>
+          {methods.map((m) => (
             <Pressable
               key={m}
               onPress={() => setPayment(m)}
@@ -365,10 +391,21 @@ export function CheckoutScreen({
                   backgroundColor: payment === m ? colors.brand : 'transparent',
                 }}
               />
-              <Text>{PAYMENT_METHOD_LABELS_TR[m]}</Text>
+              <View style={{ flex: 1 }}>
+                <Text>{PAYMENT_METHOD_LABELS_TR[m]}</Text>
+                {m === 'ONLINE_CARD' ? (
+                  <Text style={ui.muted}>Güvenli ödeme sayfası (iyzico), 3D Secure</Text>
+                ) : null}
+              </View>
             </Pressable>
           ))}
-          <Text style={ui.muted}>Online kartla ödeme yakında.</Text>
+          {online ? (
+            <Text style={ui.muted}>
+              Kart bilgilerin ÜFF'ye gelmez; iyzico'nun güvenli sayfasında ödersin. Sipariş ödeme
+              alınınca restorana iletilir. Restoran iptal ederse ücret kartına iade edilir.
+              {sandbox ? ' (TEST ortamı: gerçek para çekilmez.)' : ''}
+            </Text>
+          ) : null}
         </View>
 
         {!restaurantOpen ? (
@@ -378,7 +415,7 @@ export function CheckoutScreen({
         ) : null}
         {error ? <Text style={ui.error}>{error}</Text> : null}
         <Button
-          label={`Siparişi ver · ${formatTRY(finalTotal)}`}
+          label={online ? `Kartla öde · ${formatTRY(finalTotal)}` : `Siparişi ver · ${formatTRY(finalTotal)}`}
           onPress={() => void submit()}
           loading={submitting}
           disabled={belowMin || !restaurantOpen || (!!area && !areaServed)}

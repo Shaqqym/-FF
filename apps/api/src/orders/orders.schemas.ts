@@ -1,5 +1,5 @@
 import {
-  ENABLED_PAYMENT_METHODS,
+  ALL_PAYMENT_METHODS,
   isDeliveryArea,
   OrderStatus,
   normalizeTrPhone,
@@ -45,7 +45,7 @@ export const createOrderSchema: z.ZodType<CreateOrderRequest> = z.object({
     .string()
     .refine(
       (m): m is PaymentMethod =>
-        (ENABLED_PAYMENT_METHODS as readonly string[]).includes(m),
+        (ALL_PAYMENT_METHODS as readonly string[]).includes(m),
       'Bu ödeme yöntemi şu an kullanılamıyor',
     ),
   customerName: z

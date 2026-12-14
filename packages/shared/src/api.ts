@@ -4,7 +4,7 @@
  */
 import type { Kurus } from './money.js';
 import type { OrderStatus } from './orders.js';
-import type { PaymentMethod } from './payments.js';
+import type { PaymentMethod, PaymentStatus } from './payments.js';
 import type { ReportPeriod } from './time.js';
 import type { CampaignDto, RatingSummary, SurprisePackageDto } from './growth.js';
 import type { CourierDto, OpeningHours } from './service.js';
@@ -108,13 +108,17 @@ export interface OrderDto {
   code: string;
   status: OrderStatus;
   paymentMethod: PaymentMethod;
+  /** Online ödeme durumu (kapıda ödemede NONE; eski sunucuda olmayabilir) */
+  paymentStatus?: PaymentStatus;
+  paidAt?: string | null;
+  refundedAt?: string | null;
   subtotal: Kurus;
   deliveryFee: Kurus;
   campaignDiscount: Kurus;
   campaignTitle: string | null;
   pointsUsed: number;
   pointsDiscount: Kurus;
-  /** Kapıda ödenecek tutar (indirimler düşülmüş) */
+  /** Ödenecek tutar (kapıda ya da online; indirimler düşülmüş) */
   total: Kurus;
   prepMinutes: number;
   etaMinutes: number;

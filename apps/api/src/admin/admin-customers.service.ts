@@ -6,6 +6,7 @@ import type {
   AdminCustomerSort,
 } from '@uff/shared';
 import type { Prisma } from '../generated/prisma/client.js';
+import { VISIBLE_ORDER } from '../orders/visibility.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 
 export const CUSTOMER_PAGE_SIZE = 50;
@@ -78,7 +79,9 @@ export class AdminCustomersService {
         this.prisma.user.findMany({ where, select: userSelect }),
         this.prisma.order.groupBy({
           by: ['customerId', 'status'],
-          where: search ? { customer: search } : {},
+          where: search
+            ? { customer: search, ...VISIBLE_ORDER }
+            : { ...VISIBLE_ORDER },
           _count: { _all: true },
           _sum: { total: true, pointsDiscount: true },
           _max: { createdAt: true },
@@ -150,6 +153,7 @@ export class AdminCustomersService {
           code: true,
           status: true,
           paymentMethod: true,
+          paymentStatus: true,
           total: true,
           pointsDiscount: true,
           customerName: true,
@@ -201,6 +205,8 @@ export class AdminCustomersService {
       { restaurantId: string; name: string; orderCount: number }
     >();
     for (const o of orders) {
+      // Ödenmemiş online siparişler listede görünür ama sayılmaz
+      if (o.paymentStatus === 'AWAITING' || o.paymentStatus === 'UNPAID') continue;
       a.orderCount++;
       if (o.status === 'DELIVERED') {
         a.deliveredCount++;
@@ -243,6 +249,7 @@ export class AdminCustomersService {
         code: o.code,
         status: o.status,
         paymentMethod: o.paymentMethod,
+        paymentStatus: o.paymentStatus,
         total: o.total + o.pointsDiscount,
         customerName: o.customerName,
         deliveryArea: o.deliveryArea,

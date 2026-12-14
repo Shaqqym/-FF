@@ -604,3 +604,14 @@ button.danger.soft {
   gap: 8px;
   font-size: 0.9rem;
 }
+
+/* Online ödemeler kartı */
+.pay-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 32px;
+  margin-bottom: 8px;
+}
+.card + .toolbar {
+  margin-top: 16px;
+}

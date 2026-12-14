@@ -1,10 +1,25 @@
-import { NotImplementedException } from '@nestjs/common';
-import type { PaymentProvider, StartPaymentInput, StartPaymentResult } from '../payment-provider.js';
+import type {
+  CheckoutResult,
+  CheckoutSession,
+  PaymentProvider,
+} from '../payment-provider.js';
+import { PaymentProviderError } from '../payment-provider.js';
 
+/** PayTR henüz yazılmadı; seçilirse online ödeme kapalı görünür. */
 export class PaytrProvider implements PaymentProvider {
   readonly name = 'PAYTR' as const;
+  readonly configured = false;
+  readonly sandbox = false;
 
-  startPayment(_input: StartPaymentInput): Promise<StartPaymentResult> {
-    throw new NotImplementedException('PayTR pazaryeri entegrasyonu henüz yazılmadı');
+  createCheckout(): Promise<CheckoutSession> {
+    throw new PaymentProviderError('PayTR entegrasyonu henüz yazılmadı');
+  }
+
+  retrieveCheckout(): Promise<CheckoutResult> {
+    throw new PaymentProviderError('PayTR entegrasyonu henüz yazılmadı');
+  }
+
+  refund(): Promise<void> {
+    throw new PaymentProviderError('PayTR entegrasyonu henüz yazılmadı');
   }
 }

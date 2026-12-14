@@ -7,6 +7,7 @@ import {
 } from '@uff/shared';
 import { Centered, ErrorView, Loading } from '../components';
 import { formatOrderTime } from '../format';
+import { statusLabel } from '../payment';
 import { useSession } from '../session';
 import { colors, ui } from '../theme';
 import { AuthForm } from './AuthForm';
@@ -69,7 +70,8 @@ export function OrdersScreen({
       )}
       renderItem={({ item: o }) => {
         const isActive = ACTIVE_ORDER_STATUSES.includes(o.status);
-        const bad = o.status === 'CANCELLED' || o.status === 'REJECTED';
+        const bad =
+          o.status === 'CANCELLED' || o.status === 'REJECTED' || o.paymentStatus === 'AWAITING';
         return (
           <Pressable
             onPress={() => onOpen(o.id)}
@@ -93,7 +95,7 @@ export function OrdersScreen({
                 color: bad ? colors.danger : isActive ? colors.brand : colors.success,
               }}
             >
-              {ORDER_STATUS_LABELS_TR[o.status]} · {formatOrderTime(o.createdAt)}
+              {statusLabel(o, ORDER_STATUS_LABELS_TR)} · {formatOrderTime(o.createdAt)}
             </Text>
             {o.status === 'DELIVERED' && !o.reviewed ? (
               <Text style={{ color: colors.brand, fontWeight: '700' }}>
