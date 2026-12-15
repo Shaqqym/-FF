@@ -5,43 +5,31 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import {
-  GAME_MAX_ATTEMPTS,
-  GAME_TIME_LIMIT_SECONDS,
   GAME_WIN_POINTS,
   MIN_POINTS_TO_SPEND,
   POINT_VALUE_KURUS,
   maskName,
   pointsToKurus,
+  type GameMoveRequest,
   type GameStateDto,
+  type GameType,
   type ReviewDto,
   type ReviewInput,
   type WalletDto,
 } from '@uff/shared';
-import { createHash } from 'node:crypto';
+import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { GAME_WORDS, normalizeGuess, scramble } from './words.js';
+import {
+  applyMove,
+  gameView,
+  GameMoveError,
+  newGame,
+  randomGameType,
+  timeLimit,
+  type GameRow,
+} from './games.js';
 
-/** Oyun kimliğinden türetilen sabit rastgele sayılar (harf sırası her açılışta aynı kalsın) */
-function seeded(seed: string) {
-  let state = createHash('sha256').update(seed).digest().readUInt32LE(0) || 1;
-  return () => {
-    state ^= state << 13;
-    state ^= state >>> 17;
-    state ^= state << 5;
-    return ((state >>> 0) % 1_000_000) / 1_000_000;
-  };
-}
-
-type GameRow = {
-  id: string;
-  word: string;
-  attempts: number;
-  won: boolean | null;
-  startedAt: Date;
-  finishedAt: Date | null;
-};
-
-/** Müşteri: cüzdan, sipariş sonrası bulmaca ve değerlendirme. */
+/** Müşteri: cüzdan, sipariş sonrası oyun ve değerlendirme. */
 @Injectable()
 export class CustomerGrowthService {
   constructor(private readonly prisma: PrismaService) {}
@@ -91,40 +79,22 @@ export class CustomerGrowthService {
     return order;
   }
 
-  private gameState(game: GameRow | null, delivered: boolean): GameStateDto {
+  private view(game: GameRow | null, delivered: boolean): GameStateDto {
     if (!delivered)
       return {
         status: 'UNAVAILABLE',
-        message: 'Bulmaca siparişin teslim edilince açılır.',
+        message: 'Oyun hakkın siparişin teslim edilince açılır.',
       };
     if (!game) return { status: 'AVAILABLE' };
-    if (game.won !== null)
-      return {
-        status: game.won ? 'WON' : 'LOST',
-        answer: game.word,
-        pointsAwarded: game.won ? GAME_WIN_POINTS : 0,
-      };
-    const secondsLeft = Math.max(
-      0,
-      GAME_TIME_LIMIT_SECONDS -
-        Math.floor((Date.now() - game.startedAt.getTime()) / 1000),
-    );
-    const hint = GAME_WORDS.find((w) => w.word === game.word)?.hint;
-    return {
-      status: 'PLAYING',
-      letters: scramble(game.word, seeded(game.id)),
-      hint,
-      length: game.word.length,
-      attemptsLeft: GAME_MAX_ATTEMPTS - game.attempts,
-      secondsLeft,
-    };
+    const state = gameView(game);
+    return game.won ? { ...state, pointsAwarded: GAME_WIN_POINTS } : state;
   }
 
   /** Süresi dolan oyunu kaybedilmiş say */
   private async expireIfNeeded(game: GameRow | null): Promise<GameRow | null> {
     if (!game || game.won !== null) return game;
     const elapsed = (Date.now() - game.startedAt.getTime()) / 1000;
-    if (elapsed <= GAME_TIME_LIMIT_SECONDS + 3) return game;
+    if (elapsed <= timeLimit(game) + 3) return game;
     const { count } = await this.prisma.orderGame.updateMany({
       where: { id: game.id, won: null },
       data: { won: false, finishedAt: new Date() },
@@ -137,18 +107,38 @@ export class CustomerGrowthService {
   async game(orderId: string, userId: string): Promise<GameStateDto> {
     const order = await this.ownOrder(orderId, userId);
     const game = await this.expireIfNeeded(order.game);
-    return this.gameState(game, order.status === 'DELIVERED');
+    return this.view(game, order.status === 'DELIVERED');
   }
 
-  async startGame(orderId: string, userId: string): Promise<GameStateDto> {
+  /**
+   * Oyunu başlatır (sipariş başına 1 hak). Yeni uygulama random=true gönderir:
+   * oyun tipi rastgele seçilir (son oynadıklarından farklı olmaya çalışır).
+   * Eski uygulama yalnızca kelime bulmacasını bildiği için WORD açılır.
+   */
+  async startGame(orderId: string, userId: string, random = false): Promise<GameStateDto> {
     const order = await this.ownOrder(orderId, userId);
     if (order.status !== 'DELIVERED')
-      throw new BadRequestException('Bulmaca siparişin teslim edilince açılır.');
+      throw new BadRequestException('Oyun hakkın siparişin teslim edilince açılır.');
     if (order.game) return this.game(orderId, userId);
-    const pick = GAME_WORDS[Math.floor(Math.random() * GAME_WORDS.length)]!;
+    let type: GameType = 'WORD';
+    if (random) {
+      const recent = await this.prisma.orderGame.findMany({
+        where: { order: { customerId: userId } },
+        orderBy: { startedAt: 'desc' },
+        take: 3,
+        select: { type: true },
+      });
+      type = randomGameType(recent.map((r) => r.type));
+    }
+    const { word, data } = newGame(type);
     try {
       await this.prisma.orderGame.create({
-        data: { orderId, word: pick.word },
+        data: {
+          orderId,
+          type,
+          word,
+          data: data === null ? Prisma.DbNull : (data as Prisma.InputJsonValue),
+        },
       });
     } catch {
       // Aynı anda iki istek: ilk oluşturulan oyun geçerli
@@ -156,30 +146,36 @@ export class CustomerGrowthService {
     return this.game(orderId, userId);
   }
 
-  async guess(
-    orderId: string,
-    userId: string,
-    guess: string,
-  ): Promise<GameStateDto> {
+  /** Eski uygulama: kelime tahmini */
+  guess(orderId: string, userId: string, guess: string) {
+    return this.move(orderId, userId, { guess });
+  }
+
+  async move(orderId: string, userId: string, input: GameMoveRequest): Promise<GameStateDto> {
     const order = await this.ownOrder(orderId, userId);
     const game = await this.expireIfNeeded(order.game);
-    if (!game) throw new BadRequestException('Önce bulmacayı başlat');
-    if (game.won !== null) return this.gameState(game, true);
+    if (!game) throw new BadRequestException('Önce oyunu başlat');
+    if (game.won !== null) return this.view(game, true);
 
-    const correct = normalizeGuess(guess) === game.word;
-    const attempts = game.attempts + 1;
-    const finished = correct || attempts >= GAME_MAX_ATTEMPTS;
-
+    let result;
+    try {
+      result = applyMove(game, input);
+    } catch (e) {
+      if (e instanceof GameMoveError) throw new BadRequestException(e.message);
+      throw e;
+    }
+    const won = result.won === true;
     const ok = await this.prisma.$transaction(async (tx) => {
       const { count } = await tx.orderGame.updateMany({
         where: { id: game.id, won: null, attempts: game.attempts },
         data: {
-          attempts,
-          ...(finished ? { won: correct, finishedAt: new Date() } : {}),
+          attempts: result.attempts,
+          data: result.data === null ? Prisma.DbNull : (result.data as Prisma.InputJsonValue),
+          ...(result.won !== null ? { won: result.won, finishedAt: new Date() } : {}),
         },
       });
       if (!count) return false;
-      if (correct) {
+      if (won) {
         await tx.user.update({
           where: { id: userId },
           data: { pointsBalance: { increment: GAME_WIN_POINTS } },
@@ -195,11 +191,11 @@ export class CustomerGrowthService {
       }
       return true;
     });
-    if (!ok) throw new ConflictException('Tahminin zaten işlendi, sayfayı yenile');
+    if (!ok) throw new ConflictException('Hamlen zaten işlendi, sayfayı yenile');
     const state = await this.game(orderId, userId);
-    return correct || finished
-      ? state
-      : { ...state, message: 'Olmadı, bir daha dene!' };
+    return result.message && state.status === 'PLAYING'
+      ? { ...state, message: result.message }
+      : state;
   }
 
   async review(

@@ -92,7 +92,7 @@ export class AdminService {
     date: string,
   ): Promise<AdminPaymentsSummary> {
     const range = periodRange(period, date);
-    const [paid, refunded, awaitingCount, failed] = await Promise.all([
+    const [paid, refunded, awaitingCount, failed, walletRefunded, refundPendingCount] = await Promise.all([
       this.prisma.order.aggregate({
         where: { paidAt: { gte: range.start, lt: range.end } },
         _count: { _all: true },
@@ -122,6 +122,15 @@ export class AdminService {
           restaurant: { select: { name: true } },
         },
       }),
+      this.prisma.order.aggregate({
+        where: {
+          paymentStatus: 'WALLET_REFUNDED',
+          refundedAt: { gte: range.start, lt: range.end },
+        },
+        _count: { _all: true },
+        _sum: { total: true },
+      }),
+      this.prisma.order.count({ where: { paymentStatus: 'REFUND_PENDING' } }),
     ]);
     const cfg = this.payments.config();
     return {
@@ -132,6 +141,9 @@ export class AdminService {
       paidTotal: paid._sum.total ?? 0,
       refundedCount: refunded._count._all,
       refundedTotal: refunded._sum.total ?? 0,
+      walletRefundedCount: walletRefunded._count._all,
+      walletRefundedTotal: walletRefunded._sum.total ?? 0,
+      refundPendingCount,
       awaitingCount,
       refundFailed: failed.map((o) => ({
         orderId: o.id,

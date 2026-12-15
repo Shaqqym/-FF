@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Image, Modal, Pressable, ScrollView, Text, View } from 'react-native';
 import {
+  FREE_DELIVERY_CAMPAIGN_TITLE,
+  PACKAGE_SIZE_INFO,
   campaignLabel,
   effectiveTimes,
   formatCountdown,
@@ -139,14 +141,20 @@ export function RestaurantScreen({
             ) : null}
           </View>
 
+          {data?.originalDeliveryFee !== undefined ? (
+            <View style={[ui.card, { backgroundColor: colors.success, borderColor: colors.success, gap: 2 }]}>
+              <Text style={{ fontWeight: '900', color: '#fff', fontSize: 16 }}>🛵 {FREE_DELIVERY_CAMPAIGN_TITLE}!</Text>
+              <Text style={{ color: '#fff' }}>ÜFF kampanyası: bu restorandan siparişte teslimat ücreti yok.</Text>
+            </View>
+          ) : null}
+
           {data?.campaigns.map((c) => (
-            <View
-              key={c.id}
-              style={[ui.card, { backgroundColor: colors.brandSoft, borderColor: colors.brand, gap: 2 }]}
-            >
-              <Text style={{ fontWeight: '800', color: colors.brand }}>🏷️ {c.title}</Text>
-              <Text>{campaignLabel(c, formatTRY)}</Text>
-              <Text style={ui.muted}>Sepette kendiliğinden uygulanır.</Text>
+            <View key={c.id} style={[ui.card, { backgroundColor: colors.brand, borderColor: colors.brand, gap: 4 }]}>
+              <Text style={{ fontWeight: '900', color: '#fff', fontSize: 22 }}>
+                🏷️ {c.type === 'PERCENT' ? `%${c.value} indirim` : `${formatTRY(c.value)} indirim`}
+              </Text>
+              <Text style={{ color: '#fff', fontWeight: '700' }}>{c.title}</Text>
+              <Text style={{ color: '#f3d9dd' }}>{campaignLabel(c, formatTRY)} · Sepette seçebilirsin.</Text>
             </View>
           ))}
 
@@ -157,7 +165,11 @@ export function RestaurantScreen({
                 const inCart = cart.quantityOf(p.id);
                 const left = formatCountdown(new Date(p.availableUntil).getTime() - now);
                 return (
-                  <View key={p.id} style={[ui.card, { gap: 6, borderColor: '#f79009' }]}>
+                  <View key={p.id} style={[ui.card, { gap: 6, borderColor: '#f79009', borderWidth: 2 }]}>
+                    <Text style={{ fontWeight: '900', color: '#b54708' }}>
+                      {PACKAGE_SIZE_INFO[p.size ?? 'MEDIUM'].icon} {PACKAGE_SIZE_INFO[p.size ?? 'MEDIUM'].label} ·{' '}
+                      {PACKAGE_SIZE_INFO[p.size ?? 'MEDIUM'].portions}
+                    </Text>
                     <Text style={{ fontWeight: '700', fontSize: 16 }}>{p.title}</Text>
                     {p.description ? <Text style={ui.muted}>{p.description}</Text> : null}
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>

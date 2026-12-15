@@ -1,4 +1,6 @@
 import type {
+  ForgotPasswordResponse,
+  PlatformSettingsDto,
   AssistantRequest,
   AssistantResponse,
   AssistantStatus,
@@ -83,6 +85,11 @@ const image = (blob: Blob): RequestInit => ({
 const json = (method: string, body: unknown): RequestInit => ({ method, body: JSON.stringify(body) });
 
 export const api = {
+  settings: () => call<PlatformSettingsDto>("/settings"),
+  forgotPassword: (login: string) =>
+    call<ForgotPasswordResponse>("/auth/password/forgot", json("POST", { login, account: "restaurant" })),
+  resetPassword: (login: string, code: string, newPassword: string) =>
+    call<{ ok: true }>("/auth/password/reset", json("POST", { login, account: "restaurant", code, newPassword })),
   terms: () => call<RestaurantTerms>("/auth/restaurant/terms"),
   signup: (input: RestaurantSignupRequest) =>
     call<RestaurantAuthResponse>("/auth/restaurant/signup", json("POST", input)),

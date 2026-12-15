@@ -57,6 +57,7 @@ export function toDto(order: OrderRow): OrderDto {
     deliveredAt: order.deliveredAt?.toISOString() ?? null,
     paidAt: order.paidAt?.toISOString() ?? null,
     refundedAt: order.refundedAt?.toISOString() ?? null,
+    refundChoiceUntil: order.refundChoiceUntil?.toISOString() ?? null,
     preparingAt: order.preparingAt?.toISOString() ?? null,
     onTheWayAt: order.onTheWayAt?.toISOString() ?? null,
   };

@@ -10,6 +10,7 @@ import {
   type OpeningHours,
 } from '@uff/shared';
 import type {
+  PackageSize,
   CampaignDto,
   RatingSummary,
   SurprisePackageDto,
@@ -20,6 +21,7 @@ import type {
 import { Prisma } from '../generated/prisma/client.js';
 import { ImagesService } from '../images/images.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { SettingsService } from '../platform/settings.service.js';
 
 export const summarySelect = {
   id: true,
@@ -74,7 +76,18 @@ export class RestaurantsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly images: ImagesService,
+    private readonly settings: SettingsService,
   ) {}
+
+  /**
+   * Ücretsiz teslimat kampanyası açıksa müşteriye teslimat 0 gösterilir,
+   * restoranın kendi ücreti originalDeliveryFee'de kalır (panel bunu düzenler).
+   */
+  private async withDeliveryCampaign<T extends { deliveryFee: number }>(rows: T[]) {
+    const { freeDelivery } = await this.settings.get();
+    if (!freeDelivery) return rows;
+    return rows.map((r) => ({ ...r, deliveryFee: 0, originalDeliveryFee: r.deliveryFee }));
+  }
 
   /** Bir şehrin restoranları; açık olanlar önce. Puan, kampanya ve paket sayısıyla. */
   async list(citySlug: string): Promise<RestaurantSummary[]> {
@@ -83,6 +96,15 @@ export class RestaurantsService {
       where: { city: { slug: citySlug }, ...visibleRestaurant },
       select: {
         ...summarySelect,
+        campaigns: {
+          where: {
+            active: true,
+            OR: [{ endsAt: null }, { endsAt: { gt: now } }],
+          },
+          orderBy: { createdAt: 'desc' },
+          take: 1,
+          select: { id: true, title: true, type: true, value: true, minOrderAmount: true },
+        },
         _count: {
           select: {
             campaigns: {
@@ -104,12 +126,15 @@ export class RestaurantsService {
       orderBy: [{ isOpen: 'desc' }, { name: 'asc' }],
     });
     const ratings = await this.ratings(rows.map((r) => r.id));
-    return rows.map(({ _count, ...r }) => ({
-      ...toSummary(r),
-      rating: ratings.get(r.id) ?? null,
-      campaignCount: _count.campaigns,
-      packageCount: _count.surprisePackages,
-    }));
+    return this.withDeliveryCampaign(
+      rows.map(({ _count, campaigns, ...r }) => ({
+        ...toSummary(r),
+        rating: ratings.get(r.id) ?? null,
+        campaignCount: _count.campaigns,
+        packageCount: _count.surprisePackages,
+        topCampaign: campaigns[0] ?? null,
+      })),
+    );
   }
 
   /** Restoranların ortalama puanı (restoran puanı, 1 ondalık) */
@@ -181,8 +206,9 @@ export class RestaurantsService {
     const ratings = await this.ratings([id]);
     // Askıdaki restoran (panel bu ucu kullandığı için) kapalı görünür
     const { suspendedAt, deletedAt: _deleted, ...rest } = restaurant;
+    const [summary] = await this.withDeliveryCampaign([toSummary(rest)]);
     return {
-      ...toSummary(rest),
+      ...summary!,
       ...(suspendedAt ? { isOpen: false } : {}),
       rating: ratings.get(id) ?? null,
       campaigns: restaurant.campaigns.map(campaignToDto),
@@ -425,6 +451,7 @@ export function campaignToDto(
 
 type PackageRow = {
   id: string;
+  size: PackageSize;
   restaurantId: string;
   title: string;
   description: string | null;
@@ -449,6 +476,7 @@ export function packageToDto(
           restaurantImageUrl: p.restaurant.imageUrl,
         }
       : {}),
+    size: p.size,
     title: p.title,
     description: p.description,
     originalPrice: p.originalPrice,

@@ -37,6 +37,7 @@ export const createOrderSchema: z.ZodType<CreateOrderRequest> = z.object({
     .max(10)
     .optional(),
   usePoints: z.boolean().optional(),
+  campaignId: z.string().max(40).nullable().optional(),
   deliveryArea: z
     .string()
     .refine(isDeliveryArea, 'Teslimat mahallesi listede yok')
@@ -91,3 +92,13 @@ export const updateOrderStatusSchema: z.ZodType<UpdateOrderStatusRequest> =
     ),
     courier: courierSchema.nullish(),
   }) as z.ZodType<UpdateOrderStatusRequest>;
+
+export const refundChoiceSchema = z.object({
+  refundTo: z.enum(['CARD', 'WALLET'], { error: 'İade yöntemi seç' }),
+});
+
+/** İptal gövdesi isteğe bağlı (eski uygulama göndermez): iade kartına */
+export const cancelSchema = z
+  .object({ refundTo: z.enum(['CARD', 'WALLET']).optional() })
+  .nullish()
+  .transform((v) => ({ refundTo: v?.refundTo ?? ('CARD' as const) }));

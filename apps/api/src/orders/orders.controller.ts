@@ -14,6 +14,7 @@ import {
   isDateKey,
   trDateKey,
   type CreateOrderRequest,
+  type RefundTarget,
   type ReportPeriod,
   type UpdateOrderStatusRequest,
 } from '@uff/shared';
@@ -31,7 +32,9 @@ import {
 import { ZodValidationPipe } from '../common/zod-validation.pipe.js';
 import { RestaurantsService } from '../restaurants/restaurants.service.js';
 import {
+  cancelSchema,
   createOrderSchema,
+  refundChoiceSchema,
   updateOrderStatusSchema,
 } from './orders.schemas.js';
 import { OrdersService } from './orders.service.js';
@@ -71,8 +74,24 @@ export class OrdersController {
   @Post('orders/:id/cancel')
   @HttpCode(200)
   @UseGuards(CustomerAuthGuard)
-  cancel(@CurrentCustomer() customer: CustomerAuth, @Param('id') id: string) {
-    return this.orders.cancelByCustomer(id, customer.userId);
+  cancel(
+    @CurrentCustomer() customer: CustomerAuth,
+    @Param('id') id: string,
+    @Body(new ZodValidationPipe(cancelSchema)) body: { refundTo: RefundTarget },
+  ) {
+    return this.orders.cancelByCustomer(id, customer.userId, body.refundTo);
+  }
+
+  /** Restoran iptal ettiyse: iade kartına mı ÜFF Cüzdan'a mı */
+  @Post('orders/:id/refund-choice')
+  @HttpCode(200)
+  @UseGuards(CustomerAuthGuard)
+  refundChoice(
+    @CurrentCustomer() customer: CustomerAuth,
+    @Param('id') id: string,
+    @Body(new ZodValidationPipe(refundChoiceSchema)) body: { refundTo: RefundTarget },
+  ) {
+    return this.orders.chooseRefund(id, customer.userId, body.refundTo);
   }
 
   @Get('orders/:id')

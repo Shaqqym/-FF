@@ -161,16 +161,16 @@ export const LEGAL_PAGES: LegalPage[] = [
       {
         heading: 'Siparişi iptal etme',
         body:
-          'Siparişiniz restoran tarafından onaylanana kadar (“Onay bekliyor” durumunda) “Siparişlerim” ' +
-          'ekranından ücretsiz olarak iptal edebilirsiniz. Restoran siparişi onayladıktan sonra yemek ' +
-          'hazırlanmaya başladığı için iptal yalnızca restoranın kabulüyle mümkündür; bunun için ' +
-          'sipariş ekranındaki “Restoranı ara” butonunu kullanın.',
+          'Siparişinizi verdikten sonraki ilk 3 dakika içinde (online ödemede ödemenin alındığı andan ' +
+          'itibaren), kurye yola çıkmadıysa sipariş ekranından ücretsiz olarak iptal edebilirsiniz. ' +
+          '3 dakika geçtikten sonra yemek hazırlanmaya başladığı için iptal yalnızca restoranın ' +
+          'kabulüyle mümkündür; bunun için sipariş ekranındaki “Restoranı ara” butonunu kullanın.',
       },
       {
         heading: 'Restoranın iptal etmesi',
         body:
           'Restoran siparişi kabul edemezse (ürün tükenmesi, yoğunluk, teslimat bölgesi dışı vb.) sipariş ' +
-          'iptal edilir ve size bildirim gösterilir. Online ödenmiş siparişlerde ödeme tutarının tamamı iade edilir.',
+          'iptal edilir ve size bildirim gönderilir. Online ödenmiş siparişlerde ödeme tutarının tamamı iade edilir.',
       },
       {
         heading: 'Cayma hakkı',
@@ -188,10 +188,11 @@ export const LEGAL_PAGES: LegalPage[] = [
       {
         heading: 'İade nasıl yapılır?',
         body:
-          'Online kartla ödenen siparişlerde iade, ödemenin yapıldığı karta yapılır. İade tutarının ' +
-          'hesabınıza yansıma süresi bankanıza bağlı olarak 2-10 iş günüdür. Kapıda nakit ödenen ' +
-          'siparişlerde iade, restoran tarafından nakit veya banka havalesiyle yapılır. ÜFF puanıyla ' +
-          'ödenen kısım cüzdanınıza puan olarak geri yüklenir.',
+          'Online kartla ödenen siparişlerde iadeyi ödemenin yapıldığı karta ya da, tercih ederseniz, ' +
+          'ÜFF Cüzdan’a ÜFFpara olarak (1 ÜFFpara = 1 TL, hemen) alabilirsiniz. Tercih 12 saat içinde ' +
+          'yapılmazsa iade karta yapılır. Karta iade tutarının hesabınıza yansıma süresi bankanıza ' +
+          'bağlı olarak 2-10 iş günüdür. Kapıda nakit ödenen siparişlerde iade, restoran tarafından ' +
+          'nakit veya banka havalesiyle yapılır. ÜFFpara ile ödenen kısım cüzdanınıza geri yüklenir.',
       },
     ],
   },

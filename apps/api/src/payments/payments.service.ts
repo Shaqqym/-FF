@@ -9,7 +9,9 @@ import {
   type OnModuleInit,
 } from '@nestjs/common';
 import {
+  kurusToPoints,
   ONLINE_PAYMENT_TIMEOUT_MINUTES,
+  REFUND_CHOICE_HOURS,
   type OrderDto,
   type PaymentConfigDto,
   type StartPaymentResponse,
@@ -285,7 +287,11 @@ export class PaymentsService implements OnModuleInit, OnModuleDestroy {
       select: { paymentStatus: true, paymentId: true, total: true, status: true },
     });
     if (!order) throw new NotFoundException('Sipariş bulunamadı');
-    if (order.paymentStatus !== 'PAID' && order.paymentStatus !== 'REFUND_FAILED')
+    if (
+      order.paymentStatus !== 'PAID' &&
+      order.paymentStatus !== 'REFUND_FAILED' &&
+      order.paymentStatus !== 'REFUND_PENDING'
+    )
       return this.reload(orderId);
     if (order.status !== 'CANCELLED' && order.status !== 'REJECTED')
       throw new BadRequestException('Yalnızca iptal edilen ya da reddedilen sipariş iade edilir');
@@ -304,7 +310,12 @@ export class PaymentsService implements OnModuleInit, OnModuleDestroy {
       });
       await this.prisma.order.update({
         where: { id: orderId },
-        data: { paymentStatus: 'REFUNDED', refundedAt: new Date(), paymentError: null },
+        data: {
+          paymentStatus: 'REFUNDED',
+          refundedAt: new Date(),
+          paymentError: null,
+          refundChoiceUntil: null,
+        },
       });
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
@@ -317,11 +328,78 @@ export class PaymentsService implements OnModuleInit, OnModuleDestroy {
     return this.reload(orderId);
   }
 
-  /** Her dakika: süresi dolan ödemeleri kapatır, başarısız iadeleri dener. */
+  /**
+   * Restoran ödenmiş siparişi iptal etti/reddetti: müşteriye iadeyi kartına mı
+   * ÜFF Cüzdan'a mı istediği sorulur. REFUND_CHOICE_HOURS içinde seçmezse
+   * zamanlayıcı kartına iade eder.
+   */
+  async askRefundChoice(orderId: string): Promise<OrderDto> {
+    await this.prisma.order.updateMany({
+      where: { id: orderId, paymentStatus: 'PAID', status: { in: ['CANCELLED', 'REJECTED'] } },
+      data: {
+        paymentStatus: 'REFUND_PENDING',
+        refundChoiceUntil: new Date(Date.now() + REFUND_CHOICE_HOURS * 60 * 60_000),
+      },
+    });
+    return this.reload(orderId);
+  }
+
+  /**
+   * İadeyi karta değil ÜFF Cüzdan'a yapar: ödenen tutar kadar ÜFFpara
+   * (1 ÜFFpara = POINT_VALUE_KURUS). Para ÜFF hesabında kalır, karta iade yapılmaz.
+   */
+  async refundToWallet(orderId: string, customerId: string): Promise<OrderDto> {
+    const done = await this.prisma.$transaction(async (tx) => {
+      const order = await tx.order.findUnique({
+        where: { id: orderId },
+        select: { total: true, customerId: true },
+      });
+      if (!order || order.customerId !== customerId) return false;
+      const { count } = await tx.order.updateMany({
+        where: {
+          id: orderId,
+          paymentStatus: { in: ['PAID', 'REFUND_PENDING'] },
+          status: { in: ['CANCELLED', 'REJECTED'] },
+        },
+        data: {
+          paymentStatus: 'WALLET_REFUNDED',
+          refundedAt: new Date(),
+          refundChoiceUntil: null,
+          paymentError: null,
+        },
+      });
+      if (!count) return false;
+      const points = kurusToPoints(order.total);
+      await tx.user.update({
+        where: { id: customerId },
+        data: { pointsBalance: { increment: points } },
+      });
+      await tx.pointTransaction.create({
+        data: { userId: customerId, amount: points, reason: 'REFUND_TO_WALLET', orderId },
+      });
+      return true;
+    });
+    if (!done) {
+      const current = await this.reload(orderId);
+      if (current.paymentStatus === 'WALLET_REFUNDED' || current.paymentStatus === 'REFUNDED')
+        return current;
+      throw new BadRequestException('Bu siparişin iadesi cüzdana aktarılamadı');
+    }
+    this.logger.log(`İade cüzdana aktarıldı: sipariş ${orderId}`);
+    return this.reload(orderId);
+  }
+
+  /** Her dakika: süresi dolan ödemeleri kapatır, iade tercihi yapılmayanları karta iade eder. */
   async tick() {
     if (this.running || !this.provider.configured) return;
     this.running = true;
     try {
+      const pending = await this.prisma.order.findMany({
+        where: { paymentStatus: 'REFUND_PENDING', refundChoiceUntil: { lt: new Date() } },
+        select: { id: true },
+        take: 20,
+      });
+      for (const o of pending) await this.refund(o.id);
       const cutoff = new Date(Date.now() - ONLINE_PAYMENT_TIMEOUT_MINUTES * 60_000);
       const stale = await this.prisma.order.findMany({
         where: { paymentStatus: 'AWAITING', createdAt: { lt: cutoff } },

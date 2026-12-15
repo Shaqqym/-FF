@@ -8,6 +8,7 @@ import { RestaurantsModule } from './restaurants/restaurants.module.js';
 import { ImagesModule } from './images/images.module.js';
 import { HealthModule } from './health/health.module.js';
 import { PaymentsModule } from './payments/payments.module.js';
+import { PlatformModule } from './platform/platform.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { RealtimeModule } from './realtime/realtime.module.js';
 
@@ -16,6 +17,7 @@ import { RealtimeModule } from './realtime/realtime.module.js';
     ConfigModule.forRoot({ isGlobal: true }),
     PrismaModule,
     AuthModule,
+    PlatformModule,
     HealthModule,
     RealtimeModule,
     PaymentsModule,

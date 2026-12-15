@@ -1,4 +1,5 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { formatTRY, PACKAGE_SIZE_INFO } from '@uff/shared';
 import type {
   CampaignDto,
   CampaignInput,
@@ -8,6 +9,8 @@ import type {
   SurprisePackageInput,
 } from '@uff/shared';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { PushService } from '../platform/push.service.js';
+import { SettingsService } from '../platform/settings.service.js';
 import {
   campaignToDto,
   packageToDto,
@@ -27,9 +30,18 @@ const livePackage = (now: Date) => ({
 });
 
 /** Yorumlar, kampanyalar ve sürpriz paketler (panel + müşteri listeleri). */
+/** Aynı restoranın paket bildirimleri arasında en az bu kadar süre (spam olmasın) */
+const PACKAGE_PUSH_COOLDOWN_MS = 30 * 60_000;
+
 @Injectable()
 export class RestaurantGrowthService {
-  constructor(private readonly prisma: PrismaService) {}
+  private readonly lastPackagePush = new Map<string, number>();
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly settings: SettingsService,
+    private readonly push: PushService,
+  ) {}
 
   // --- Yorumlar ---
 
@@ -216,9 +228,17 @@ export class RestaurantGrowthService {
     restaurantId: string,
     input: SurprisePackageInput,
   ): Promise<SurprisePackageDto> {
+    const { packageMaxPrices } = await this.settings.get();
+    const max = packageMaxPrices[input.size];
+    const info = PACKAGE_SIZE_INFO[input.size];
+    if (input.price > max)
+      throw new BadRequestException(
+        `${info.label} (${info.portions}) en fazla ${formatTRY(max)} olabilir`,
+      );
     const row = await this.prisma.surprisePackage.create({
       data: {
         restaurantId,
+        size: input.size,
         title: input.title,
         description: input.description ?? null,
         originalPrice: input.originalPrice,
@@ -227,7 +247,23 @@ export class RestaurantGrowthService {
         remaining: input.quantity,
         availableUntil: new Date(Date.now() + input.durationMinutes * 60_000),
       },
+      include: {
+        restaurant: { select: { name: true, imageUrl: true, isOpen: true, suspendedAt: true, deletedAt: true } },
+      },
     });
+    const r = row.restaurant;
+    const last = this.lastPackagePush.get(restaurantId) ?? 0;
+    // Bütün müşterilere bildirim (restoran açık ve görünürse; 30 dk'da bir)
+    if (r.isOpen && !r.suspendedAt && !r.deletedAt && Date.now() - last > PACKAGE_PUSH_COOLDOWN_MS) {
+      this.lastPackagePush.set(restaurantId, Date.now());
+      this.push.fire(
+        this.push.toAllCustomers({
+          title: `🎁 ${r.name} sürpriz paket açtı!`,
+          body: `${info.label} (${info.portions}) ${formatTRY(row.originalPrice)} yerine ${formatTRY(row.price)}. Son ${row.quantity} adet, kaçırma!`,
+          data: { type: 'package', restaurantId },
+        }),
+      );
+    }
     return packageToDto(row);
   }
 

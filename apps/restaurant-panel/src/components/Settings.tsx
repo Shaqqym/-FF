@@ -20,7 +20,8 @@ export function Settings() {
     etaMinutes: String(restaurant.etaMinutes),
     prepMinutes: String(restaurant.prepMinutes),
     minOrderAmount: kurusToInput(restaurant.minOrderAmount),
-    deliveryFee: kurusToInput(restaurant.deliveryFee),
+    // Ücretsiz teslimat kampanyasında müşteriye 0 gösterilir; restoranın kendi ücreti originalDeliveryFee
+    deliveryFee: kurusToInput(restaurant.originalDeliveryFee ?? restaurant.deliveryFee),
   }));
   const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null);
   const [saving, setSaving] = useState(false);
@@ -158,6 +159,12 @@ export function Settings() {
           Teslimat ücreti (TL)
           <input {...field("deliveryFee")} inputMode="decimal" />
         </label>
+        {restaurant.originalDeliveryFee !== undefined ? (
+          <p className="muted small wide">
+            🛵 Şu an ÜFF&apos;nin &quot;Teslimat ücretsiz&quot; kampanyası açık: müşteriden teslimat ücreti alınmıyor,
+            siparişlerde teslimat 0 TL görünür. Kampanya bitince buraya yazdığınız ücret geçerli olur.
+          </p>
+        ) : null}
 
         <div className="form-actions wide">
           {status ? <span className={status.ok ? "success" : "error"}>{status.text}</span> : null}

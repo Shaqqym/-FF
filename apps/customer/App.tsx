@@ -16,7 +16,9 @@ import { Loading, TabBar, type Tab } from './src/components';
 import { AccountScreen } from './src/screens/AccountScreen';
 import { DealsScreen } from './src/screens/DealsScreen';
 import { WalletScreen } from './src/screens/WalletScreen';
-import { CheckoutScreen } from './src/screens/CheckoutScreen';
+import { CartScreen, PaymentScreen, type CheckoutDraft } from './src/screens/CheckoutScreen';
+import { HelpCenterScreen } from './src/screens/HelpCenterScreen';
+import { registerForPush, useNotificationTaps } from './src/push';
 import { OrdersScreen } from './src/screens/OrdersScreen';
 import { OrderTrackingScreen } from './src/screens/OrderTrackingScreen';
 import { RestaurantListScreen } from './src/screens/RestaurantListScreen';
@@ -29,6 +31,8 @@ import { colors } from './src/theme';
 type Route =
   | { name: 'restaurant'; restaurant: RestaurantSummary }
   | { name: 'checkout' }
+  | { name: 'payment'; draft: CheckoutDraft }
+  | { name: 'help'; orderId?: string }
   | { name: 'order'; orderId: string };
 
 export default function App() {
@@ -102,6 +106,24 @@ function Main() {
     reloadOrders();
   }, [session.ready, reloadOrders]);
 
+  // Girişli müşteri bildirim alsın (sipariş yolda/teslim, sürpriz paketler)
+  useEffect(() => {
+    if (customerId) void registerForPush();
+  }, [customerId]);
+
+  // Bildirime dokununca ilgili ekran açılır
+  useNotificationTaps((data) => {
+    if (data.type === 'order') setStack([{ name: 'order', orderId: data.orderId }]);
+    else if (data.type === 'support') setStack([{ name: 'help' }]);
+    else if (data.type === 'package')
+      void api
+        .restaurant(data.restaurantId)
+        .then(({ categories: _c, campaigns: _k, surprisePackages: _p, ...summary }) =>
+          setStack([{ name: 'restaurant', restaurant: summary }]),
+        )
+        .catch(() => setTab('deals'));
+  });
+
   // Sekmeye dönünce tazele (ör. siparişin durumu değişmiş olabilir)
   useEffect(() => {
     if (session.ready && !route && (tab === 'orders' || tab === 'home')) reloadOrders();
@@ -153,8 +175,11 @@ function Main() {
         onCheckout={() => push({ name: 'checkout' })}
       />
     ) : route.name === 'checkout' ? (
-      <CheckoutScreen
+      <CartScreen cart={cart} onBack={back} onContinue={(draft) => push({ name: 'payment', draft })} />
+    ) : route.name === 'payment' ? (
+      <PaymentScreen
         cart={cart}
+        draft={route.draft}
         onBack={back}
         onPlaced={(order) => {
           cart.clear();
@@ -165,12 +190,15 @@ function Main() {
           setStack([{ name: 'order', orderId: order.id }]);
         }}
       />
+    ) : route.name === 'help' ? (
+      <HelpCenterScreen onBack={back} orders={orders ?? []} orderId={route.orderId} />
     ) : (
       <OrderTrackingScreen
         orderId={route.orderId}
         onBack={back}
         onReorder={reorder}
         onChanged={reloadOrders}
+        onHelp={(orderId) => push({ name: 'help', orderId })}
       />
     );
   }
@@ -206,7 +234,7 @@ function Main() {
             onOpen={(orderId) => push({ name: 'order', orderId })}
           />
         ) : (
-          <AccountScreen />
+          <AccountScreen onHelp={() => push({ name: 'help' })} />
         )}
       </View>
       <TabBar tab={tab} onChange={setTab} badge={activeOrders.length} />

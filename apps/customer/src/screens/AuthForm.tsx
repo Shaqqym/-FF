@@ -13,7 +13,7 @@ import { CheckRow, KvkkModal } from './Kvkk';
  */
 export function AuthForm({ intro, onDone }: { intro?: string; onDone?: () => void }) {
   const session = useSession();
-  const [mode, setMode] = useState<'login' | 'signup'>('login');
+  const [mode, setMode] = useState<'login' | 'signup' | 'forgot'>('login');
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
@@ -53,6 +53,18 @@ export function AuthForm({ intro, onDone }: { intro?: string; onDone?: () => voi
       setBusy(false);
     }
   }
+
+  if (mode === 'forgot')
+    return (
+      <ForgotPassword
+        initialPhone={phone}
+        onCancel={() => setMode('login')}
+        onDone={async (p, newPassword) => {
+          await session.signIn(await api.login({ phone: p, password: newPassword }));
+          onDone?.();
+        }}
+      />
+    );
 
   return (
     <View style={{ gap: 10 }}>
@@ -105,6 +117,15 @@ export function AuthForm({ intro, onDone }: { intro?: string; onDone?: () => voi
         onPress={() => void submit()}
         loading={busy}
       />
+      {mode === 'login' ? (
+        <LinkButton
+          label="Şifremi unuttum"
+          onPress={() => {
+            setError(null);
+            setMode('forgot');
+          }}
+        />
+      ) : null}
       <LinkButton
         label={mode === 'login' ? 'Hesabın yok mu? Kayıt ol' : 'Zaten hesabın var mı? Giriş yap'}
         onPress={() => {
@@ -117,6 +138,102 @@ export function AuthForm({ intro, onDone }: { intro?: string; onDone?: () => voi
           Daha önce bu numarayla sipariş verdiysen eski siparişlerin de hesabında görünür.
         </Text>
       ) : null}
+    </View>
+  );
+}
+
+/** Şifremi unuttum: telefona (ya da ÜFF ekibinden) gelen 6 haneli kodla yeni şifre */
+function ForgotPassword({
+  initialPhone,
+  onCancel,
+  onDone,
+}: {
+  initialPhone: string;
+  onCancel: () => void;
+  onDone: (phone: string, newPassword: string) => Promise<void>;
+}) {
+  const [phone, setPhone] = useState(initialPhone);
+  const [step, setStep] = useState<'phone' | 'code'>('phone');
+  const [info, setInfo] = useState<string | null>(null);
+  const [code, setCode] = useState('');
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function request() {
+    setError(null);
+    const p = normalizeTrPhone(phone);
+    if (!p) return setError('Cep telefonu 05XX XXX XX XX biçiminde olmalı');
+    setBusy(true);
+    try {
+      const res = await api.forgotPassword({ login: p, account: 'customer' });
+      setInfo(`${res.message} Kod ${res.expiresInMinutes} dakika geçerli.`);
+      setStep('code');
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function reset() {
+    setError(null);
+    const p = normalizeTrPhone(phone)!;
+    if (!/^\d{6}$/.test(code.trim())) return setError('6 haneli kodu yaz');
+    if (password.length < PASSWORD_MIN_LENGTH) return setError(`Yeni şifre en az ${PASSWORD_MIN_LENGTH} karakter olmalı`);
+    setBusy(true);
+    try {
+      await api.resetPassword({ login: p, account: 'customer', code: code.trim(), newPassword: password });
+      await onDone(p, password);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <View style={{ gap: 10 }}>
+      <Text style={ui.title}>Şifremi unuttum</Text>
+      {step === 'phone' ? (
+        <>
+          <Text style={ui.muted}>Hesabına kayıtlı cep telefonunu yaz, sana 6 haneli bir kod gönderelim.</Text>
+          <TextInput
+            style={ui.input}
+            placeholder="Cep telefonu (05XX XXX XX XX)"
+            value={phone}
+            onChangeText={setPhone}
+            keyboardType="phone-pad"
+            autoComplete="tel"
+          />
+          {error ? <Text style={ui.error}>{error}</Text> : null}
+          <Button label="Kod gönder" loading={busy} onPress={() => void request()} />
+        </>
+      ) : (
+        <>
+          {info ? <Text style={[ui.card, { backgroundColor: colors.brandSoft }]}>{info}</Text> : null}
+          <TextInput
+            style={[ui.input, { letterSpacing: 6, fontWeight: '700', textAlign: 'center' }]}
+            placeholder="6 haneli kod"
+            value={code}
+            onChangeText={(t) => setCode(t.replace(/\D/g, '').slice(0, 6))}
+            keyboardType="number-pad"
+            autoComplete="one-time-code"
+          />
+          <TextInput
+            style={ui.input}
+            placeholder={`Yeni şifre (en az ${PASSWORD_MIN_LENGTH} karakter)`}
+            value={password}
+            onChangeText={setPassword}
+            secureTextEntry
+            autoComplete="new-password"
+          />
+          {error ? <Text style={ui.error}>{error}</Text> : null}
+          <Button label="Şifremi değiştir ve giriş yap" loading={busy} onPress={() => void reset()} />
+          <LinkButton label="Kodu tekrar iste" onPress={() => setStep('phone')} />
+        </>
+      )}
+      <LinkButton label="Girişe dön" onPress={onCancel} />
     </View>
   );
 }

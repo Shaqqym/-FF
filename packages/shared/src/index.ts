@@ -10,3 +10,5 @@ export * from './service.js';
 export * from './kvkk.js';
 export * from './admin.js';
 export * from './legal.js';
+export * from './games.js';
+export * from './platform.js';
