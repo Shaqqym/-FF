@@ -2,7 +2,12 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { PASSWORD_MIN_LENGTH, type RestaurantAuthResponse, type RestaurantTerms } from "@uff/shared";
+import {
+  PASSWORD_MIN_LENGTH,
+  type RestaurantAuthResponse,
+  type RestaurantSessionDto,
+  type RestaurantTerms,
+} from "@uff/shared";
 import { api } from "@/lib/api";
 import { BRAND } from "@/lib/format";
 
@@ -199,7 +204,22 @@ const EMPTY = {
   cuisines: "",
 };
 
-export function SignupForm({ onAuthed, onLogin }: { onAuthed: (r: RestaurantAuthResponse) => void; onLogin: () => void }) {
+/**
+ * Restoran kaydı. `onAdded` verilirse giriş yapmış hesaba yeni restoran ekler
+ * (yetkili bilgileri ve şifre sorulmaz).
+ */
+export function SignupForm({
+  onAuthed,
+  onLogin,
+  onAdded,
+  onCancel,
+}: {
+  onAuthed?: (r: RestaurantAuthResponse) => void;
+  onLogin?: () => void;
+  onAdded?: (s: RestaurantSessionDto) => void;
+  onCancel?: () => void;
+}) {
+  const adding = !!onAdded;
   const [form, setForm] = useState(EMPTY);
   const [terms, setTerms] = useState<RestaurantTerms | null>(null);
   const [termsError, setTermsError] = useState<string | null>(null);
@@ -219,29 +239,36 @@ export function SignupForm({ onAuthed, onLogin }: { onAuthed: (r: RestaurantAuth
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!terms) return;
-    if (form.password.length < PASSWORD_MIN_LENGTH) return setError(`Şifre en az ${PASSWORD_MIN_LENGTH} karakter olmalı`);
-    if (form.password !== form.password2) return setError("Şifreler aynı değil");
+    if (!adding) {
+      if (form.password.length < PASSWORD_MIN_LENGTH) return setError(`Şifre en az ${PASSWORD_MIN_LENGTH} karakter olmalı`);
+      if (form.password !== form.password2) return setError("Şifreler aynı değil");
+    }
     if (!accepted) return setError("Devam etmek için komisyon ve şartları kabul etmelisiniz");
     setBusy(true);
     setError(null);
+    const restaurant = {
+      restaurantName: form.restaurantName,
+      address: form.address,
+      restaurantPhone: form.restaurantPhone || null,
+      cuisines: form.cuisines
+        .split(",")
+        .map((c) => c.trim())
+        .filter(Boolean),
+      acceptTerms: accepted,
+      termsVersion: terms.version,
+    };
     try {
-      onAuthed(
-        await api.signup({
-          ownerName: form.ownerName,
-          ownerPhone: form.ownerPhone,
-          email: form.email,
-          password: form.password,
-          restaurantName: form.restaurantName,
-          address: form.address,
-          restaurantPhone: form.restaurantPhone || null,
-          cuisines: form.cuisines
-            .split(",")
-            .map((c) => c.trim())
-            .filter(Boolean),
-          acceptTerms: accepted,
-          termsVersion: terms.version,
-        }),
-      );
+      if (onAdded) onAdded(await api.addRestaurant(restaurant));
+      else
+        onAuthed?.(
+          await api.signup({
+            ownerName: form.ownerName,
+            ownerPhone: form.ownerPhone,
+            email: form.email,
+            password: form.password,
+            ...restaurant,
+          }),
+        );
     } catch (err) {
       setError((err as Error).message);
       setBusy(false);
@@ -252,8 +279,13 @@ export function SignupForm({ onAuthed, onLogin }: { onAuthed: (r: RestaurantAuth
 
   return (
     <form className="auth-signup" onSubmit={submit}>
+      {adding ? null : (
       <section className="card settings-form two">
         <h2>Yetkili bilgileri</h2>
+        <p className="muted small wide">
+          Birden fazla restoranın mı var? Her restoranı aynı e-posta, telefon ve şifreyle kaydedebilirsin; hepsi tek
+          hesapta toplanır ve panelden restoranlar arasında geçiş yaparsın.
+        </p>
         <label>
           Ad soyad
           <input {...field("ownerName")} autoComplete="name" required />
@@ -275,6 +307,7 @@ export function SignupForm({ onAuthed, onLogin }: { onAuthed: (r: RestaurantAuth
           <input {...field("password2")} type="password" autoComplete="new-password" required />
         </label>
       </section>
+      )}
 
       <section className="card settings-form two">
         <h2>Restoran bilgileri</h2>
@@ -328,11 +361,17 @@ export function SignupForm({ onAuthed, onLogin }: { onAuthed: (r: RestaurantAuth
 
       {error ? <p className="error banner">{error}</p> : null}
       <div className="form-actions">
-        <button type="button" className="link" onClick={onLogin}>
-          Zaten hesabım var
-        </button>
+        {adding ? (
+          <button type="button" className="link" onClick={onCancel}>
+            Vazgeç
+          </button>
+        ) : (
+          <button type="button" className="link" onClick={onLogin}>
+            Zaten hesabım var
+          </button>
+        )}
         <button className="primary" disabled={busy || !terms || !accepted}>
-          {busy ? "Kaydediliyor…" : "Kaydı tamamla"}
+          {busy ? "Kaydediliyor…" : adding ? "Restoranı ekle" : "Kaydı tamamla"}
         </button>
       </div>
       <p className="muted small">

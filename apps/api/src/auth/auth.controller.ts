@@ -8,11 +8,17 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import type {
+  AddRestaurantRequest,
   RestaurantLoginRequest,
   RestaurantSignupRequest,
 } from '@uff/shared';
 import { ZodValidationPipe } from '../common/zod-validation.pipe.js';
-import { loginSchema, signupSchema } from './auth.schemas.js';
+import {
+  addRestaurantSchema,
+  loginSchema,
+  signupSchema,
+  switchRestaurantSchema,
+} from './auth.schemas.js';
 import { AuthService, type RestaurantAuth } from './auth.service.js';
 import {
   bearerToken,
@@ -50,7 +56,30 @@ export class AuthController {
   @Get('me')
   @UseGuards(RestaurantAuthGuard)
   me(@CurrentRestaurant() auth: RestaurantAuth) {
-    return this.auth.session(auth.userId);
+    return this.auth.session(auth.userId, auth.restaurantId);
+  }
+
+  /** Aynı hesaba (aynı e-posta/telefon) yeni restoran ekler ve ona geçer */
+  @Post('restaurants')
+  @UseGuards(RestaurantAuthGuard)
+  addRestaurant(
+    @CurrentRestaurant() auth: RestaurantAuth,
+    @Body(new ZodValidationPipe(addRestaurantSchema))
+    body: AddRestaurantRequest,
+  ) {
+    return this.auth.addRestaurant(auth, body);
+  }
+
+  /** Paneldeki açık restoranı değiştirir */
+  @Post('switch')
+  @HttpCode(200)
+  @UseGuards(RestaurantAuthGuard)
+  switchRestaurant(
+    @CurrentRestaurant() auth: RestaurantAuth,
+    @Body(new ZodValidationPipe(switchRestaurantSchema))
+    body: { restaurantId: string },
+  ) {
+    return this.auth.switchRestaurant(auth, body.restaurantId);
   }
 
   @Post('logout')

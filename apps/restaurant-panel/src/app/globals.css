@@ -1815,3 +1815,23 @@ button.danger {
 .paid-tag {
   color: #1a7f37;
 }
+
+/* --- Restoran değiştirici (aynı hesapta birden fazla restoran) --- */
+.sidebar .switcher {
+  display: grid;
+  gap: 4px;
+  color: #a8a29e;
+}
+
+.sidebar .switcher select {
+  font-weight: 700;
+  width: 100%;
+}
+
+.sidebar .add-restaurant {
+  color: #a8a29e;
+  font-size: 0.85rem;
+  font-weight: 500;
+  justify-self: start;
+  margin-top: 4px;
+}
