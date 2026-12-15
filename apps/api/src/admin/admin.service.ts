@@ -45,6 +45,7 @@ const restaurantSelect = {
   suspendReason: true,
   deletedAt: true,
   city: { select: { name: true } },
+  owner: { select: { name: true, phone: true, email: true } },
   staff: {
     where: { role: 'RESTAURANT_OWNER' },
     select: { name: true, phone: true, email: true },
@@ -92,7 +93,14 @@ export class AdminService {
     date: string,
   ): Promise<AdminPaymentsSummary> {
     const range = periodRange(period, date);
-    const [paid, refunded, awaitingCount, failed, walletRefunded, refundPendingCount] = await Promise.all([
+    const [
+      paid,
+      refunded,
+      awaitingCount,
+      failed,
+      walletRefunded,
+      refundPendingCount,
+    ] = await Promise.all([
       this.prisma.order.aggregate({
         where: { paidAt: { gte: range.start, lt: range.end } },
         _count: { _all: true },
@@ -159,11 +167,16 @@ export class AdminService {
   }
 
   /** Başarısız iadeyi tekrar dener */
-  async retryRefund(orderId: string): Promise<{ ok: boolean; message: string }> {
+  async retryRefund(
+    orderId: string,
+  ): Promise<{ ok: boolean; message: string }> {
     const order = await this.payments.refund(orderId);
     return order.paymentStatus === 'REFUNDED'
       ? { ok: true, message: `#${order.code} iade edildi` }
-      : { ok: false, message: `#${order.code} iade edilemedi, iyzico panelinden kontrol edin` };
+      : {
+          ok: false,
+          message: `#${order.code} iade edilemedi, iyzico panelinden kontrol edin`,
+        };
   }
 
   async restaurant(
@@ -398,7 +411,7 @@ export class AdminService {
 
     const allRows: AdminRestaurantRow[] = restaurants.map((r) => {
       const hours = hoursOf(r.openingHours);
-      const owner = r.staff[0];
+      const owner = r.owner ?? r.staff[0];
       const rating = ratings.find((x) => x.restaurantId === r.id);
       const last = lastOrders.find((x) => x.restaurantId === r.id)?._max
         .createdAt;

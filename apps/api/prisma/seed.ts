@@ -276,7 +276,7 @@ async function main() {
       passwordHash,
       restaurantId: restaurant.id,
     };
-    await prisma.user.upsert({
+    const ownerUser = await prisma.user.upsert({
       where: { email: `${r.slug}@ornek.uff` },
       create: {
         ...owner,
@@ -284,6 +284,11 @@ async function main() {
         phone: `0555000${String(ri + 1).padStart(4, '0')}`,
       },
       update: owner,
+      select: { id: true },
+    });
+    await prisma.restaurant.update({
+      where: { id: restaurant.id },
+      data: { ownerId: ownerUser.id },
     });
 
     // Örnek görseller (kapak + ürünler, menü kurulduktan sonra)

@@ -9,6 +9,7 @@ export const orderInclude = {
       address: true,
       phone: true,
       // Restoran telefonu girilmemişse müşteri yetkilinin cep telefonunu arar
+      owner: { select: { phone: true } },
       staff: {
         where: { role: 'RESTAURANT_OWNER' },
         select: { phone: true },
@@ -42,14 +43,14 @@ export function toDto(order: OrderRow): OrderDto {
     paymentId: _pid,
     paymentError: _pe,
     review,
-    restaurant: { staff, ...restaurant },
+    restaurant: { owner, staff, ...restaurant },
     ...rest
   } = order;
   return {
     ...rest,
     restaurant: {
       ...restaurant,
-      phone: restaurant.phone ?? staff[0]?.phone ?? null,
+      phone: restaurant.phone ?? owner?.phone ?? staff[0]?.phone ?? null,
     },
     reviewed: !!review,
     createdAt: order.createdAt.toISOString(),

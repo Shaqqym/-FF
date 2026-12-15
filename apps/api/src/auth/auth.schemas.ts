@@ -1,4 +1,5 @@
 import {
+  type AddRestaurantRequest,
   normalizeTrPhone,
   type CustomerLoginRequest,
   type CustomerSignupRequest,
@@ -26,31 +27,7 @@ export function normalizeAnyTrPhone(v: string): string | null {
   );
 }
 
-export const signupSchema = z.object({
-  ownerName: z
-    .string({ error: 'Ad soyad gerekli' })
-    .trim()
-    .min(3, 'Ad soyadınızı yazın')
-    .max(80),
-  ownerPhone: z
-    .string({ error: 'Cep telefonu gerekli' })
-    .transform((v, ctx) => {
-      const phone = normalizeTrPhone(v);
-      if (!phone) {
-        ctx.addIssue({
-          code: 'custom',
-          message: 'Cep telefonu 05XX XXX XX XX biçiminde olmalı',
-        });
-        return z.NEVER;
-      }
-      return phone;
-    }),
-  email: z
-    .string({ error: 'E-posta gerekli' })
-    .trim()
-    .toLowerCase()
-    .pipe(z.email('Geçerli bir e-posta adresi yazın')),
-  password,
+const newRestaurantFields = {
   restaurantName: z
     .string({ error: 'Restoran adı gerekli' })
     .trim()
@@ -85,6 +62,43 @@ export const signupSchema = z.object({
     error: 'Devam etmek için komisyon ve şartları kabul etmelisiniz',
   }),
   termsVersion: z.string({ error: 'Şartlar sürümü eksik' }).min(1),
+};
+
+/** Giriş yapmış hesaba yeni restoran ekleme */
+export const addRestaurantSchema = z.object(
+  newRestaurantFields,
+) as unknown as z.ZodType<AddRestaurantRequest>;
+
+export const switchRestaurantSchema = z.object({
+  restaurantId: z.string({ error: 'Restoran seçin' }).min(1, 'Restoran seçin'),
+});
+
+export const signupSchema = z.object({
+  ownerName: z
+    .string({ error: 'Ad soyad gerekli' })
+    .trim()
+    .min(3, 'Ad soyadınızı yazın')
+    .max(80),
+  ownerPhone: z
+    .string({ error: 'Cep telefonu gerekli' })
+    .transform((v, ctx) => {
+      const phone = normalizeTrPhone(v);
+      if (!phone) {
+        ctx.addIssue({
+          code: 'custom',
+          message: 'Cep telefonu 05XX XXX XX XX biçiminde olmalı',
+        });
+        return z.NEVER;
+      }
+      return phone;
+    }),
+  email: z
+    .string({ error: 'E-posta gerekli' })
+    .trim()
+    .toLowerCase()
+    .pipe(z.email('Geçerli bir e-posta adresi yazın')),
+  password,
+  ...newRestaurantFields,
 }) as unknown as z.ZodType<RestaurantSignupRequest>;
 
 export const loginSchema = z.object({

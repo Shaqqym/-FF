@@ -26,6 +26,12 @@ interface PanelState {
   /** Kayıtta kabul edilen komisyon yüzdesi */
   commissionPercent: number | null;
   owner: RestaurantSessionDto["owner"];
+  /** Hesabın yönettiği tüm restoranlar */
+  restaurants: RestaurantSessionDto["restaurants"];
+  /** Paneli hesabın başka bir restoranına geçirir */
+  switchRestaurant: (restaurantId: string) => Promise<void>;
+  /** Yeni restoran eklendikten sonra oturumu günceller (panel yeni restorana geçer) */
+  setAccount: (account: RestaurantSessionDto) => void;
   /** ÜFF yönetimi restoranı kapattıysa */
   suspension: RestaurantSessionDto["suspension"];
   logout: () => void;
@@ -56,10 +62,12 @@ export function usePanel(): PanelState {
 
 export function PanelProvider({
   account,
+  onAccount,
   onLogout,
   children,
 }: {
   account: RestaurantSessionDto;
+  onAccount: (account: RestaurantSessionDto) => void;
   onLogout: () => void;
   children: React.ReactNode;
 }) {
@@ -168,6 +176,18 @@ export function PanelProvider({
     [place, refresh],
   );
 
+  const switchRestaurant = useCallback(
+    async (restaurantId: string) => {
+      if (restaurantId === initial.id) return;
+      try {
+        onAccount(await api.switchRestaurant(restaurantId));
+      } catch (e) {
+        setError((e as Error).message);
+      }
+    },
+    [initial.id, onAccount],
+  );
+
   const openOrder = useCallback((order: OrderDto | null) => {
     setSelectedId(order?.id ?? null);
     setSelectedSnapshot(order);
@@ -192,6 +212,9 @@ export function PanelProvider({
         setRestaurant,
         commissionPercent: account.commissionPercent,
         owner: account.owner,
+        restaurants: account.restaurants ?? [],
+        switchRestaurant,
+        setAccount: onAccount,
         suspension,
         logout: onLogout,
         connected,

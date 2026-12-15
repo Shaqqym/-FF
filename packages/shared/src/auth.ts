@@ -1,7 +1,7 @@
 /**
  * Restoran paneli (ÜFF'LETEN) kayıt ve giriş tipleri.
  */
-import type { RestaurantSummary } from './api.js';
+import type { RestaurantSummary } from "./api.js";
 
 /** Kayıt ekranında gösterilen komisyon ve sözleşme şartları */
 export interface RestaurantTerms {
@@ -42,9 +42,35 @@ export interface RestaurantOwnerDto {
   phone: string;
 }
 
+/** Hesabın yönettiği restoranlardan biri (restoran değiştirici için) */
+export interface OwnedRestaurantDto {
+  id: string;
+  name: string;
+  address: string;
+  isOpen: boolean;
+  /** ÜFF yönetimi askıya aldıysa */
+  suspended: boolean;
+}
+
+/**
+ * Aynı hesaba (aynı e-posta/telefon) yeni restoran ekleme.
+ * Sahip bilgileri ve şifre hesaptan gelir.
+ */
+export interface AddRestaurantRequest {
+  restaurantName: string;
+  address: string;
+  restaurantPhone?: string | null;
+  cuisines?: string[];
+  acceptTerms: boolean;
+  termsVersion: string;
+}
+
 export interface RestaurantSessionDto {
   owner: RestaurantOwnerDto;
+  /** Panelde şu an açık olan restoran */
   restaurant: RestaurantSummary;
+  /** Hesabın yönettiği tüm restoranlar (en az biri: açık olan) */
+  restaurants: OwnedRestaurantDto[];
   /** Kayıtta kabul edilen komisyon yüzdesi */
   commissionPercent: number | null;
   /** ÜFF yönetimi restoranı askıya aldıysa: müşteriler göremez, sipariş gelmez */

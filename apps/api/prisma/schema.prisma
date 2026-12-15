@@ -92,8 +92,12 @@ model User {
   pushTokens     PushToken[]
   passwordResets PasswordReset[]
   supportTickets SupportTicket[]
+  // İlk restoranı (panel girişi ve eski kayıtlar için). Sahip olduğu tüm
+  // restoranlar ownedRestaurants'tadır; panel oturumu hangisinin açık
+  // olduğunu AuthSession.restaurantId'de tutar.
   restaurant     Restaurant?        @relation("RestaurantStaff", fields: [restaurantId], references: [id])
   restaurantId   String?
+  ownedRestaurants Restaurant[]     @relation("RestaurantOwner")
   // Müşterinin onayladığı KVKK aydınlatma metni sürümü ve onay anı
   kvkkVersion    String?
   kvkkAcceptedAt DateTime?
@@ -108,6 +112,10 @@ model AuthSession {
   tokenHash String   @unique
   userId    String
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  // Panel oturumunda şu an açık olan restoran (aynı hesabın birden fazla
+  // restoranı olabilir). null: kullanıcının ilk restoranı.
+  restaurantId String?
+  restaurant   Restaurant? @relation(fields: [restaurantId], references: [id], onDelete: SetNull)
   createdAt DateTime @default(now())
   expiresAt DateTime
 
@@ -166,6 +174,11 @@ model Restaurant {
   createdAt        DateTime          @default(now())
   blockedCustomers CustomerBlock[]
   staff            User[]            @relation("RestaurantStaff")
+  // Restoranın sahibi. Bir hesap aynı e-posta/telefonla birden fazla
+  // restoranı yönetebilir.
+  ownerId          String?
+  owner            User?             @relation("RestaurantOwner", fields: [ownerId], references: [id])
+  sessions         AuthSession[]
   categories       MenuCategory[]
   menuItems        MenuItem[]
   orders           Order[]
@@ -175,6 +188,7 @@ model Restaurant {
   surprisePackages SurprisePackage[]
 
   @@index([cityId])
+  @@index([ownerId])
 }
 
 /**

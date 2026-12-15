@@ -56,6 +56,7 @@ function AuthGate({ children }: { children: React.ReactNode }) {
     <PanelProvider
       key={account.restaurant.id}
       account={account}
+      onAccount={setAccount}
       onLogout={() => {
         void api.logout().catch(() => undefined).finally(session.clear);
         setAccount(null);
@@ -77,6 +78,38 @@ const NAV = [
   { href: "/asistan", label: "Yapay zeka asistanı", icon: "✨" },
   { href: "/ayarlar", label: "Ayarlar", icon: "⚙️" },
 ] as const;
+
+/** Aynı hesaptaki restoranlar arasında geçiş + yeni restoran ekleme */
+function RestaurantSwitcher() {
+  const { restaurant, restaurants, switchRestaurant } = usePanel();
+  if (restaurants.length < 2)
+    return (
+      <>
+        <strong>{restaurant.name}</strong>
+        <Link href="/restoran-ekle" className="link add-restaurant">
+          + Başka restoranını ekle
+        </Link>
+      </>
+    );
+  return (
+    <>
+      <label className="switcher">
+        <span className="small">Restoran</span>
+        <select value={restaurant.id} onChange={(e) => void switchRestaurant(e.target.value)}>
+          {restaurants.map((r) => (
+            <option key={r.id} value={r.id}>
+              {r.name}
+              {r.suspended ? " (kapatıldı)" : r.isOpen ? " · açık" : ""}
+            </option>
+          ))}
+        </select>
+      </label>
+      <Link href="/restoran-ekle" className="link add-restaurant">
+        + Yeni restoran ekle
+      </Link>
+    </>
+  );
+}
 
 function Layout({ children }: { children: React.ReactNode }) {
   const { restaurant, setRestaurant, logout, connected, active, error, setError, selected, openOrder, suspension } =
@@ -112,7 +145,7 @@ function Layout({ children }: { children: React.ReactNode }) {
           {BRAND}
         </div>
         <div className="sidebar-restaurant">
-          <strong>{restaurant.name}</strong>
+          <RestaurantSwitcher />
           <span className="muted small">
             <span className={`dot ${connected ? "on" : "off"}`} /> {connected ? "Canlı bağlantı açık" : "Bağlanıyor…"}
           </span>
