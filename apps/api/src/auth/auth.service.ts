@@ -10,6 +10,7 @@ import {
   LAUNCH_CITY,
   normalizeTrPhone,
   type AddRestaurantRequest,
+  type ChangePasswordRequest,
   type CustomerAuthResponse,
   type CustomerDto,
   type CustomerLoginRequest,
@@ -283,6 +284,38 @@ export class AuthService {
         'Bu restoran hesabı ÜFF yönetimi tarafından kapatıldı',
       );
     return this.issue(user.id, restaurantId);
+  }
+
+  /**
+   * Giriş yapmış restoran sahibi şifresini değiştirir. Mevcut şifre doğru
+   * olmalı. Bu oturum açık kalır, diğer cihazlardaki oturumlar kapanır.
+   */
+  async changePassword(
+    auth: RestaurantAuth,
+    input: ChangePasswordRequest,
+  ): Promise<{ ok: true }> {
+    const user = await this.prisma.user.findUnique({
+      where: { id: auth.userId },
+      select: { passwordHash: true },
+    });
+    if (
+      !user?.passwordHash ||
+      !(await verifyPassword(input.currentPassword, user.passwordHash))
+    )
+      throw new BadRequestException('Mevcut şifre hatalı');
+    const passwordHash = await hashPassword(input.newPassword);
+    await this.prisma.$transaction([
+      this.prisma.user.update({
+        where: { id: auth.userId },
+        data: { passwordHash },
+      }),
+      this.prisma.authSession.deleteMany({
+        where: { userId: auth.userId, id: { not: auth.sessionId } },
+      }),
+      // Bekleyen şifre sıfırlama kodları artık geçersiz
+      this.prisma.passwordReset.deleteMany({ where: { userId: auth.userId } }),
+    ]);
+    return { ok: true };
   }
 
   async logout(token: string): Promise<void> {

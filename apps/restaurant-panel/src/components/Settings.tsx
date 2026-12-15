@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import type { RestaurantSettingsInput } from "@uff/shared";
+import { PASSWORD_MIN_LENGTH, type RestaurantSettingsInput } from "@uff/shared";
 import { api } from "@/lib/api";
 import { kurusToInput, parseTL } from "@/lib/format";
 import { usePanel } from "./PanelProvider";
@@ -189,6 +189,73 @@ export function Settings() {
           Çıkış yap
         </button>
       </section>
+
+      <PasswordCard />
     </>
+  );
+}
+
+/** Şifre değiştirme: mevcut şifre + yeni şifre (iki kez) */
+function PasswordCard() {
+  const { restaurants } = usePanel();
+  const empty = { current: "", next: "", next2: "" };
+  const [form, setForm] = useState(empty);
+  const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  const field = (key: keyof typeof form) => ({
+    value: form[key],
+    onChange: (e: React.ChangeEvent<HTMLInputElement>) => setForm((f) => ({ ...f, [key]: e.target.value })),
+  });
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (form.next.length < PASSWORD_MIN_LENGTH)
+      return setStatus({ ok: false, text: `Yeni şifre en az ${PASSWORD_MIN_LENGTH} karakter olmalı` });
+    if (form.next !== form.next2) return setStatus({ ok: false, text: "Yeni şifreler aynı değil" });
+    if (form.next === form.current) return setStatus({ ok: false, text: "Yeni şifre mevcut şifreyle aynı olamaz" });
+    setSaving(true);
+    setStatus(null);
+    try {
+      await api.changePassword({ currentPassword: form.current, newPassword: form.next });
+      setForm(empty);
+      setStatus({
+        ok: true,
+        text: "Şifren değiştirildi. Bundan sonra yeni şifrenle giriş yap; diğer cihazlardaki oturumlar kapatıldı.",
+      });
+    } catch (err) {
+      setStatus({ ok: false, text: (err as Error).message });
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <form className="card settings-form two" onSubmit={submit}>
+      <h2>Şifre değiştir</h2>
+      <p className="muted small wide">
+        {restaurants.length > 1
+          ? `Şifre hesabın tüm restoranları (${restaurants.length}) için ortaktır.`
+          : "Panele girişte kullandığın şifre."}
+      </p>
+      <label className="wide">
+        Mevcut şifre
+        <input {...field("current")} type="password" autoComplete="current-password" required />
+      </label>
+      <label>
+        Yeni şifre (en az {PASSWORD_MIN_LENGTH} karakter)
+        <input {...field("next")} type="password" autoComplete="new-password" required />
+      </label>
+      <label>
+        Yeni şifre tekrar
+        <input {...field("next2")} type="password" autoComplete="new-password" required />
+      </label>
+      {status ? <p className={`wide ${status.ok ? "success" : "error"}`}>{status.text}</p> : null}
+      <div className="form-actions wide">
+        <button className="primary" disabled={saving}>
+          {saving ? "Kaydediliyor…" : "Şifreyi değiştir"}
+        </button>
+      </div>
+    </form>
   );
 }

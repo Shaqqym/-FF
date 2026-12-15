@@ -1,5 +1,6 @@
 import type {
   AddRestaurantRequest,
+  ChangePasswordRequest,
   ForgotPasswordResponse,
   PlatformSettingsDto,
   AssistantRequest,
@@ -100,6 +101,9 @@ export const api = {
   /** Aynı hesaba yeni restoran ekler ve panelde ona geçer */
   addRestaurant: (input: AddRestaurantRequest) =>
     call<RestaurantSessionDto>("/auth/restaurant/restaurants", json("POST", input)),
+  /** Şifre değiştirir; diğer cihazlardaki oturumlar kapanır */
+  changePassword: (input: ChangePasswordRequest) =>
+    call<{ ok: true }>("/auth/restaurant/password", json("POST", input)),
   /** Paneldeki açık restoranı değiştirir */
   switchRestaurant: (restaurantId: string) =>
     call<RestaurantSessionDto>("/auth/restaurant/switch", json("POST", { restaurantId })),
