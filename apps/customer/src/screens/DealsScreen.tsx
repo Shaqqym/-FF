@@ -2,6 +2,9 @@ import { useState } from 'react';
 import { Image, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 import {
   LAUNCH_CITY,
+  GAME_WIN_POINTS,
+  PACKAGE_SIZE_INFO,
+  POINTS_NAME,
   campaignLabel,
   formatCountdown,
   formatTRY,
@@ -66,8 +69,8 @@ export function DealsScreen({
       <View style={{ gap: 4 }}>
         <Text style={ui.h2}>🎁 Sürpriz paketler</Text>
         <Text style={ui.muted}>
-          Restoranların gün sonunda kalan lezzetleri, normal fiyatın çok altında. Sınırlı adet ve
-          süre!
+          Restoranların gün sonunda kalan lezzetleri, normal fiyatın çok altında. Küçük paket 1
+          porsiyon, orta paket 2-3 porsiyon, büyük paket 4+ porsiyon. Sınırlı adet ve süre!
         </Text>
       </View>
       {packages.length === 0 ? (
@@ -108,6 +111,10 @@ export function DealsScreen({
                     %{off}
                   </Text>
                 </View>
+                <Text style={{ fontWeight: '900', color: '#b54708' }}>
+                  {PACKAGE_SIZE_INFO[p.size ?? 'MEDIUM'].icon} {PACKAGE_SIZE_INFO[p.size ?? 'MEDIUM'].label} ·{' '}
+                  {PACKAGE_SIZE_INFO[p.size ?? 'MEDIUM'].portions}
+                </Text>
                 <Text style={{ fontWeight: '600' }}>{p.restaurantName}</Text>
                 {p.description ? <Text style={ui.muted}>{p.description}</Text> : null}
                 <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
@@ -137,7 +144,7 @@ export function DealsScreen({
 
       <View style={{ gap: 4, marginTop: 12 }}>
         <Text style={ui.h2}>🏷️ Kampanyalar</Text>
-        <Text style={ui.muted}>Koşul sağlanınca indirim sepette kendiliğinden düşer.</Text>
+        <Text style={ui.muted}>Kampanyanı sepette seçersin; koşulu sağlayan en iyi kampanya önceden seçili gelir.</Text>
       </View>
       {campaigns.length === 0 ? (
         <Text style={[ui.card, ui.muted]}>Şu an kampanya yok.</Text>
@@ -167,10 +174,12 @@ export function DealsScreen({
       )}
 
       <View style={[ui.card, { gap: 4, marginTop: 12 }]}>
-        <Text style={ui.h2}>🧩 Oyna, kazan</Text>
+        <Text style={ui.h2}>🎮 Oyna, kazan</Text>
         <Text style={ui.muted}>
-          Her teslim edilen siparişten sonra bir kelime bulmacası açılır. Bilirsen cüzdanına puan
-          eklenir; 100 puana ulaşınca siparişini puanla ödeyebilirsin.
+          Her teslim edilen siparişten sonra 1 oyun hakkın açılır; oyun sürpriz (kelime bulmaca, emoji
+          bilmece, bilgi yarışması, hızlı hesap, sayı avı, hafıza kartları). Kazanırsan{' '}
+          {GAME_WIN_POINTS} {POINTS_NAME} cüzdanına eklenir; 100 {POINTS_NAME} olunca siparişinde
+          kullanabilirsin.
         </Text>
       </View>
     </ScrollView>

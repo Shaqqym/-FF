@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
+  Image,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -10,62 +11,108 @@ import {
 } from 'react-native';
 import {
   ENABLED_PAYMENT_METHODS,
+  FREE_DELIVERY_CAMPAIGN_TITLE,
   PAYMENT_METHOD_LABELS_TR,
+  POINTS_NAME,
+  campaignDiscount,
+  campaignLabel,
   formatTRY,
+  isCampaignLive,
   normalizeTrPhone,
   bestCampaign,
   pointsToKurus,
   usablePoints,
   MIN_POINTS_TO_SPEND,
   servesArea,
+  type AddressDto,
   type CampaignDto,
+  type MenuItemDto,
   type OrderDto,
   type PaymentMethod,
+  type RestaurantDetail,
 } from '@uff/shared';
-import { api } from '../api';
-import { AreaPicker, useArea } from '../area';
+import { api, photoUrl } from '../api';
+import { useArea } from '../area';
 import { maxQuantity, type Cart } from '../cart';
 import { Button, Centered, Header, LinkButton } from '../components';
 import { awaitingPayment, payOnline, paymentConfig } from '../payment';
 import { useSession } from '../session';
-import { loadAddresses, loadCustomer, rememberAddress, saveCustomer } from '../storage';
+import { loadCustomer, saveCustomer } from '../storage';
 import { colors, ui } from '../theme';
 import { AuthForm } from './AuthForm';
+import { AddressForm, useAddresses } from './Addresses';
 import { CheckoutLegalNotice } from '../WebFooter';
 
-export function CheckoutScreen({
+/** Sepette yapılan seçimler; ödeme adımına taşınır */
+export interface CheckoutDraft {
+  /** null: kampanya kullanma */
+  campaignId: string | null;
+  usePoints: boolean;
+  address: AddressDto;
+}
+
+/** Menü ürünlerinin ara toplamı (kampanya yalnızca bunlara uygulanır) */
+const menuSubtotalOf = (cart: Cart) =>
+  cart.lines.filter((l) => l.kind !== 'package').reduce((sum, l) => sum + l.item.price * l.quantity, 0);
+
+/** Sepetin tutarları: kampanya, ÜFFpara ve ücretsiz teslimat dahil */
+export function cartTotals(
+  cart: Cart,
+  detail: RestaurantDetail | null,
+  campaignId: string | null | undefined,
+  usePoints: boolean,
+  pointsBalance: number,
+) {
+  const deliveryFee = detail?.deliveryFee ?? cart.restaurant?.deliveryFee ?? 0;
+  const waived = detail?.originalDeliveryFee ?? 0;
+  const menuSubtotal = menuSubtotalOf(cart);
+  const campaigns = detail?.campaigns ?? [];
+  const chosen = campaignId ? campaigns.find((c) => c.id === campaignId) : null;
+  const campaign =
+    campaignId === undefined
+      ? bestCampaign(campaigns, menuSubtotal)
+      : chosen && isCampaignLive(chosen)
+        ? { campaign: chosen, discount: campaignDiscount(chosen, menuSubtotal) }
+        : null;
+  const discount = campaign?.discount ?? 0;
+  const payable = cart.subtotal + deliveryFee - discount;
+  const points = usePoints ? usablePoints(pointsBalance, payable) : 0;
+  return {
+    deliveryFee,
+    waived,
+    menuSubtotal,
+    campaign: campaign && campaign.discount > 0 ? campaign : null,
+    payable,
+    points,
+    total: payable - pointsToKurus(points),
+  };
+}
+
+/**
+ * Sepet: ürünler, aynı restorandan başka ürün ekleme, kampanya ve ÜFFpara
+ * seçimi, teslimat adresi kontrolü. Sonra ödeme adımına geçilir.
+ */
+export function CartScreen({
   cart,
   onBack,
-  onPlaced,
+  onContinue,
 }: {
   cart: Cart;
   onBack: () => void;
-  onPlaced: (order: OrderDto) => void;
+  onContinue: (draft: CheckoutDraft) => void;
 }) {
   const { customer } = useSession();
-  const [name, setName] = useState('');
-  const [phone, setPhone] = useState('');
-  const [address, setAddress] = useState('');
-  const [addresses, setAddresses] = useState<string[]>([]);
-  const [note, setNote] = useState('');
-  const [payment, setPayment] = useState<PaymentMethod>(ENABLED_PAYMENT_METHODS[0]!);
-  // Online kart sunucuda açıksa listenin başında gösterilir
-  const [onlineCard, setOnlineCard] = useState(false);
-  const [sandbox, setSandbox] = useState(false);
-  const methods: readonly PaymentMethod[] = onlineCard
-    ? ['ONLINE_CARD', ...ENABLED_PAYMENT_METHODS]
-    : ENABLED_PAYMENT_METHODS;
-  const online = payment === 'ONLINE_CARD';
-  const [error, setError] = useState<string | null>(null);
+  const { setArea } = useArea();
+  const [detail, setDetail] = useState<RestaurantDetail | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [submitting, setSubmitting] = useState(false);
-  const [restaurantOpen, setRestaurantOpen] = useState(true);
-  const [campaigns, setCampaigns] = useState<CampaignDto[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  // undefined: henüz seçilmedi (en iyisi önerilir)
+  const [campaignId, setCampaignId] = useState<string | null | undefined>(undefined);
   const [pointsBalance, setPointsBalance] = useState(0);
   const [usePoints, setUsePoints] = useState(false);
-  const { area, setArea } = useArea();
-  const [pickingArea, setPickingArea] = useState(false);
-  const [deliveryAreas, setDeliveryAreas] = useState<string[]>(cart.restaurant?.deliveryAreas ?? []);
+  const addresses = useAddresses();
+  const [addressId, setAddressId] = useState<string | null>(null);
+  const [addingAddress, setAddingAddress] = useState(false);
 
   const restaurantId = cart.restaurant?.id;
 
@@ -75,12 +122,10 @@ export function CheckoutScreen({
     const before = cart.lines.map((l) => `${l.item.id}:${l.item.price}`).join(',');
     api
       .restaurant(restaurantId)
-      .then((detail) => {
-        setRestaurantOpen(detail.isOpen);
-        setDeliveryAreas(detail.deliveryAreas ?? []);
-        setCampaigns(detail.campaigns);
-        const items = new Map(detail.categories.flatMap((c) => c.items).map((i) => [i.id, i]));
-        const packages = new Map(detail.surprisePackages.map((p) => [p.id, p]));
+      .then((d) => {
+        setDetail(d);
+        const items = new Map(d.categories.flatMap((c) => c.items).map((i) => [i.id, i]));
+        const packages = new Map(d.surprisePackages.map((p) => [p.id, p]));
         const price = (l: (typeof cart.lines)[number]) =>
           l.kind === 'package'
             ? packages.get(l.item.id)?.price
@@ -92,18 +137,11 @@ export function CheckoutScreen({
           .map((l) => `${l.item.id}:${price(l)}`)
           .join(',');
         if (after !== before) setNotice('Sepetin restoranın güncel menüsüne göre güncellendi.');
-        cart.sync(detail);
+        cart.sync(d);
       })
       .catch(() => undefined);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [restaurantId]);
-
-  useEffect(() => {
-    void paymentConfig().then((c) => {
-      setOnlineCard(c.onlineCard);
-      setSandbox(c.sandbox);
-    });
-  }, []);
 
   useEffect(() => {
     if (!customer) return;
@@ -113,35 +151,35 @@ export function CheckoutScreen({
       .catch(() => undefined);
   }, [customer]);
 
+  // İlk adres: restoranın teslim ettiği en son kullanılan adres
+  const areas = detail?.deliveryAreas ?? cart.restaurant?.deliveryAreas ?? [];
   useEffect(() => {
-    void Promise.all([loadCustomer(), loadAddresses()]).then(([saved, list]) => {
-      setAddresses(list);
-      setAddress((a) => a || list[0] || '');
-      setName((n) => n || customer?.name || saved?.name || '');
-      setPhone((p) => p || customer?.phone || saved?.phone || '');
-    });
-  }, [customer]);
+    if (addressId || !addresses.list?.length) return;
+    const served = addresses.list.find((a) => servesArea(areas, a.area));
+    setAddressId((served ?? addresses.list[0])!.id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [addresses.list, detail]);
+
+  const upsell = useMemo(() => {
+    if (!detail) return [] as MenuItemDto[];
+    const inCart = new Set(cart.lines.map((l) => l.item.id));
+    return detail.categories
+      .flatMap((c) => c.items)
+      .filter((i) => i.available && !inCart.has(i.id))
+      .slice(0, 12);
+  }, [detail, cart.lines]);
 
   if (!customer) {
     return (
       <View style={ui.screen}>
         <Header title="Sepetim" onBack={onBack} />
         <ScrollView contentContainerStyle={{ padding: 16, gap: 16 }} keyboardShouldPersistTaps="handled">
-          {/* Girişsiz de sepetteki ürünler ve tutar görünsün */}
           {cart.restaurant && cart.count ? (
             <View style={[ui.card, { gap: 6 }]}>
               <Text style={ui.h2}>{cart.restaurant.name}</Text>
               {cart.lines.map((l) => (
-                <Row
-                  key={l.item.id}
-                  label={`${l.quantity} × ${l.item.name}`}
-                  value={formatTRY(l.item.price * l.quantity)}
-                />
+                <Row key={l.item.id} label={`${l.quantity} × ${l.item.name}`} value={formatTRY(l.item.price * l.quantity)} />
               ))}
-              <Row
-                label="Teslimat"
-                value={cart.deliveryFee ? formatTRY(cart.deliveryFee) : 'Ücretsiz'}
-              />
               <Row label="Toplam" value={formatTRY(cart.subtotal + cart.deliveryFee)} bold />
             </View>
           ) : null}
@@ -164,50 +202,305 @@ export function CheckoutScreen({
     );
   }
 
-  const belowMin = cart.subtotal < restaurant.minOrderAmount;
-  // Kampanya yalnızca menü ürünlerine uygulanır (sürpriz paketler zaten indirimli)
-  const menuSubtotal = cart.lines
-    .filter((l) => l.kind !== 'package')
-    .reduce((sum, l) => sum + l.item.price * l.quantity, 0);
-  const campaign = bestCampaign(campaigns, menuSubtotal);
-  const payable = cart.total - (campaign?.discount ?? 0);
-  const points = usePoints ? usablePoints(pointsBalance, payable) : 0;
-  const finalTotal = payable - pointsToKurus(points);
-  const otherAddresses = addresses.filter((a) => a !== address.trim());
-  const areaServed = servesArea(deliveryAreas, area);
+  const info = detail ?? restaurant;
+  const isOpen = detail?.isOpen ?? restaurant.isOpen;
+  const t = cartTotals(cart, detail, campaignId, usePoints, pointsBalance);
+  const belowMin = cart.subtotal < info.minOrderAmount;
+  const address = addresses.list?.find((a) => a.id === addressId) ?? null;
+  const areaServed = !!address && servesArea(areas, address.area);
+  const campaigns = (detail?.campaigns ?? []).filter((c) => isCampaignLive(c));
+  const selectedCampaignId = campaignId === undefined ? (t.campaign?.campaign.id ?? null) : campaignId;
+
+  function next() {
+    setError(null);
+    if (!address) return setError('Teslimat adresini seç ya da yeni adres ekle');
+    if (!areaServed) return setError(`${restaurant!.name} ${address.area} bölgesine teslimat yapmıyor`);
+    setArea(address.area);
+    onContinue({ campaignId: selectedCampaignId, usePoints: t.points > 0, address });
+  }
+
+  return (
+    <View style={ui.screen}>
+      <Header title="Sepetim" onBack={onBack} />
+      <ScrollView contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
+        {notice ? <Text style={[ui.card, { backgroundColor: colors.brandSoft }]}>{notice}</Text> : null}
+
+        <View style={[ui.card, { gap: 10 }]}>
+          <Text style={ui.h2}>{restaurant.name}</Text>
+          {cart.lines.map((l) => (
+            <View key={l.item.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              <View style={{ flex: 1 }}>
+                <Text>{l.item.name}</Text>
+                <Text style={ui.muted}>{formatTRY(l.item.price * l.quantity)}</Text>
+              </View>
+              <Qty label="−" onPress={() => cart.remove(l.item.id)} />
+              <Text style={{ fontWeight: '700', minWidth: 18, textAlign: 'center' }}>{l.quantity}</Text>
+              <Qty label="+" onPress={() => cart.increment(restaurant, l)} disabled={l.quantity >= maxQuantity(l)} />
+            </View>
+          ))}
+          {belowMin ? (
+            <Text style={ui.error}>
+              Minimum sepet tutarı {formatTRY(info.minOrderAmount)}. {formatTRY(info.minOrderAmount - cart.subtotal)} daha ekle.
+            </Text>
+          ) : null}
+        </View>
+
+        {upsell.length ? (
+          <View style={{ gap: 8 }}>
+            <Text style={ui.h2}>{restaurant.name} menüsünden ekle</Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
+              {upsell.map((item) => {
+                const photo = photoUrl(item.imageUrl);
+                return (
+                  <Pressable
+                    key={item.id}
+                    onPress={() => cart.add(restaurant, item)}
+                    disabled={!isOpen}
+                    style={[ui.card, { width: 140, padding: 10, gap: 4 }]}
+                  >
+                    {photo ? (
+                      <Image source={{ uri: photo }} style={{ width: '100%', height: 70, borderRadius: 8 }} resizeMode="cover" />
+                    ) : null}
+                    <Text numberOfLines={2} style={{ fontWeight: '600' }}>
+                      {item.name}
+                    </Text>
+                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <Text style={{ fontWeight: '700', color: colors.brand }}>{formatTRY(item.price)}</Text>
+                      <Text style={{ fontSize: 20, fontWeight: '800', color: colors.brand }}>＋</Text>
+                    </View>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+          </View>
+        ) : null}
+
+        <View style={{ gap: 8 }}>
+          <Text style={ui.h2}>🏷️ Kampanyalar ve indirimler</Text>
+          {t.waived > 0 || (detail && detail.deliveryFee === 0 && detail.originalDeliveryFee !== undefined) ? (
+            <View style={[ui.card, { flexDirection: 'row', alignItems: 'center', gap: 10, borderColor: colors.success }]}>
+              <Text style={{ fontSize: 22 }}>🛵</Text>
+              <View style={{ flex: 1 }}>
+                <Text style={{ fontWeight: '800', color: colors.success }}>{FREE_DELIVERY_CAMPAIGN_TITLE}</Text>
+                <Text style={ui.muted}>ÜFF kampanyası, sepetine otomatik uygulandı.</Text>
+              </View>
+              <Text style={{ fontWeight: '800', color: colors.success }}>✓</Text>
+            </View>
+          ) : null}
+          {campaigns.map((c) => (
+            <CampaignOption
+              key={c.id}
+              campaign={c}
+              menuSubtotal={t.menuSubtotal}
+              selected={selectedCampaignId === c.id}
+              onPress={() => setCampaignId(selectedCampaignId === c.id ? null : c.id)}
+            />
+          ))}
+          {!campaigns.length ? <Text style={ui.muted}>Bu restoranın şu an kampanyası yok.</Text> : null}
+          {pointsBalance > 0 ? (
+            <Pressable
+              onPress={() => pointsBalance >= MIN_POINTS_TO_SPEND && setUsePoints((v) => !v)}
+              style={[ui.card, { flexDirection: 'row', alignItems: 'center', gap: 10 }, usePoints && { borderColor: colors.brand }]}
+            >
+              <Check checked={usePoints} />
+              <View style={{ flex: 1 }}>
+                <Text style={{ fontWeight: '700' }}>
+                  👛 {POINTS_NAME} kullan ({pointsBalance} {POINTS_NAME})
+                </Text>
+                <Text style={ui.muted}>
+                  {pointsBalance >= MIN_POINTS_TO_SPEND
+                    ? `${formatTRY(pointsToKurus(usablePoints(pointsBalance, t.payable)))} indirim`
+                    : `Kullanmak için en az ${MIN_POINTS_TO_SPEND} ${POINTS_NAME} gerekli`}
+                </Text>
+              </View>
+            </Pressable>
+          ) : null}
+        </View>
+
+        <View style={{ gap: 8 }}>
+          <Text style={ui.h2}>📍 Teslimat adresi</Text>
+          {addresses.list === null ? <Text style={ui.muted}>Adreslerin yükleniyor…</Text> : null}
+          {addresses.list?.map((a) => {
+            const served = servesArea(areas, a.area);
+            const active = a.id === addressId;
+            return (
+              <Pressable
+                key={a.id}
+                onPress={() => setAddressId(a.id)}
+                style={[ui.card, { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 12 }, active && { borderColor: served ? colors.brand : colors.danger }]}
+              >
+                <Radio checked={active} />
+                <View style={{ flex: 1 }}>
+                  <Text style={{ fontWeight: '700' }}>{a.label}</Text>
+                  <Text style={ui.muted} numberOfLines={2}>
+                    {a.area}, {a.address}
+                  </Text>
+                  {!served ? <Text style={[ui.error, { fontWeight: '600' }]}>Bu restoran bu mahalleye teslimat yapmıyor</Text> : null}
+                </View>
+              </Pressable>
+            );
+          })}
+          <LinkButton label="＋ Yeni adres ekle" onPress={() => setAddingAddress(true)} />
+          <AddressForm
+            visible={addingAddress}
+            onClose={() => setAddingAddress(false)}
+            onSaved={(a) => {
+              void addresses.reload();
+              setAddressId(a.id);
+            }}
+          />
+          {address && !areaServed && areas.length ? (
+            <Text style={ui.muted}>Teslimat bölgeleri: {areas.join(', ')}</Text>
+          ) : null}
+        </View>
+
+        <View style={[ui.card, { gap: 6 }]}>
+          <Row label="Ara toplam" value={formatTRY(cart.subtotal)} />
+          {t.waived ? (
+            <Row label={`🛵 Teslimat (${FREE_DELIVERY_CAMPAIGN_TITLE.toLocaleLowerCase('tr-TR')})`} value={`${formatTRY(t.waived)} → ${formatTRY(0)}`} green />
+          ) : (
+            <Row label="Teslimat" value={t.deliveryFee ? formatTRY(t.deliveryFee) : 'Ücretsiz'} />
+          )}
+          {t.campaign ? <Row label={`🏷️ ${t.campaign.campaign.title}`} value={`−${formatTRY(t.campaign.discount)}`} green /> : null}
+          {t.points ? <Row label={`👛 ${t.points} ${POINTS_NAME}`} value={`−${formatTRY(pointsToKurus(t.points))}`} green /> : null}
+          <Row label="Toplam" value={formatTRY(t.total)} bold />
+        </View>
+
+        {!isOpen ? <Text style={[ui.error, { fontWeight: '700' }]}>Restoran şu an kapalı, sipariş alınmıyor.</Text> : null}
+        {error ? <Text style={ui.error}>{error}</Text> : null}
+        <Button
+          label={`Ödemeye geç · ${formatTRY(t.total)}`}
+          onPress={next}
+          disabled={belowMin || !isOpen || !detail}
+        />
+      </ScrollView>
+    </View>
+  );
+}
+
+function CampaignOption({
+  campaign,
+  menuSubtotal,
+  selected,
+  onPress,
+}: {
+  campaign: CampaignDto;
+  menuSubtotal: number;
+  selected: boolean;
+  onPress: () => void;
+}) {
+  const discount = campaignDiscount(campaign, menuSubtotal);
+  const missing = campaign.minOrderAmount - menuSubtotal;
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={!discount}
+      style={[
+        ui.card,
+        { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.brandSoft },
+        selected && { borderColor: colors.brand, borderWidth: 2 },
+        !discount && { opacity: 0.7 },
+      ]}
+    >
+      <Radio checked={selected} />
+      <View style={{ flex: 1 }}>
+        <Text style={{ fontWeight: '800', color: colors.brand }}>{campaign.title}</Text>
+        <Text>{campaignLabel(campaign, formatTRY)}</Text>
+        {!discount && missing > 0 ? (
+          <Text style={ui.muted}>Kullanmak için {formatTRY(missing)} daha ekle</Text>
+        ) : null}
+      </View>
+      {discount ? <Text style={{ fontWeight: '800', color: colors.success }}>−{formatTRY(discount)}</Text> : null}
+    </Pressable>
+  );
+}
+
+/**
+ * Ödeme adımı: iletişim, not ve ödeme yöntemi. Sepette seçilen kampanya,
+ * ÜFFpara ve adresle siparişi verir.
+ */
+export function PaymentScreen({
+  cart,
+  draft,
+  onBack,
+  onPlaced,
+}: {
+  cart: Cart;
+  draft: CheckoutDraft;
+  onBack: () => void;
+  onPlaced: (order: OrderDto) => void;
+}) {
+  const { customer } = useSession();
+  const [name, setName] = useState(customer?.name ?? '');
+  const [phone, setPhone] = useState(customer?.phone ?? '');
+  const [note, setNote] = useState('');
+  const [payment, setPayment] = useState<PaymentMethod>(ENABLED_PAYMENT_METHODS[0]!);
+  const [onlineCard, setOnlineCard] = useState(false);
+  const [sandbox, setSandbox] = useState(false);
+  const [detail, setDetail] = useState<RestaurantDetail | null>(null);
+  const [pointsBalance, setPointsBalance] = useState(0);
+  const [error, setError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const methods: readonly PaymentMethod[] = onlineCard ? ['ONLINE_CARD', ...ENABLED_PAYMENT_METHODS] : ENABLED_PAYMENT_METHODS;
+  const online = payment === 'ONLINE_CARD';
+
+  useEffect(() => {
+    void paymentConfig().then((c) => {
+      setOnlineCard(c.onlineCard);
+      setSandbox(c.sandbox);
+    });
+    void loadCustomer().then((saved) => {
+      setName((n) => n || saved?.name || '');
+      setPhone((p) => p || saved?.phone || '');
+    });
+    if (cart.restaurant) api.restaurant(cart.restaurant.id).then(setDetail, () => undefined);
+    if (draft.usePoints) api.wallet().then((w) => setPointsBalance(w.balance), () => undefined);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const restaurant = cart.restaurant;
+  if (!restaurant || !cart.count) {
+    return (
+      <View style={ui.screen}>
+        <Header title="Ödeme" onBack={onBack} />
+        <Centered>
+          <Text style={ui.muted}>Sepetin boş.</Text>
+        </Centered>
+      </View>
+    );
+  }
+  const t = cartTotals(cart, detail, draft.campaignId, draft.usePoints, pointsBalance);
 
   async function submit() {
     setError(null);
     const normalizedPhone = normalizeTrPhone(phone);
     if (name.trim().length < 2) return setError('Ad soyad gerekli');
     if (!normalizedPhone) return setError('Telefon numarası 05XX XXX XX XX biçiminde olmalı');
-    if (!area) return setError('Teslimat mahalleni seç');
-    if (!areaServed) return setError(`${restaurant!.name} ${area} bölgesine teslimat yapmıyor`);
-    if (address.trim().length < 10) return setError('Teslimat adresini biraz daha ayrıntılı yazın');
-
     setSubmitting(true);
     try {
       const order = await api.createOrder({
         restaurantId: restaurant!.id,
-        items: cart.lines
-          .filter((l) => l.kind !== 'package')
-          .map((l) => ({ menuItemId: l.item.id, quantity: l.quantity })),
+        items: cart.lines.filter((l) => l.kind !== 'package').map((l) => ({ menuItemId: l.item.id, quantity: l.quantity })),
         surprisePackages: cart.lines
           .filter((l) => l.kind === 'package')
           .map((l) => ({ packageId: l.item.id, quantity: l.quantity })),
-        usePoints: points > 0,
+        usePoints: draft.usePoints,
+        campaignId: draft.campaignId,
         paymentMethod: payment,
         customerName: name.trim(),
         customerPhone: normalizedPhone,
-        deliveryAddress: address.trim(),
-        deliveryArea: area,
+        deliveryAddress: `${draft.address.address}${draft.address.label ? ` (${draft.address.label})` : ''}`,
+        deliveryArea: draft.address.area,
         note: note.trim() || undefined,
       });
-      await saveCustomer({ name: name.trim(), phone: normalizedPhone, address: address.trim() });
-      await rememberAddress(address.trim());
+      await saveCustomer({ name: name.trim(), phone: normalizedPhone, address: draft.address.address });
+      // Kullanılan adres listede en üste çıksın
+      void api.updateAddress(draft.address.id, {
+        label: draft.address.label,
+        area: draft.address.area,
+        address: draft.address.address,
+      }).catch(() => undefined);
       if (awaitingPayment(order)) {
-        // Sipariş oluştu, ödeme sayfası açılır. Ödenmezse takip ekranında
-        // tekrar denenebilir ya da iptal edilebilir.
         const paid = await payOnline(order.id).catch(() => order);
         onPlaced(paid);
         return;
@@ -221,126 +514,24 @@ export function CheckoutScreen({
   }
 
   return (
-    <KeyboardAvoidingView
-      style={ui.screen}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-    >
-      <Header title="Sepetim" onBack={onBack} />
-      <ScrollView
-        contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: 40 }}
-        keyboardShouldPersistTaps="handled"
-      >
-        {notice ? (
-          <Text style={[ui.card, { backgroundColor: colors.brandSoft }]}>{notice}</Text>
-        ) : null}
-
-        <View style={[ui.card, { gap: 10 }]}>
+    <KeyboardAvoidingView style={ui.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <Header title="Ödeme" onBack={onBack} />
+      <ScrollView contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
+        <View style={[ui.card, { gap: 6 }]}>
           <Text style={ui.h2}>{restaurant.name}</Text>
-          <Text style={ui.muted}>📍 {restaurant.address}</Text>
-          {cart.lines.map((l) => (
-            <View key={l.item.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-              <View style={{ flex: 1 }}>
-                <Text>{l.item.name}</Text>
-                <Text style={ui.muted}>{formatTRY(l.item.price * l.quantity)}</Text>
-              </View>
-              <Qty label="−" onPress={() => cart.remove(l.item.id)} />
-              <Text style={{ fontWeight: '700', minWidth: 18, textAlign: 'center' }}>
-                {l.quantity}
-              </Text>
-              <Qty
-                label="+"
-                onPress={() => cart.increment(restaurant, l)}
-                disabled={l.quantity >= maxQuantity(l)}
-              />
-            </View>
-          ))}
-          <View style={{ height: 1, backgroundColor: colors.border, marginVertical: 4 }} />
-          <Row label="Ara toplam" value={formatTRY(cart.subtotal)} />
-          <Row
-            label="Teslimat"
-            value={cart.deliveryFee ? formatTRY(cart.deliveryFee) : 'Ücretsiz'}
-          />
-          {campaign ? (
-            <Row
-              label={`🏷️ ${campaign.campaign.title}`}
-              value={`−${formatTRY(campaign.discount)}`}
-              green
-            />
-          ) : null}
-          {points ? (
-            <Row label={`👛 ${points} puan`} value={`−${formatTRY(pointsToKurus(points))}`} green />
-          ) : null}
-          <Row
-            label={online ? 'Kartla ödenecek' : points ? 'Kapıda ödenecek' : 'Toplam'}
-            value={formatTRY(finalTotal)}
-            bold
-          />
-          {belowMin ? (
-            <Text style={ui.error}>
-              Minimum sepet tutarı {formatTRY(restaurant.minOrderAmount)}.{' '}
-              {formatTRY(restaurant.minOrderAmount - cart.subtotal)} daha ekle.
-            </Text>
-          ) : null}
-        </View>
-
-        <View style={{ gap: 8 }}>
-          <Text style={ui.h2}>Teslimat adresi</Text>
-          <Pressable
-            onPress={() => setPickingArea(true)}
-            style={[
-              ui.card,
-              { paddingVertical: 10, flexDirection: 'row', alignItems: 'center', gap: 8 },
-              area && !areaServed && { borderColor: colors.danger },
-            ]}
-          >
-            <View style={{ flex: 1 }}>
-              <Text style={ui.muted}>Mahalle</Text>
-              <Text style={{ fontWeight: '700' }}>{area ?? 'Mahalleni seç'}</Text>
-            </View>
-            <Text style={{ color: colors.brand, fontWeight: '700' }}>Değiştir</Text>
-          </Pressable>
-          {area && !areaServed ? (
-            <Text style={ui.error}>
-              {restaurant.name} bu mahalleye teslimat yapmıyor. Teslimat bölgeleri:{' '}
-              {deliveryAreas.join(', ')}
-            </Text>
-          ) : null}
-          <AreaPicker
-            visible={pickingArea}
-            onClose={() => setPickingArea(false)}
-            onPick={setArea}
-            selected={area}
-          />
-          {otherAddresses.length ? (
-            <Text style={ui.muted}>Kayıtlı adreslerinden seç ya da aşağıya yeni adres yaz:</Text>
-          ) : null}
-          {otherAddresses.map((a) => (
-            <Pressable
-              key={a}
-              onPress={() => setAddress(a)}
-              style={[ui.card, { paddingVertical: 10 }]}
-            >
-              <Text numberOfLines={2}>📍 {a}</Text>
-            </Pressable>
-          ))}
-          <TextInput
-            style={[ui.input, { minHeight: 72, textAlignVertical: 'top' }]}
-            placeholder="Açık adres (mahalle, sokak, bina no, daire, tarif)"
-            value={address}
-            onChangeText={setAddress}
-            multiline
-          />
+          <Text style={ui.muted}>
+            {cart.count} ürün · 📍 {draft.address.label}: {draft.address.area}, {draft.address.address}
+          </Text>
+          {t.waived ? <Row label={`🛵 ${FREE_DELIVERY_CAMPAIGN_TITLE}`} value={`−${formatTRY(t.waived)}`} green /> : null}
+          {t.campaign ? <Row label={`🏷️ ${t.campaign.campaign.title}`} value={`−${formatTRY(t.campaign.discount)}`} green /> : null}
+          {t.points ? <Row label={`👛 ${t.points} ${POINTS_NAME}`} value={`−${formatTRY(pointsToKurus(t.points))}`} green /> : null}
+          <Row label={online ? 'Kartla ödenecek' : 'Kapıda ödenecek'} value={formatTRY(t.total)} bold />
+          <LinkButton label="Sepeti düzenle" onPress={onBack} />
         </View>
 
         <View style={{ gap: 8 }}>
           <Text style={ui.h2}>İletişim</Text>
-          <TextInput
-            style={ui.input}
-            placeholder="Ad soyad"
-            value={name}
-            onChangeText={setName}
-            autoComplete="name"
-          />
+          <TextInput style={ui.input} placeholder="Ad soyad" value={name} onChangeText={setName} autoComplete="name" />
           <TextInput
             style={ui.input}
             placeholder="Telefon (05XX XXX XX XX)"
@@ -358,102 +549,75 @@ export function CheckoutScreen({
           />
         </View>
 
-        {pointsBalance > 0 ? (
-          <Pressable
-            onPress={() => pointsBalance >= MIN_POINTS_TO_SPEND && setUsePoints((v) => !v)}
-            style={[
-              ui.card,
-              { flexDirection: 'row', alignItems: 'center', gap: 10 },
-              usePoints && { borderColor: colors.brand },
-            ]}
-          >
-            <View
-              style={{
-                width: 20,
-                height: 20,
-                borderRadius: 4,
-                borderWidth: 2,
-                borderColor: usePoints ? colors.brand : colors.muted,
-                backgroundColor: usePoints ? colors.brand : 'transparent',
-              }}
-            />
-            <View style={{ flex: 1 }}>
-              <Text style={{ fontWeight: '700' }}>Puanlarımı kullan ({pointsBalance} puan)</Text>
-              <Text style={ui.muted}>
-                {pointsBalance >= MIN_POINTS_TO_SPEND
-                  ? `${formatTRY(pointsToKurus(usablePoints(pointsBalance, payable)))} indirim`
-                  : `Puan harcamak için en az ${MIN_POINTS_TO_SPEND} puan gerekli`}
-              </Text>
-            </View>
-          </Pressable>
-        ) : null}
-
         <View style={{ gap: 8 }}>
-          <Text style={ui.h2}>Ödeme</Text>
+          <Text style={ui.h2}>Ödeme yöntemi</Text>
           {methods.map((m) => (
             <Pressable
               key={m}
               onPress={() => setPayment(m)}
-              style={[
-                ui.card,
-                { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 12 },
-                payment === m && { borderColor: colors.brand },
-              ]}
+              style={[ui.card, { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 12 }, payment === m && { borderColor: colors.brand }]}
             >
-              <View
-                style={{
-                  width: 18,
-                  height: 18,
-                  borderRadius: 9,
-                  borderWidth: 2,
-                  borderColor: payment === m ? colors.brand : colors.muted,
-                  backgroundColor: payment === m ? colors.brand : 'transparent',
-                }}
-              />
+              <Radio checked={payment === m} />
               <View style={{ flex: 1 }}>
                 <Text>{PAYMENT_METHOD_LABELS_TR[m]}</Text>
-                {m === 'ONLINE_CARD' ? (
-                  <Text style={ui.muted}>Güvenli ödeme sayfası (iyzico), 3D Secure</Text>
-                ) : null}
+                {m === 'ONLINE_CARD' ? <Text style={ui.muted}>Güvenli ödeme sayfası (iyzico), 3D Secure</Text> : null}
               </View>
             </Pressable>
           ))}
           {online ? (
             <Text style={ui.muted}>
-              Kart bilgilerin ÜFF'ye gelmez; iyzico'nun güvenli sayfasında ödersin. Sipariş ödeme
-              alınınca restorana iletilir. Restoran iptal ederse ücret kartına iade edilir.
+              Kart bilgilerin ÜFF'ye gelmez; iyzico'nun güvenli sayfasında ödersin. Sipariş ödeme alınınca restorana
+              iletilir. İptal olursa iadeyi kartına ya da ÜFF Cüzdan'a almayı seçebilirsin.
               {sandbox ? ' (TEST ortamı: gerçek para çekilmez.)' : ''}
             </Text>
           ) : null}
+          <Text style={ui.muted}>Siparişini verdikten sonraki ilk 3 dakika içinde uygulamadan iptal edebilirsin.</Text>
         </View>
 
-        {!restaurantOpen ? (
-          <Text style={[ui.error, { fontWeight: '700' }]}>
-            Restoran şu an kapalı, sipariş alınmıyor.
-          </Text>
-        ) : null}
         {error ? <Text style={ui.error}>{error}</Text> : null}
         <CheckoutLegalNotice />
         <Button
-          label={online ? `Kartla öde · ${formatTRY(finalTotal)}` : `Siparişi ver · ${formatTRY(finalTotal)}`}
+          label={online ? `Kartla öde · ${formatTRY(t.total)}` : `Siparişi ver · ${formatTRY(t.total)}`}
           onPress={() => void submit()}
           loading={submitting}
-          disabled={belowMin || !restaurantOpen || (!!area && !areaServed)}
+          disabled={!detail}
         />
       </ScrollView>
     </KeyboardAvoidingView>
   );
 }
 
-function Qty({
-  label,
-  onPress,
-  disabled,
-}: {
-  label: string;
-  onPress: () => void;
-  disabled?: boolean;
-}) {
+function Radio({ checked }: { checked: boolean }) {
+  return (
+    <View
+      style={{
+        width: 18,
+        height: 18,
+        borderRadius: 9,
+        borderWidth: 2,
+        borderColor: checked ? colors.brand : colors.muted,
+        backgroundColor: checked ? colors.brand : 'transparent',
+      }}
+    />
+  );
+}
+
+function Check({ checked }: { checked: boolean }) {
+  return (
+    <View
+      style={{
+        width: 20,
+        height: 20,
+        borderRadius: 4,
+        borderWidth: 2,
+        borderColor: checked ? colors.brand : colors.muted,
+        backgroundColor: checked ? colors.brand : 'transparent',
+      }}
+    />
+  );
+}
+
+function Qty({ label, onPress, disabled }: { label: string; onPress: () => void; disabled?: boolean }) {
   return (
     <Pressable
       onPress={onPress}
@@ -473,25 +637,15 @@ function Qty({
   );
 }
 
-function Row({
-  label,
-  value,
-  bold,
-  green,
-}: {
-  label: string;
-  value: string;
-  bold?: boolean;
-  green?: boolean;
-}) {
+function Row({ label, value, bold, green }: { label: string; value: string; bold?: boolean; green?: boolean }) {
   const style = bold
     ? { fontWeight: '700' as const, fontSize: 16 }
     : green
       ? { color: colors.success, fontWeight: '600' as const }
       : ui.muted;
   return (
-    <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-      <Text style={style}>{label}</Text>
+    <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
+      <Text style={[style, { flex: 1 }]}>{label}</Text>
       <Text style={style}>{value}</Text>
     </View>
   );

@@ -99,7 +99,7 @@ export function OrdersScreen({
             </Text>
             {o.status === 'DELIVERED' && !o.reviewed ? (
               <Text style={{ color: colors.brand, fontWeight: '700' }}>
-                ⭐ Puanla · 🧩 Bulmacayı çöz, puan kazan ›
+                ⭐ Değerlendir · 🎮 Oyna, ÜFFpara kazan ›
               </Text>
             ) : null}
           </Pressable>

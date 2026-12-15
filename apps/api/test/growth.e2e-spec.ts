@@ -5,6 +5,7 @@
  */
 import { Test } from '@nestjs/testing';
 import type { INestApplication } from '@nestjs/common';
+import { GAME_WIN_POINTS } from '@uff/shared';
 import type {
   CampaignDto,
   CustomerAuthResponse,
@@ -169,6 +170,7 @@ describe.skipIf(!dbReady)('Cüzdan, kampanya, paket, yorum (e2e)', () => {
       await panel
         .post(`/api/restaurants/${restaurant.id}/surprise-packages`)
         .send({
+          size: 'MEDIUM',
           title: 'Akşam paketi',
           originalPrice: 30000,
           price: Math.max(restaurant.minOrderAmount, 12000),
@@ -215,7 +217,7 @@ describe.skipIf(!dbReady)('Cüzdan, kampanya, paket, yorum (e2e)', () => {
     expect(after?.remaining).toBe(2);
   });
 
-  it('bulmaca kazanınca 5 puan; 100 puanla sipariş ödenir, iptalde iade', async () => {
+  it('bulmaca kazanınca 10 ÜFFpara; 100 puanla sipariş ödenir, iptalde iade', async () => {
     const item = restaurant.categories
       .flatMap((c) => c.items)
       .find((i) => i.available)!;
@@ -263,7 +265,7 @@ describe.skipIf(!dbReady)('Cüzdan, kampanya, paket, yorum (e2e)', () => {
     expect(won.status).toBe('WON');
     let wallet = (await customer.get('/api/me/wallet').expect(200))
       .body as WalletDto;
-    expect(wallet.balance).toBe(5);
+    expect(wallet.balance).toBe(GAME_WIN_POINTS);
     expect(wallet.canSpend).toBe(false);
 
     // 100 puandan azken puanla ödenemez

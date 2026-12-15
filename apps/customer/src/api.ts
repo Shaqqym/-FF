@@ -2,6 +2,16 @@ import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 import { imageSrc } from '@uff/shared';
 import type {
+  AddressDto,
+  AddressInput,
+  ForgotPasswordRequest,
+  ForgotPasswordResponse,
+  GameMoveRequest,
+  PlatformSettingsDto,
+  RefundTarget,
+  ResetPasswordRequest,
+  SupportTicketDto,
+  SupportTicketInput,
   CampaignDto,
   GameStateDto,
   ReviewDto,
@@ -98,7 +108,10 @@ export const api = {
   createOrder: (body: CreateOrderRequest) => post<OrderDto>('/orders', body),
   order: (id: string) => call<OrderDto>(`/orders/${id}`),
   myOrders: () => call<OrderDto[]>('/me/orders'),
-  cancelOrder: (id: string) => post<OrderDto>(`/orders/${id}/cancel`),
+  cancelOrder: (id: string, refundTo: RefundTarget = 'CARD') =>
+    post<OrderDto>(`/orders/${id}/cancel`, { refundTo }),
+  refundChoice: (id: string, refundTo: RefundTarget) =>
+    post<OrderDto>(`/orders/${id}/refund-choice`, { refundTo }),
   paymentConfig: () => call<PaymentConfigDto>('/payments/config'),
   startPayment: (orderId: string) => post<StartPaymentResponse>(`/orders/${orderId}/payment`),
   checkPayment: (orderId: string) => post<OrderDto>(`/orders/${orderId}/payment/check`),
@@ -119,13 +132,32 @@ export const api = {
 
   wallet: () => call<WalletDto>('/me/wallet'),
   game: (orderId: string) => call<GameStateDto>(`/me/orders/${orderId}/game`),
-  startGame: (orderId: string) => post<GameStateDto>(`/me/orders/${orderId}/game/start`),
-  guess: (orderId: string, guess: string) =>
-    post<GameStateDto>(`/me/orders/${orderId}/game/guess`, { guess }),
+  /** random: sunucu oyunu rastgele seçer (eski sürümler yalnızca kelime bulmacası bilir) */
+  startGame: (orderId: string) =>
+    post<GameStateDto>(`/me/orders/${orderId}/game/start`, { random: true }),
+  gameMove: (orderId: string, move: GameMoveRequest) =>
+    post<GameStateDto>(`/me/orders/${orderId}/game/move`, move),
   myReview: (orderId: string) =>
     call<ReviewDto | Record<string, never>>(`/me/orders/${orderId}/review`).then((r) =>
       'id' in r ? (r as ReviewDto) : null,
     ),
   review: (orderId: string, body: ReviewInput) =>
     post<ReviewDto>(`/me/orders/${orderId}/review`, body),
+
+  settings: () => call<PlatformSettingsDto>('/settings'),
+  forgotPassword: (body: ForgotPasswordRequest) =>
+    post<ForgotPasswordResponse>('/auth/password/forgot', body),
+  resetPassword: (body: ResetPasswordRequest) => post<{ ok: true }>('/auth/password/reset', body),
+
+  addresses: () => call<AddressDto[]>('/me/addresses'),
+  addAddress: (body: AddressInput) => post<AddressDto>('/me/addresses', body),
+  updateAddress: (id: string, body: AddressInput) =>
+    call<AddressDto>(`/me/addresses/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
+  deleteAddress: (id: string) => call<{ id: string }>(`/me/addresses/${id}`, { method: 'DELETE' }),
+
+  registerPush: (token: string, platform: string) =>
+    post<{ ok: true }>('/me/push-token', { token, platform }),
+
+  supportTickets: () => call<SupportTicketDto[]>('/me/support'),
+  createTicket: (body: SupportTicketInput) => post<SupportTicketDto>('/me/support', body),
 };

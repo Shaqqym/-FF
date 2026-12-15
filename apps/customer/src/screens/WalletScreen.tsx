@@ -5,6 +5,7 @@ import {
   MIN_POINTS_TO_SPEND,
   POINT_REASON_LABELS_TR,
   POINT_VALUE_KURUS,
+  POINTS_NAME,
   formatTRY,
 } from '@uff/shared';
 import { api } from '../api';
@@ -15,7 +16,7 @@ import { colors, ui } from '../theme';
 import { useAsync } from '../useAsync';
 import { AuthForm } from './AuthForm';
 
-/** Cüzdan: bulmacalardan kazanılan puanlar ve hareketler */
+/** Cüzdan: oyunlardan ve iadelerden gelen ÜFFpara ve hareketler */
 export function WalletScreen({ onOpenOrders }: { onOpenOrders: () => void }) {
   const { customer } = useSession();
   const { data, error, loading, reload } = useAsync(
@@ -27,7 +28,7 @@ export function WalletScreen({ onOpenOrders }: { onOpenOrders: () => void }) {
   if (!customer) {
     return (
       <ScrollView style={ui.screen} contentContainerStyle={{ padding: 16 }}>
-        <AuthForm intro="Cüzdanını görmek ve puan biriktirmek için giriş yap." />
+        <AuthForm intro="Cüzdanını görmek ve ÜFFpara biriktirmek için giriş yap." />
       </ScrollView>
     );
   }
@@ -46,8 +47,10 @@ export function WalletScreen({ onOpenOrders }: { onOpenOrders: () => void }) {
       <Text style={ui.title}>Cüzdan</Text>
 
       <View style={[ui.card, { backgroundColor: colors.brand, borderColor: colors.brand, gap: 6 }]}>
-        <Text style={{ color: '#f3d9dd' }}>Puan bakiyen</Text>
-        <Text style={{ color: '#fff', fontSize: 40, fontWeight: '900' }}>{data.balance} puan</Text>
+        <Text style={{ color: '#f3d9dd' }}>{POINTS_NAME} bakiyen</Text>
+        <Text style={{ color: '#fff', fontSize: 40, fontWeight: '900' }}>
+          {data.balance} {POINTS_NAME}
+        </Text>
         <Text style={{ color: '#fff' }}>≈ {formatTRY(data.balanceValue)} değerinde</Text>
         <View
           style={{
@@ -62,20 +65,26 @@ export function WalletScreen({ onOpenOrders }: { onOpenOrders: () => void }) {
         </View>
         <Text style={{ color: '#fff', fontWeight: '600' }}>
           {data.canSpend
-            ? 'Siparişini puanla ödeyebilirsin! Sepette "Puanlarımı kullan"ı seç.'
-            : `Harcamak için ${MIN_POINTS_TO_SPEND - data.balance} puan daha topla.`}
+            ? `Siparişinde kullanabilirsin! Sepette "${POINTS_NAME} kullan"ı seç.`
+            : `Harcamak için ${MIN_POINTS_TO_SPEND - data.balance} ${POINTS_NAME} daha topla.`}
         </Text>
       </View>
 
       <View style={[ui.card, { gap: 6 }]}>
-        <Text style={ui.h2}>Nasıl puan kazanırım?</Text>
+        <Text style={ui.h2}>Nasıl {POINTS_NAME} kazanırım?</Text>
         <Text style={ui.muted}>
-          • Her teslim edilen siparişten sonra sipariş ekranında bir kelime bulmacası açılır.
+          • Her teslim edilen siparişten sonra sipariş ekranında 1 oyun hakkın açılır. Oyun her seferinde
+          rastgele gelir.
         </Text>
-        <Text style={ui.muted}>• Bulmacayı çözersen {GAME_WIN_POINTS} puan kazanırsın.</Text>
         <Text style={ui.muted}>
-          • 1 puan = {formatTRY(POINT_VALUE_KURUS)}. {MIN_POINTS_TO_SPEND} puana ulaşınca
-          siparişinde kullanabilirsin.
+          • Oyunu kazanırsan {GAME_WIN_POINTS} {POINTS_NAME} kazanırsın.
+        </Text>
+        <Text style={ui.muted}>
+          • Online ödediğin bir sipariş iptal olursa iadeyi kartın yerine buraya alabilirsin.
+        </Text>
+        <Text style={ui.muted}>
+          • 1 {POINTS_NAME} = {formatTRY(POINT_VALUE_KURUS)}. {MIN_POINTS_TO_SPEND} {POINTS_NAME}{' '}
+          olunca siparişinde kullanabilirsin.
         </Text>
         <LinkButton label="Siparişlerime git" onPress={onOpenOrders} />
       </View>
@@ -83,7 +92,7 @@ export function WalletScreen({ onOpenOrders }: { onOpenOrders: () => void }) {
       <View style={[ui.card, { gap: 8 }]}>
         <Text style={ui.h2}>Hareketler</Text>
         {data.entries.length === 0 ? (
-          <Text style={ui.muted}>Henüz puan hareketi yok.</Text>
+          <Text style={ui.muted}>Henüz hareket yok.</Text>
         ) : (
           data.entries.map((e) => (
             <View

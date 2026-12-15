@@ -4,8 +4,13 @@ import type {
   AdminCustomerSort,
   AdminLoginResponse,
   AdminOverview,
+  AdminPasswordResetDto,
   AdminRestaurantDetail,
+  PlatformSettingsDto,
+  PlatformSettingsInput,
   ReportPeriod,
+  SupportStatus,
+  SupportTicketDto,
 } from "@uff/shared";
 
 export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3000";
@@ -74,4 +79,16 @@ export const api = {
   customer: (id: string) => call<AdminCustomerDetail>(`/admin/customers/${encodeURIComponent(id)}`),
   retryRefund: (orderId: string) =>
     call<{ ok: boolean; message: string }>(`/admin/orders/${encodeURIComponent(orderId)}/refund`, { method: "POST" }),
+  settings: () => call<PlatformSettingsDto>("/admin/settings"),
+  saveSettings: (input: PlatformSettingsInput) =>
+    call<PlatformSettingsDto>("/admin/settings", { method: "POST", body: JSON.stringify(input) }),
+  tickets: (status: SupportStatus | "ALL") => call<SupportTicketDto[]>(`/admin/support?status=${status}`),
+  replyTicket: (id: string, reply: string) =>
+    call<SupportTicketDto>(`/admin/support/${encodeURIComponent(id)}/reply`, {
+      method: "POST",
+      body: JSON.stringify({ reply }),
+    }),
+  closeTicket: (id: string) =>
+    call<SupportTicketDto>(`/admin/support/${encodeURIComponent(id)}/close`, { method: "POST" }),
+  passwordResets: () => call<AdminPasswordResetDto[]>("/admin/password-resets"),
 };

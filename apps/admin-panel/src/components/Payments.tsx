@@ -61,6 +61,16 @@ export function Payments({
             </div>
           </div>
           <div>
+            <span className="muted small">Cüzdana iade ({label})</span>
+            <div>
+              <strong>{tl(p.walletRefundedTotal ?? 0)}</strong>{" "}
+              <span className="muted small">
+                {p.walletRefundedCount ?? 0} iade
+                {p.refundPendingCount ? ` · ${p.refundPendingCount} tercih bekliyor` : ""}
+              </span>
+            </div>
+          </div>
+          <div>
             <span className="muted small">Şu an ödeme sayfasında</span>
             <div>
               <strong>{p.awaitingCount}</strong> <span className="muted small">sipariş</span>

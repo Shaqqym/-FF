@@ -9,7 +9,10 @@ import {
   ACTIVE_ORDER_STATUSES,
   ORDER_STATUS_LABELS_TR,
   bestCampaign,
+  campaignDiscount as campaignDiscountFor,
   canCustomerCancel,
+  CUSTOMER_CANCEL_WINDOW_MINUTES,
+  isCampaignLive,
   canRestaurantTransition,
   effectiveTimes,
   MAX_PACKAGES_PER_ORDER,
@@ -21,12 +24,15 @@ import {
   type OrderDto,
   type EarningsReport,
   type OrderStatus,
+  type RefundTarget,
   type ReportPeriod,
   periodRange,
   trDateKey,
 } from '@uff/shared';
 import { Prisma } from '../generated/prisma/client.js';
 import { PaymentsService } from '../payments/payments.service.js';
+import { PushService } from '../platform/push.service.js';
+import { SettingsService } from '../platform/settings.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { OrdersGateway } from '../realtime/orders.gateway.js';
 import { buildEarningsReport } from './earnings.js';
@@ -40,6 +46,8 @@ export class OrdersService {
     private readonly prisma: PrismaService,
     private readonly gateway: OrdersGateway,
     private readonly payments: PaymentsService,
+    private readonly settings: SettingsService,
+    private readonly push: PushService,
   ) {}
 
   /**
@@ -155,17 +163,30 @@ export class OrdersService {
         'Sepet tutarı restoranın minimum sipariş tutarının altında',
       );
 
-    // Kampanya yalnızca menü ürünlerine uygulanır (paketler zaten indirimli)
-    const campaign = bestCampaign(
-      restaurant.campaigns.map((c) => ({
-        ...c,
-        endsAt: c.endsAt?.toISOString() ?? null,
-      })),
-      priced.subtotal,
-      now.getTime(),
-    );
+    // Kampanya yalnızca menü ürünlerine uygulanır (paketler zaten indirimli).
+    // Müşteri sepette seçtiyse o, seçmediyse (eski sürüm) en iyisi; null: kampanyasız.
+    const liveCampaigns = restaurant.campaigns.map((c) => ({
+      ...c,
+      endsAt: c.endsAt?.toISOString() ?? null,
+    }));
+    let campaign: { campaign: (typeof liveCampaigns)[number]; discount: number } | null = null;
+    if (input.campaignId === undefined) {
+      campaign = bestCampaign(liveCampaigns, priced.subtotal, now.getTime());
+    } else if (input.campaignId) {
+      const chosen = liveCampaigns.find((c) => c.id === input.campaignId);
+      if (!chosen || !isCampaignLive(chosen, now.getTime()))
+        throw new BadRequestException('Seçtiğin kampanya artık geçerli değil, sepetini yenile');
+      const discount = campaignDiscountFor(chosen, priced.subtotal);
+      if (!discount)
+        throw new BadRequestException(
+          `"${chosen.title}" kampanyasının koşulu sağlanmıyor, sepetini kontrol et`,
+        );
+      campaign = { campaign: chosen, discount };
+    }
     const campaignDiscount = campaign?.discount ?? 0;
-    const payable = subtotal + restaurant.deliveryFee - campaignDiscount;
+    // Ücretsiz teslimat kampanyası (yönetim panelinden açılır/kapanır)
+    const delivery = await this.settings.deliveryFee(restaurant.deliveryFee);
+    const payable = subtotal + delivery.deliveryFee - campaignDiscount;
 
     const customer = customerUserId
       ? { id: customerUserId }
@@ -242,7 +263,8 @@ export class OrdersService {
               // Online ödemede restoran siparişi ödeme alınınca görür
               paymentStatus: online ? 'AWAITING' : 'NONE',
               subtotal,
-              deliveryFee: restaurant.deliveryFee,
+              deliveryFee: delivery.deliveryFee,
+              deliveryFeeWaived: delivery.waived,
               campaignDiscount,
               campaignId: campaign?.campaign.id ?? null,
               campaignTitle: campaign?.campaign.title ?? null,
@@ -306,11 +328,19 @@ export class OrdersService {
     return orders.map(toDto);
   }
 
-  /** Müşteri, restoran onaylamadan siparişini iptal eder. */
-  async cancelByCustomer(id: string, customerId: string): Promise<OrderDto> {
+  /**
+   * Müşteri siparişini ilk CUSTOMER_CANCEL_WINDOW_MINUTES dakika içinde iptal
+   * eder (kurye yola çıkmadıysa). Online ödenmişse iade kartına ya da
+   * müşterinin seçimiyle ÜFF Cüzdan'a yapılır.
+   */
+  async cancelByCustomer(
+    id: string,
+    customerId: string,
+    refundTo: RefundTarget = 'CARD',
+  ): Promise<OrderDto> {
     const current = await this.prisma.order.findUnique({
       where: { id },
-      select: { status: true, customerId: true, paymentStatus: true },
+      select: { status: true, customerId: true, paymentStatus: true, createdAt: true },
     });
     if (!current || current.customerId !== customerId)
       throw new NotFoundException('Sipariş bulunamadı');
@@ -320,18 +350,21 @@ export class OrdersService {
       if (await this.payments.abandon(id)) return this.get(id);
       const fresh = await this.prisma.order.findUniqueOrThrow({
         where: { id },
-        select: { status: true, paymentStatus: true },
+        select: { status: true, paymentStatus: true, createdAt: true },
       });
       if (fresh.paymentStatus === 'AWAITING')
         throw new BadRequestException(
           'Ödeme durumu şu an doğrulanamadı, biraz sonra tekrar dene',
         );
-      current.status = fresh.status;
-      current.paymentStatus = fresh.paymentStatus;
+      Object.assign(current, fresh);
     }
-    if (!canCustomerCancel(current.status))
+    if (!canCustomerCancel(current))
       throw new BadRequestException(
-        'Restoran siparişi onayladı, artık uygulamadan iptal edilemez. Restoranı arayın.',
+        current.status === 'PENDING' ||
+          current.status === 'ACCEPTED' ||
+          current.status === 'PREPARING'
+          ? `Sipariş ${CUSTOMER_CANCEL_WINDOW_MINUTES} dakikadan önce verildiği için artık uygulamadan iptal edilemez. Restoranı arayabilirsin.`
+          : 'Bu sipariş artık iptal edilemez.',
       );
     const count = await this.prisma.$transaction(async (tx) => {
       const { count } = await tx.order.updateMany({
@@ -343,12 +376,31 @@ export class OrdersService {
     });
     if (count === 0)
       throw new BadRequestException(
-        'Restoran siparişi az önce onayladı, artık uygulamadan iptal edilemez.',
+        'Siparişin durumu az önce değişti, sayfayı yenileyip tekrar dene.',
       );
     let dto = await this.get(id);
     this.gateway.emitStatusChanged(dto.id, dto.restaurant.id, dto.status);
-    if (dto.paymentStatus === 'PAID') dto = await this.payments.refund(id);
+    if (dto.paymentStatus === 'PAID')
+      dto =
+        refundTo === 'WALLET'
+          ? await this.payments.refundToWallet(id, customerId)
+          : await this.payments.refund(id);
     return dto;
+  }
+
+  /** Restoran iptal ettiyse müşteri iadesini kartına mı cüzdana mı istediğini seçer */
+  async chooseRefund(id: string, customerId: string, refundTo: RefundTarget): Promise<OrderDto> {
+    const order = await this.prisma.order.findUnique({
+      where: { id },
+      select: { customerId: true, paymentStatus: true },
+    });
+    if (!order || order.customerId !== customerId)
+      throw new NotFoundException('Sipariş bulunamadı');
+    if (order.paymentStatus !== 'REFUND_PENDING')
+      throw new BadRequestException('Bu siparişin iadesi zaten yapıldı');
+    return refundTo === 'WALLET'
+      ? this.payments.refundToWallet(id, customerId)
+      : this.payments.refund(id);
   }
 
   /**
@@ -449,7 +501,7 @@ export class OrdersService {
   ): Promise<OrderDto> {
     const current = await this.prisma.order.findUnique({
       where: { id },
-      select: { status: true, restaurantId: true, paymentStatus: true },
+      select: { status: true, restaurantId: true, paymentStatus: true, customerId: true },
     });
     if (
       !current ||
@@ -493,12 +545,42 @@ export class OrdersService {
 
     let dto = await this.get(id);
     this.gateway.emitStatusChanged(dto.id, dto.restaurant.id, dto.status);
-    // Online ödenmiş sipariş iptal/ret edildiyse para otomatik iade edilir
+    // Online ödenmiş sipariş iptal/ret edildiyse müşteriye iade tercihi sorulur
+    // (kart ya da ÜFF Cüzdan); süresinde seçmezse kartına iade edilir.
     if (
       (status === 'CANCELLED' || status === 'REJECTED') &&
       dto.paymentStatus === 'PAID'
     )
-      dto = await this.payments.refund(id);
+      dto = await this.payments.askRefundChoice(id);
+    this.notifyStatus(dto, current.customerId);
     return dto;
+  }
+
+  /** Müşteriye durum bildirimi (yola çıktı, teslim edildi, iptal/ret) */
+  private notifyStatus(dto: OrderDto, customerId: string) {
+    const name = dto.restaurant.name;
+    let msg: { title: string; body: string } | null = null;
+    if (dto.status === 'ON_THE_WAY')
+      msg = {
+        title: '🛵 Siparişin yola çıktı',
+        body: `${name} siparişini kuryeye verdi${dto.courierName ? ` (${dto.courierName})` : ''}. Afiyet olsun şimdiden!`,
+      };
+    else if (dto.status === 'DELIVERED')
+      msg = {
+        title: '✅ Siparişin teslim edildi',
+        body: `${name} siparişin teslim edildi. Oyun hakkın açıldı, oyna ve 10 ÜFFpara kazan! 🎮`,
+      };
+    else if (dto.status === 'CANCELLED' || dto.status === 'REJECTED')
+      msg = {
+        title: dto.status === 'REJECTED' ? '😔 Sipariş reddedildi' : '❌ Sipariş iptal edildi',
+        body:
+          dto.paymentStatus === 'REFUND_PENDING'
+            ? `${name} siparişini karşılayamadı. İadeni kartına mı ÜFF Cüzdan'a mı istersin? Seçmek için dokun.`
+            : `${name} siparişini karşılayamadı.`,
+      };
+    if (!msg) return;
+    this.push.fire(
+      this.push.toUsers([customerId], { ...msg, data: { type: 'order', orderId: dto.id } }),
+    );
   }
 }

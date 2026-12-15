@@ -17,6 +17,8 @@ import {
 } from '@nestjs/common';
 import {
   isDateKey,
+  type PlatformSettingsInput,
+  type SupportStatus,
   trDateKey,
   type AdminCustomerSort,
   type AdminLoginResponse,
@@ -31,6 +33,11 @@ import {
 } from './admin-token.js';
 import { AdminCustomersService } from './admin-customers.service.js';
 import { AdminService } from './admin.service.js';
+import { ZodValidationPipe } from '../common/zod-validation.pipe.js';
+import { CustomerPlatformService } from '../platform/customer-platform.service.js';
+import { PasswordResetService } from '../platform/password-reset.service.js';
+import { settingsSchema, supportReplySchema } from '../platform/schemas.js';
+import { SettingsService } from '../platform/settings.service.js';
 
 const parsePeriod = (p?: string): ReportPeriod =>
   p === 'week' || p === 'month' ? p : 'day';
@@ -58,6 +65,9 @@ export class AdminController {
   constructor(
     private readonly admin: AdminService,
     private readonly customers: AdminCustomersService,
+    private readonly settings: SettingsService,
+    private readonly platform: CustomerPlatformService,
+    private readonly resets: PasswordResetService,
   ) {}
 
   @Post('login')
@@ -157,5 +167,54 @@ export class AdminController {
   @UseGuards(AdminAuthGuard)
   customer(@Param('id') id: string) {
     return this.customers.detail(id);
+  }
+
+  /** Platform ayarları: ücretsiz teslimat, sürpriz paket fiyat tavanları */
+  @Get('settings')
+  @UseGuards(AdminAuthGuard)
+  getSettings() {
+    return this.settings.get();
+  }
+
+  @Post('settings')
+  @HttpCode(200)
+  @UseGuards(AdminAuthGuard)
+  updateSettings(
+    @Body(new ZodValidationPipe(settingsSchema)) body: PlatformSettingsInput,
+  ) {
+    return this.settings.update(body);
+  }
+
+  /** Yardım merkezi talepleri (?status=OPEN|ANSWERED|CLOSED|ALL) */
+  @Get('support')
+  @UseGuards(AdminAuthGuard)
+  support(@Query('status') status?: string) {
+    const s: SupportStatus | 'ALL' =
+      status === 'ANSWERED' || status === 'CLOSED' || status === 'ALL' ? status : 'OPEN';
+    return this.platform.adminTickets(s);
+  }
+
+  @Post('support/:id/reply')
+  @HttpCode(200)
+  @UseGuards(AdminAuthGuard)
+  replySupport(
+    @Param('id') id: string,
+    @Body(new ZodValidationPipe(supportReplySchema)) body: { reply: string },
+  ) {
+    return this.platform.reply(id, body.reply);
+  }
+
+  @Post('support/:id/close')
+  @HttpCode(200)
+  @UseGuards(AdminAuthGuard)
+  closeSupport(@Param('id') id: string) {
+    return this.platform.close(id);
+  }
+
+  /** SMS altyapısı yokken bekleyen şifre sıfırlama talepleri (kodlarıyla) */
+  @Get('password-resets')
+  @UseGuards(AdminAuthGuard)
+  passwordResets() {
+    return this.resets.pending();
   }
 }

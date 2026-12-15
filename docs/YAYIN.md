@@ -183,6 +183,33 @@ iptal olur. Ödenmiş sipariş iptal/ret edilirse para otomatik iade edilir; iad
 olmazsa yönetim panelinin ana ekranında **Online ödemeler** kartında görünür,
 oradan tekrar denenebilir.
 
+Ödenmiş sipariş restoran tarafından iptal/ret edilirse müşteriye "ÜFF cüzdana mı,
+karta mı?" diye sorulur. Cüzdanı seçerse tutar ÜFFpara olarak hemen yüklenir
+(1 ÜFFpara = 1 TL); 12 saat içinde seçmezse otomatik karta iade edilir.
+
+### 5f. Bildirimler (push) ve şifre sıfırlama SMS'i
+
+**Bildirimler (Android):** Expo bildirimleri Android'de Firebase (FCM) üzerinden gider.
+
+1. https://console.firebase.google.com → yeni proje → Android uygulaması ekleyin,
+   paket adı müşteri uygulamasının `app.json` içindeki `android.package` değeri.
+2. İnen `google-services.json` dosyasını `apps/customer/` klasörüne koyun
+   (git'e eklenmez; EAS'te `GOOGLE_SERVICES_JSON` adlı **dosya** değişkeni de olur).
+3. Firebase → Proje ayarları → Hizmet hesapları → yeni özel anahtar (JSON) indirin,
+   `npx eas-cli credentials` → Android → Google Service Account → FCM V1 olarak yükleyin.
+4. Yeni APK derleyin. Eski APK'lar bildirim alamaz.
+
+İsteğe bağlı api değişkenleri: `EXPO_ACCESS_TOKEN` (Expo hesabında "Enhanced push
+security" açıksa), `PUSH_DISABLED=true` (bildirimleri tamamen kapatır).
+
+**Şifremi unuttum:** api servisine Netgsm bilgileri eklenirse kod SMS ile gider:
+`NETGSM_USERNAME`, `NETGSM_PASSWORD`, `NETGSM_HEADER` (onaylı SMS başlığı).
+Eklenmezse kod yönetim panelinde **Destek → Şifre sıfırlama talepleri** bölümünde
+görünür; kişiyi kayıtlı numarasından arayıp kodu siz söylersiniz.
+
+**Platform ayarları:** Ücretsiz teslimat kampanyası ve sürpriz paket fiyat
+sınırları yönetim panelinde **Ayarlar** sayfasından değiştirilir.
+
 ### 5b. (İsteğe bağlı) Paneli Railway yerine Vercel'e koymak
 1. https://vercel.com → GitHub hesabınızla girin → **Add New…** → **Project**.
 2. **Shaqqym/-FF** deposunun yanındaki **Import**'a basın.

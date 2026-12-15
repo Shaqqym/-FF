@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Linking, ScrollView, Text, View } from 'react-native';
+import { Linking, Pressable, ScrollView, Text, View } from 'react-native';
 import { io } from 'socket.io-client';
 import {
   ONLINE_PAYMENT_TIMEOUT_MINUTES,
@@ -7,14 +7,22 @@ import {
   PAYMENT_METHOD_LABELS_TR,
   isPrepaid,
   SocketEvents,
+  CUSTOMER_CANCEL_WINDOW_MINUTES,
+  FREE_DELIVERY_CAMPAIGN_TITLE,
+  POINTS_NAME,
+  REFUND_CHOICE_HOURS,
   canCustomerCancel,
+  customerCancelDeadline,
+  formatCountdown,
   formatTRY,
+  kurusToPoints,
+  type RefundTarget,
   type OrderDto,
   type OrderStatus,
   type OrderStatusChangedEvent,
 } from '@uff/shared';
 import { API_URL, api } from '../api';
-import { Button, ErrorView, Header, Loading, SecondaryButton } from '../components';
+import { Button, ErrorView, Header, Loading, SecondaryButton, useTicker } from '../components';
 import { formatOrderTime } from '../format';
 import { awaitingPayment, payOnline, statusLabel } from '../payment';
 import { useSession } from '../session';
@@ -49,12 +57,15 @@ export function OrderTrackingScreen({
   onBack,
   onReorder,
   onChanged,
+  onHelp,
 }: {
   orderId: string;
   onBack: () => void;
   onReorder: (order: OrderDto) => Promise<void>;
   /** Durum değişince Siparişlerim listesini tazelemek için */
   onChanged?: () => void;
+  /** Yardım merkezini bu siparişle aç */
+  onHelp: (orderId: string) => void;
 }) {
   const { customer } = useSession();
   const {
@@ -96,11 +107,31 @@ export function OrderTrackingScreen({
     };
   }, [orderId, setData, onChanged]);
 
+  const [refundTo, setRefundTo] = useState<RefundTarget>('CARD');
+  const [choosing, setChoosing] = useState<RefundTarget | null>(null);
+  const cancelOpen = !!order && order.paymentStatus !== 'AWAITING' && canCustomerCancel(order);
+  const now = useTicker(cancelOpen);
+  const cancelLeft = order ? formatCountdown(customerCancelDeadline(order) - now) : null;
+
+  async function chooseRefund(to: RefundTarget) {
+    setActionError(null);
+    setChoosing(to);
+    try {
+      setData(await api.refundChoice(orderId, to));
+      onChanged?.();
+    } catch (e) {
+      setActionError((e as Error).message);
+      void reload();
+    } finally {
+      setChoosing(null);
+    }
+  }
+
   async function cancel() {
     setActionError(null);
     setCancelling(true);
     try {
-      setData(await api.cancelOrder(orderId));
+      setData(await api.cancelOrder(orderId, refundTo));
       setConfirmCancel(false);
       onChanged?.();
     } catch (e) {
@@ -180,6 +211,27 @@ export function OrderTrackingScreen({
             </Text>
             <Text style={ui.muted}>{hint(order)}</Text>
           </View>
+
+          {order.paymentStatus === 'REFUND_PENDING' && customer ? (
+            <View style={[ui.card, { gap: 10, borderColor: colors.brand, borderWidth: 2 }]}>
+              <Text style={ui.h2}>💸 İadeni nasıl almak istersin?</Text>
+              <Text style={ui.muted}>
+                Ödediğin {formatTRY(order.total)} iade edilecek. ÜFF Cüzdan'a anında {kurusToPoints(order.total)}{' '}
+                {POINTS_NAME} olarak geçer ve sonraki siparişlerinde kullanırsın. Kartına iade bankana göre birkaç iş
+                günü sürebilir. {REFUND_CHOICE_HOURS} saat içinde seçmezsen kartına iade edilir.
+              </Text>
+              <Button
+                label={`👛 ÜFF Cüzdan'a aktar (${kurusToPoints(order.total)} ${POINTS_NAME})`}
+                loading={choosing === 'WALLET'}
+                onPress={() => void chooseRefund('WALLET')}
+              />
+              <SecondaryButton
+                label="💳 Kartıma iade et"
+                loading={choosing === 'CARD'}
+                onPress={() => void chooseRefund('CARD')}
+              />
+            </View>
+          ) : null}
 
           {awaiting && customer ? (
             <View style={[ui.card, { gap: 10, borderColor: colors.brand }]}>
@@ -269,6 +321,10 @@ export function OrderTrackingScreen({
             ))}
             {order.deliveryFee ? (
               <Text style={ui.muted}>Teslimat {formatTRY(order.deliveryFee)}</Text>
+            ) : order.deliveryFeeWaived ? (
+              <Text style={{ color: colors.success }}>
+                🛵 {FREE_DELIVERY_CAMPAIGN_TITLE} −{formatTRY(order.deliveryFeeWaived)}
+              </Text>
             ) : null}
             {order.campaignDiscount ? (
               <Text style={{ color: colors.success }}>
@@ -277,7 +333,7 @@ export function OrderTrackingScreen({
             ) : null}
             {order.pointsDiscount ? (
               <Text style={{ color: colors.success }}>
-                👛 {order.pointsUsed} puan −{formatTRY(order.pointsDiscount)}
+                👛 {order.pointsUsed} {POINTS_NAME} −{formatTRY(order.pointsDiscount)}
               </Text>
             ) : null}
             <Text style={{ fontWeight: '700', marginTop: 4 }}>
@@ -301,10 +357,26 @@ export function OrderTrackingScreen({
           {actionError ? <Text style={ui.error}>{actionError}</Text> : null}
 
 
-          {customer && canCustomerCancel(order.status) ? (
+          {customer && cancelOpen ? (
             confirmCancel ? (
               <View style={[ui.card, { gap: 10 }]}>
                 <Text style={ui.h2}>Sipariş iptal edilsin mi?</Text>
+                {cancelLeft ? <Text style={ui.muted}>İptal için kalan süre: {cancelLeft}</Text> : null}
+                {order.paymentStatus === 'PAID' ? (
+                  <View style={{ gap: 8 }}>
+                    <Text style={{ fontWeight: '700' }}>İaden nereye yapılsın?</Text>
+                    <RefundOption
+                      checked={refundTo === 'WALLET'}
+                      onPress={() => setRefundTo('WALLET')}
+                      title={`👛 ÜFF Cüzdan (${kurusToPoints(order.total)} ${POINTS_NAME}, hemen)`}
+                    />
+                    <RefundOption
+                      checked={refundTo === 'CARD'}
+                      onPress={() => setRefundTo('CARD')}
+                      title="💳 Kartıma (bankana göre birkaç iş günü)"
+                    />
+                  </View>
+                ) : null}
                 <SecondaryButton
                   label="Evet, iptal et"
                   danger
@@ -315,11 +387,21 @@ export function OrderTrackingScreen({
               </View>
             ) : (
               <SecondaryButton
-                label="Siparişi iptal et"
+                label={`Siparişi iptal et${cancelLeft ? ` (${cancelLeft})` : ''}`}
                 danger
                 onPress={() => setConfirmCancel(true)}
               />
             )
+          ) : null}
+          {customer && !cancelOpen && !finished && !awaiting ? (
+            <Text style={[ui.muted, { textAlign: 'center' }]}>
+              İlk {CUSTOMER_CANCEL_WINDOW_MINUTES} dakika geçtiği için sipariş uygulamadan iptal edilemez. Bir sorun
+              varsa restoranı ara ya da bize yaz.
+            </Text>
+          ) : null}
+
+          {customer && !awaiting ? (
+            <SecondaryButton label="💬 Bu siparişle ilgili sorun bildir" onPress={() => onHelp(order.id)} />
           ) : null}
 
           {finished ? (
@@ -345,6 +427,10 @@ function hint(order: OrderDto): string {
     return `${order.status === 'REJECTED' ? 'Restoran bu siparişi şu an karşılayamıyor.' : 'Sipariş iptal edildi.'} Ödediğin tutar kartına iade edildi; bankana göre hesabına geçmesi birkaç iş günü sürebilir.`;
   if (order.paymentStatus === 'REFUND_FAILED')
     return 'Sipariş iptal edildi. İaden işleniyor; ÜFF ekibi ilgileniyor.';
+  if (order.paymentStatus === 'REFUND_PENDING')
+    return `${order.status === 'REJECTED' ? 'Restoran bu siparişi şu an karşılayamıyor.' : 'Sipariş iptal edildi.'} Aşağıdan iadeni nasıl almak istediğini seç.`;
+  if (order.paymentStatus === 'WALLET_REFUNDED')
+    return `Sipariş iptal edildi. Ödediğin tutar ÜFF Cüzdan'ına ${kurusToPoints(order.total)} ${POINTS_NAME} olarak eklendi.`;
   if (order.paymentStatus === 'PAID' && order.status === 'ON_THE_WAY')
     return 'Kurye yolda. Ödemen alındı, kapıda ödeme yok.';
   return STEP_HINTS[order.status];
@@ -358,6 +444,10 @@ function paymentText(order: OrderDto): string {
       return '💳 Online ödeme · kartına iade edildi';
     case 'REFUND_FAILED':
       return '💳 Online ödeme · iade işleniyor';
+    case 'REFUND_PENDING':
+      return '💳 Online ödeme · iade tercihi bekleniyor';
+    case 'WALLET_REFUNDED':
+      return "💳 Online ödeme · ÜFF Cüzdan'a iade edildi";
     case 'AWAITING':
       return '💳 Online kartla ödenecek';
     case 'UNPAID':
@@ -365,4 +455,25 @@ function paymentText(order: OrderDto): string {
     default:
       return PAYMENT_METHOD_LABELS_TR[order.paymentMethod];
   }
+}
+
+function RefundOption({ checked, onPress, title }: { checked: boolean; onPress: () => void; title: string }) {
+  return (
+    <Pressable
+      onPress={onPress}
+      style={[ui.card, { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10 }, checked && { borderColor: colors.brand }]}
+    >
+      <View
+        style={{
+          width: 18,
+          height: 18,
+          borderRadius: 9,
+          borderWidth: 2,
+          borderColor: checked ? colors.brand : colors.muted,
+          backgroundColor: checked ? colors.brand : 'transparent',
+        }}
+      />
+      <Text style={{ flex: 1 }}>{title}</Text>
+    </Pressable>
+  );
 }

@@ -93,7 +93,30 @@ export const ORDER_ACTION_LABELS_TR: Partial<Record<OrderStatus, string>> = {
   CANCELLED: 'İptal et',
 };
 
-/** Müşteri siparişini yalnızca restoran onaylamadan iptal edebilir. */
-export function canCustomerCancel(status: OrderStatus): boolean {
-  return status === OrderStatus.PENDING;
+/** Müşteri siparişini verdikten sonra bu kadar dakika içinde iptal edebilir. */
+export const CUSTOMER_CANCEL_WINDOW_MINUTES = 3;
+
+/**
+ * Müşteri iptal süresinin bittiği an (ms). Online ödemede süre ödeme
+ * alındığında başlar (sunucu createdAt'i ödeme anına çeker).
+ */
+export function customerCancelDeadline(order: { createdAt: string | Date }): number {
+  return new Date(order.createdAt).getTime() + CUSTOMER_CANCEL_WINDOW_MINUTES * 60_000;
+}
+
+/**
+ * Müşteri siparişini ilk CUSTOMER_CANCEL_WINDOW_MINUTES dakika içinde,
+ * kurye yola çıkmadıysa iptal edebilir; sonra iptal edemez.
+ * (Eski uygulamalar yalnızca durumu gönderir: onay beklerken izin verilir.)
+ */
+export function canCustomerCancel(
+  order: OrderStatus | { status: OrderStatus; createdAt: string | Date },
+  now = Date.now(),
+): boolean {
+  if (typeof order === 'string') return order === OrderStatus.PENDING;
+  const open =
+    order.status === OrderStatus.PENDING ||
+    order.status === OrderStatus.ACCEPTED ||
+    order.status === OrderStatus.PREPARING;
+  return open && now < customerCancelDeadline(order);
 }

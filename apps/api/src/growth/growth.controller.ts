@@ -14,6 +14,7 @@ import {
   LAUNCH_CITY,
   type AssistantRequest,
   type CampaignInput,
+  type GameMoveRequest,
   type ReviewInput,
   type SurprisePackageInput,
 } from '@uff/shared';
@@ -37,6 +38,7 @@ import {
   campaignSchema,
   campaignUpdateSchema,
   guessSchema,
+  moveSchema,
   packageSchema,
   replySchema,
   reviewSchema,
@@ -60,8 +62,22 @@ export class CustomerGrowthController {
 
   @Post('orders/:id/game/start')
   @HttpCode(200)
-  start(@CurrentCustomer() c: CustomerAuth, @Param('id') id: string) {
-    return this.growth.startGame(id, c.userId);
+  start(
+    @CurrentCustomer() c: CustomerAuth,
+    @Param('id') id: string,
+    @Body() body: { random?: unknown } | undefined,
+  ) {
+    return this.growth.startGame(id, c.userId, body?.random === true);
+  }
+
+  @Post('orders/:id/game/move')
+  @HttpCode(200)
+  move(
+    @CurrentCustomer() c: CustomerAuth,
+    @Param('id') id: string,
+    @Body(new ZodValidationPipe(moveSchema)) body: GameMoveRequest,
+  ) {
+    return this.growth.move(id, c.userId, body);
   }
 
   @Post('orders/:id/game/guess')

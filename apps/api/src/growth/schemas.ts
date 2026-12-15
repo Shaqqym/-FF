@@ -45,6 +45,13 @@ export const guessSchema = z.object({
   guess: z.string({ error: 'Tahmin yazın' }).trim().min(1).max(30),
 });
 
+export const moveSchema = z.object({
+  guess: z.string().trim().min(1).max(30).optional(),
+  answers: z.array(z.number().int().min(-1000).max(100_000)).max(10).optional(),
+  number: z.number().int().optional(),
+  flip: z.array(z.number().int()).min(1).max(2).optional(),
+});
+
 const campaignFields = {
   title: z
     .string({ error: 'Kampanya adı gerekli' })
@@ -79,6 +86,7 @@ export const campaignUpdateSchema = z
 
 export const packageSchema = z
   .object({
+    size: z.enum(['SMALL', 'MEDIUM', 'LARGE'], { error: 'Paket boyunu seç (küçük, orta, büyük)' }),
     title: z
       .string({ error: 'Paket adı gerekli' })
       .trim()

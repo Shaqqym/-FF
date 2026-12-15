@@ -8,7 +8,14 @@ import { useAdmin } from "./AdminGate";
 export function Shell({ children }: { children: ReactNode }) {
   const { logout } = useAdmin();
   const path = usePathname();
-  const customers = path.startsWith("/musteri");
+  const section = path.startsWith("/musteri")
+    ? "customers"
+    : path.startsWith("/destek")
+      ? "support"
+      : path.startsWith("/ayarlar")
+        ? "settings"
+        : "restaurants";
+  const cls = (name: string) => (section === name ? "active" : "");
   return (
     <>
       <header className="topbar">
@@ -18,11 +25,17 @@ export function Shell({ children }: { children: ReactNode }) {
           <span>Yönetim Paneli</span>
         </Link>
         <nav className="topnav">
-          <Link href="/" className={customers ? "" : "active"}>
+          <Link href="/" className={cls("restaurants")}>
             Restoranlar
           </Link>
-          <Link href="/musteriler" className={customers ? "active" : ""}>
+          <Link href="/musteriler" className={cls("customers")}>
             Müşteriler
+          </Link>
+          <Link href="/destek" className={cls("support")}>
+            Destek
+          </Link>
+          <Link href="/ayarlar" className={cls("settings")}>
+            Ayarlar
           </Link>
         </nav>
         <button className="ghost" onClick={logout}>

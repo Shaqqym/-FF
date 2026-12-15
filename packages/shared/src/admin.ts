@@ -125,6 +125,11 @@ export interface AdminPaymentsSummary {
   /** Dönemde iade edilenler */
   refundedCount: number;
   refundedTotal: Kurus;
+  /** Dönemde müşterinin isteğiyle ÜFF Cüzdan'a iade edilenler (para ÜFF hesabında kalır) */
+  walletRefundedCount?: number;
+  walletRefundedTotal?: Kurus;
+  /** Müşterinin iade tercihi (kart / cüzdan) beklenen siparişler */
+  refundPendingCount?: number;
   /** Şu an ödeme sayfasında bekleyen siparişler */
   awaitingCount: number;
   /** İadesi başarısız olanlar (tüm zamanlar): elle ilgilenilmeli */

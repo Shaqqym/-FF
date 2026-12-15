@@ -6,7 +6,7 @@ import { PASSWORD_MIN_LENGTH, type RestaurantAuthResponse, type RestaurantTerms 
 import { api } from "@/lib/api";
 import { BRAND } from "@/lib/format";
 
-type Mode = "login" | "signup";
+type Mode = "login" | "signup" | "forgot";
 
 /** Giriş yap / Kayıt ol. Başarılı olunca oturumu üst bileşene verir. */
 export function AuthScreen({ onAuthed }: { onAuthed: (res: RestaurantAuthResponse) => void }) {
@@ -34,7 +34,9 @@ export function AuthScreen({ onAuthed }: { onAuthed: (res: RestaurantAuthRespons
       </div>
 
       {mode === "login" ? (
-        <LoginForm onAuthed={onAuthed} onSignup={() => setMode("signup")} />
+        <LoginForm onAuthed={onAuthed} onSignup={() => setMode("signup")} onForgot={() => setMode("forgot")} />
+      ) : mode === "forgot" ? (
+        <ForgotForm onAuthed={onAuthed} onBack={() => setMode("login")} />
       ) : (
         <SignupForm onAuthed={onAuthed} onLogin={() => setMode("login")} />
       )}
@@ -42,7 +44,15 @@ export function AuthScreen({ onAuthed }: { onAuthed: (res: RestaurantAuthRespons
   );
 }
 
-function LoginForm({ onAuthed, onSignup }: { onAuthed: (r: RestaurantAuthResponse) => void; onSignup: () => void }) {
+function LoginForm({
+  onAuthed,
+  onSignup,
+  onForgot,
+}: {
+  onAuthed: (r: RestaurantAuthResponse) => void;
+  onSignup: () => void;
+  onForgot: () => void;
+}) {
   const [login, setLogin] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -75,9 +85,102 @@ function LoginForm({ onAuthed, onSignup }: { onAuthed: (r: RestaurantAuthRespons
         {busy ? "Giriş yapılıyor…" : "Giriş yap"}
       </button>
       <p className="muted small">
+        <button type="button" className="link" onClick={onForgot}>
+          Şifremi unuttum
+        </button>
+      </p>
+      <p className="muted small">
         Hesabın yok mu?{" "}
         <button type="button" className="link" onClick={onSignup}>
           Restoranını kaydet
+        </button>
+      </p>
+    </form>
+  );
+}
+
+/** Şifremi unuttum: yetkili cep telefonuna (ya da ÜFF ekibinden) gelen kodla yeni şifre */
+function ForgotForm({ onAuthed, onBack }: { onAuthed: (r: RestaurantAuthResponse) => void; onBack: () => void }) {
+  const [login, setLogin] = useState("");
+  const [step, setStep] = useState<"request" | "code">("request");
+  const [info, setInfo] = useState<string | null>(null);
+  const [code, setCode] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function request(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await api.forgotPassword(login.trim());
+      setInfo(`${res.message} Kod ${res.expiresInMinutes} dakika geçerli.`);
+      setStep("code");
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function reset(e: React.FormEvent) {
+    e.preventDefault();
+    if (password.length < PASSWORD_MIN_LENGTH) return setError(`Şifre en az ${PASSWORD_MIN_LENGTH} karakter olmalı`);
+    setBusy(true);
+    setError(null);
+    try {
+      await api.resetPassword(login.trim(), code.trim(), password);
+      onAuthed(await api.login({ login: login.trim(), password }));
+    } catch (err) {
+      setError((err as Error).message);
+      setBusy(false);
+    }
+  }
+
+  return step === "request" ? (
+    <form className="card auth-form" onSubmit={request}>
+      <h2>Şifremi unuttum</h2>
+      <p className="muted small">E-postanı ya da yetkili cep telefonunu yaz. Kayıtlı telefona 6 haneli kod göndereceğiz.</p>
+      <label>
+        E-posta ya da cep telefonu
+        <input value={login} onChange={(e) => setLogin(e.target.value)} autoComplete="username" autoFocus required />
+      </label>
+      {error ? <p className="error">{error}</p> : null}
+      <button className="primary" disabled={busy}>
+        {busy ? "Gönderiliyor…" : "Kod gönder"}
+      </button>
+      <p className="muted small">
+        <button type="button" className="link" onClick={onBack}>
+          Girişe dön
+        </button>
+      </p>
+    </form>
+  ) : (
+    <form className="card auth-form" onSubmit={reset}>
+      <h2>Yeni şifre belirle</h2>
+      {info ? <p className="success">{info}</p> : null}
+      <label>
+        6 haneli kod
+        <input
+          value={code}
+          onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+          inputMode="numeric"
+          autoComplete="one-time-code"
+          required
+        />
+      </label>
+      <label>
+        Yeni şifre
+        <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" required />
+      </label>
+      {error ? <p className="error">{error}</p> : null}
+      <button className="primary" disabled={busy}>
+        {busy ? "Kaydediliyor…" : "Şifremi değiştir ve giriş yap"}
+      </button>
+      <p className="muted small">
+        <button type="button" className="link" onClick={() => setStep("request")}>
+          Kodu tekrar iste
         </button>
       </p>
     </form>

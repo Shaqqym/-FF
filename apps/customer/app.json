@@ -23,6 +23,20 @@
     "web": {
       "favicon": "./assets/favicon.png"
     },
-    "scheme": "uff"
+    "scheme": "uff",
+    "owner": "aztan",
+    "plugins": [
+      [
+        "expo-notifications",
+        {
+          "color": "#7A1C2C"
+        }
+      ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "dc0b71da-080f-4582-9572-50824295b4ec"
+      }
+    }
   }
 }

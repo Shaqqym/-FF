@@ -48,6 +48,10 @@ enum PaymentStatus {
   UNPAID
   REFUNDED
   REFUND_FAILED
+  // Restoran iptal/ret etti: müşteri iadeyi kart mı ÜFF Cüzdan mı seçecek
+  REFUND_PENDING
+  // Müşterinin isteğiyle ÜFF Cüzdan'a ÜFFpara olarak iade edildi
+  WALLET_REFUNDED
 }
 
 model City {
@@ -70,22 +74,26 @@ model District {
 }
 
 model User {
-  id            String             @id @default(cuid())
-  phone         String             @unique
-  name          String?
-  email         String?            @unique
-  role          UserRole           @default(CUSTOMER)
+  id             String             @id @default(cuid())
+  phone          String             @unique
+  name           String?
+  email          String?            @unique
+  role           UserRole           @default(CUSTOMER)
   // Restoran paneli girişi için (scrypt). Müşteriler şimdilik şifresiz.
-  passwordHash  String?
-  createdAt     DateTime           @default(now())
-  orders        Order[]
-  sessions      AuthSession[]
+  passwordHash   String?
+  createdAt      DateTime           @default(now())
+  orders         Order[]
+  sessions       AuthSession[]
   // Cüzdan: oyunlardan kazanılan puan (1 puan değeri: POINT_VALUE_KURUS)
-  pointsBalance Int                @default(0)
-  pointEntries  PointTransaction[]
-  reviews       Review[]
-  restaurant    Restaurant?        @relation("RestaurantStaff", fields: [restaurantId], references: [id])
-  restaurantId  String?
+  pointsBalance  Int                @default(0)
+  pointEntries   PointTransaction[]
+  reviews        Review[]
+  addresses      CustomerAddress[]
+  pushTokens     PushToken[]
+  passwordResets PasswordReset[]
+  supportTickets SupportTicket[]
+  restaurant     Restaurant?        @relation("RestaurantStaff", fields: [restaurantId], references: [id])
+  restaurantId   String?
   // Müşterinin onayladığı KVKK aydınlatma metni sürümü ve onay anı
   kvkkVersion    String?
   kvkkAcceptedAt DateTime?
@@ -217,59 +225,64 @@ model MenuItem {
 }
 
 model Order {
-  id               String        @id @default(cuid())
+  id                String          @id @default(cuid())
   // Müşteri ve restoranın konuşurken kullanacağı kısa sipariş numarası
-  code             String        @unique
-  customerId       String
-  customer         User          @relation(fields: [customerId], references: [id])
-  restaurantId     String
-  restaurant       Restaurant    @relation(fields: [restaurantId], references: [id])
-  status           OrderStatus   @default(PENDING)
-  paymentMethod    PaymentMethod
-  paymentStatus    PaymentStatus @default(NONE)
+  code              String          @unique
+  customerId        String
+  customer          User            @relation(fields: [customerId], references: [id])
+  restaurantId      String
+  restaurant        Restaurant      @relation(fields: [restaurantId], references: [id])
+  status            OrderStatus     @default(PENDING)
+  paymentMethod     PaymentMethod
+  paymentStatus     PaymentStatus   @default(NONE)
   // Online ödeme ayrıntıları (sağlayıcı: IYZICO / PAYTR)
-  paymentProvider  String?
+  paymentProvider   String?
   // Ödeme sayfası token'ı (sonucu sorgulamak için)
-  paymentToken     String?       @unique
+  paymentToken      String?         @unique
   // Sağlayıcıdaki ödeme numarası (iade için)
-  paymentId        String?
-  paidAt           DateTime?
-  refundedAt       DateTime?
+  paymentId         String?
+  paidAt            DateTime?
+  refundedAt        DateTime?
+  // REFUND_PENDING: müşterinin iade tercihini yapabileceği son an
+  refundChoiceUntil DateTime?
   // Son ödeme/iade hatası (yönetim panelinde gösterilir)
-  paymentError     String?
-  subtotal         Int
-  deliveryFee      Int
+  paymentError      String?
+  subtotal          Int
+  deliveryFee       Int
+  // Ücretsiz teslimat kampanyasıyla alınmayan (restoranın normal) teslimat ücreti
+  deliveryFeeWaived Int             @default(0)
   // Restoran kampanyası indirimi (restoran karşılar)
-  campaignDiscount Int           @default(0)
-  campaignId       String?
-  campaignTitle    String?
+  campaignDiscount  Int             @default(0)
+  campaignId        String?
+  campaignTitle     String?
   // Puanla ödenen kısım: kullanılan puan ve TL karşılığı (platform karşılar)
-  pointsUsed       Int           @default(0)
-  pointsDiscount   Int           @default(0)
+  pointsUsed        Int             @default(0)
+  pointsDiscount    Int             @default(0)
   // Müşterinin ödeyeceği tutar (kapıda ya da online) = subtotal + deliveryFee - indirimler
-  total            Int
+  total             Int
   // Sipariş anındaki tahmini süreler (dakika; yoğun mod dahil)
-  prepMinutes      Int           @default(15)
-  etaMinutes       Int           @default(35)
-  preparingAt      DateTime?
-  onTheWayAt       DateTime?
+  prepMinutes       Int             @default(15)
+  etaMinutes        Int             @default(35)
+  preparingAt       DateTime?
+  onTheWayAt        DateTime?
   // Sipariş anındaki müşteri bilgileri (kullanıcı profili sonradan değişse de korunur)
-  customerName     String
-  customerPhone    String
-  deliveryAddress  String
+  customerName      String
+  customerPhone     String
+  deliveryAddress   String
   // Müşterinin seçtiği teslimat bölgesi
-  deliveryArea     String?
+  deliveryArea      String?
   // Yola çıkarken seçilen kurye (müşteri "Kuryeyi ara" ile arar)
-  courierName      String?
-  courierPhone     String?
-  note             String?
-  createdAt        DateTime      @default(now())
-  updatedAt        DateTime      @updatedAt
+  courierName       String?
+  courierPhone      String?
+  note              String?
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
   // Teslim edildiği an (kazanç raporları bu tarihe göre hesaplanır)
-  deliveredAt      DateTime?
-  items            OrderItem[]
-  review           Review?
-  game             OrderGame?
+  deliveredAt       DateTime?
+  items             OrderItem[]
+  review            Review?
+  game              OrderGame?
+  supportTickets    SupportTicket[]
 
   @@index([restaurantId, status])
   @@index([paymentStatus, createdAt])
@@ -297,6 +310,8 @@ enum PointReason {
   GAME_WIN
   ORDER_PAYMENT
   ORDER_REFUND
+  // Online ödenmiş siparişin iadesi kart yerine cüzdana
+  REFUND_TO_WALLET
 }
 
 /**
@@ -315,13 +330,18 @@ model PointTransaction {
 }
 
 /**
- * Teslim edilen siparişten sonra oynanan kelime bulmacası (sipariş başına bir kez).
+ * Teslim edilen siparişten sonra oynanan oyun (sipariş başına bir kez).
+ * type rastgele seçilir; cevaplar ve oyun durumu data'da (yalnızca sunucuda).
  */
 model OrderGame {
   id         String    @id @default(cuid())
   orderId    String    @unique
   order      Order     @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  word       String
+  // WORD | EMOJI | QUIZ | MATH | NUMBER | MEMORY
+  type       String    @default("WORD")
+  // WORD/EMOJI: cevap kelime; diğerlerinde boş
+  word       String    @default("")
+  data       Json?
   attempts   Int       @default(0)
   won        Boolean?
   startedAt  DateTime  @default(now())
@@ -375,6 +395,12 @@ model Campaign {
   @@index([restaurantId])
 }
 
+enum PackageSize {
+  SMALL
+  MEDIUM
+  LARGE
+}
+
 /**
  * "Rafta kalmasın": günün sonunda kalan ürünler indirimli, sınırlı adet ve
  * süreyle satılır. Müşteri uygulamasında "Sürpriz paketler".
@@ -383,6 +409,8 @@ model SurprisePackage {
   id             String      @id @default(cuid())
   restaurantId   String
   restaurant     Restaurant  @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  // Küçük: 1 porsiyon, orta: 2-3, büyük: 4+ (her boyun ayrı fiyat tavanı var)
+  size           PackageSize @default(MEDIUM)
   title          String
   description    String?
   originalPrice  Int
@@ -413,4 +441,93 @@ model CustomerBlock {
   createdAt     DateTime   @default(now())
 
   @@unique([restaurantId, customerId])
+}
+
+/**
+ * Yönetim panelinden değiştirilen platform ayarları (anahtar → JSON değer),
+ * ör. freeDelivery, packageMaxPrices.
+ */
+model PlatformSetting {
+  key       String   @id
+  value     Json
+  updatedAt DateTime @updatedAt
+}
+
+/**
+ * Müşterinin kayıtlı teslimat adresleri
+ */
+model CustomerAddress {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  label     String
+  area      String
+  address   String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+}
+
+/**
+ * Expo push bildirim token'ı (bir müşterinin birden çok cihazı olabilir)
+ */
+model PushToken {
+  id        String   @id @default(cuid())
+  token     String   @unique
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  platform  String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+}
+
+/**
+ * Şifre sıfırlama kodu. Kodun SHA-256 özeti saklanır; SMS altyapısı yoksa
+ * (channel=SUPPORT) yönetim panelinde göstermek için kod da saklanır.
+ */
+model PasswordReset {
+  id          String    @id @default(cuid())
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  account     String
+  codeHash    String
+  supportCode String?
+  channel     String
+  attempts    Int       @default(0)
+  expiresAt   DateTime
+  usedAt      DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([userId, createdAt])
+}
+
+enum SupportStatus {
+  OPEN
+  ANSWERED
+  CLOSED
+}
+
+/**
+ * Yardım merkezi: müşterinin şikayet ve talepleri; ÜFF ekibi yanıtlar
+ */
+model SupportTicket {
+  id        String        @id @default(cuid())
+  code      String        @unique
+  userId    String
+  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  orderId   String?
+  order     Order?        @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  category  String
+  message   String
+  status    SupportStatus @default(OPEN)
+  reply     String?
+  repliedAt DateTime?
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+
+  @@index([status, createdAt])
+  @@index([userId, createdAt])
 }

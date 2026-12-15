@@ -24,7 +24,10 @@ export interface RestaurantSummary {
   /** Yoğun mod: 0 değilse sürelere eklenen dakika */
   busyExtraMinutes: number;
   minOrderAmount: Kurus;
+  /** Müşteriden alınacak teslimat ücreti (ücretsiz teslimat kampanyasında 0) */
   deliveryFee: Kurus;
+  /** Ücretsiz teslimat kampanyası varken restoranın normal teslimat ücreti */
+  originalDeliveryFee?: Kurus;
   isOpen: boolean;
   /** Teslimat yapılan bölgeler (boş: her yere) */
   deliveryAreas: string[];
@@ -37,6 +40,8 @@ export interface RestaurantSummary {
   /** Geçerli kampanya sayısı / satıştaki sürpriz paket sayısı (listede) */
   campaignCount?: number;
   packageCount?: number;
+  /** Listede öne çıkarılan kampanya (en yenisi) */
+  topCampaign?: Pick<CampaignDto, 'id' | 'title' | 'type' | 'value' | 'minOrderAmount'> | null;
 }
 
 export interface MenuItemDto {
@@ -83,8 +88,13 @@ export interface CreateOrderRequest {
   surprisePackages?: { packageId: string; quantity: number }[];
   /** Teslimat bölgesi (DELIVERY_AREA_GROUPS içinden) */
   deliveryArea?: string;
-  /** Cüzdandaki puanla öde (bakiye en az MIN_POINTS_TO_SPEND olmalı) */
+  /** Cüzdandaki ÜFFpara ile öde (bakiye en az MIN_POINTS_TO_SPEND olmalı) */
   usePoints?: boolean;
+  /**
+   * Sepette seçilen kampanya. Verilmezse en çok indirim sağlayan uygulanır;
+   * null: kampanya kullanma.
+   */
+  campaignId?: string | null;
   paymentMethod: PaymentMethod;
   customerName: string;
   /** 05XXXXXXXXX biçiminde */
@@ -112,8 +122,12 @@ export interface OrderDto {
   paymentStatus?: PaymentStatus;
   paidAt?: string | null;
   refundedAt?: string | null;
+  /** İade tercihi (kart / ÜFF Cüzdan) için son an; REFUND_PENDING'de dolu */
+  refundChoiceUntil?: string | null;
   subtotal: Kurus;
   deliveryFee: Kurus;
+  /** Ücretsiz teslimat kampanyasıyla alınmayan teslimat ücreti */
+  deliveryFeeWaived?: Kurus;
   campaignDiscount: Kurus;
   campaignTitle: string | null;
   pointsUsed: number;

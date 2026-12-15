@@ -46,5 +46,6 @@ export function statusLabel(
 ): string {
   if (o.paymentStatus === 'AWAITING') return 'Ödeme bekleniyor';
   if (o.paymentStatus === 'UNPAID') return 'Ödenmedi, iptal edildi';
+  if (o.paymentStatus === 'REFUND_PENDING') return 'İptal edildi · iade tercihini seç';
   return labels[o.status];
 }

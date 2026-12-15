@@ -4,13 +4,16 @@
  */
 import type { Kurus } from './money.js';
 
-/** 1 puanın TL karşılığı (kuruş). Değiştirmek için yalnızca bu satır yeter. */
+/** Cüzdan birimi: uygulamada "ÜFFpara" diye görünür (kodda "puan"). */
+export const POINTS_NAME = 'ÜFFpara';
+
+/** 1 ÜFFpara'nın TL karşılığı (kuruş). Değiştirmek için yalnızca bu satır yeter. */
 export const POINT_VALUE_KURUS = 100;
 /** Puan harcamak için cüzdanda en az bu kadar puan olmalı */
 export const MIN_POINTS_TO_SPEND = 100;
-/** Sipariş sonrası bulmacayı kazanınca verilen puan */
-export const GAME_WIN_POINTS = 5;
-/** Bulmacada tahmin hakkı ve süre */
+/** Sipariş sonrası oyunu kazanınca verilen ÜFFpara (her siparişte 1 oyun hakkı) */
+export const GAME_WIN_POINTS = 10;
+/** Kelime bulmacasında tahmin hakkı ve süre */
 export const GAME_MAX_ATTEMPTS = 3;
 export const GAME_TIME_LIMIT_SECONDS = 90;
 
@@ -82,8 +85,34 @@ export function campaignLabel(c: Pick<CampaignDto, 'type' | 'value' | 'minOrderA
   return c.minOrderAmount ? `${format(c.minOrderAmount)} ve üzeri sepette ${off}` : off;
 }
 
+/** Sürpriz paket boyu: müşteri porsiyonu görür, her boyun ayrı fiyat tavanı var */
+export type PackageSize = 'SMALL' | 'MEDIUM' | 'LARGE';
+
+export const PACKAGE_SIZES: readonly PackageSize[] = ['SMALL', 'MEDIUM', 'LARGE'];
+
+export const PACKAGE_SIZE_INFO: Record<PackageSize, { label: string; portions: string; icon: string }> = {
+  SMALL: { label: 'Küçük paket', portions: '1 porsiyon', icon: '🥡' },
+  MEDIUM: { label: 'Orta paket', portions: '2-3 porsiyon', icon: '🍱' },
+  LARGE: { label: 'Büyük paket', portions: '4+ porsiyon', icon: '🧺' },
+};
+
+/** "Orta paket · 2-3 porsiyon" */
+export const packageSizeText = (size: PackageSize | undefined | null) => {
+  const info = PACKAGE_SIZE_INFO[size ?? 'MEDIUM'];
+  return `${info.label} · ${info.portions}`;
+};
+
+/** Yönetim panelinden değiştirilebilen fiyat tavanlarının varsayılanı (kuruş) */
+export const DEFAULT_PACKAGE_MAX_PRICES: Record<PackageSize, Kurus> = {
+  SMALL: 15_000,
+  MEDIUM: 30_000,
+  LARGE: 50_000,
+};
+
 export interface SurprisePackageDto {
   id: string;
+  /** Eski kayıtlarda yoksa orta sayılır */
+  size: PackageSize;
   restaurantId: string;
   restaurantName?: string;
   restaurantImageUrl?: string | null;
@@ -99,6 +128,7 @@ export interface SurprisePackageDto {
 }
 
 export interface SurprisePackageInput {
+  size: PackageSize;
   title: string;
   description?: string | null;
   originalPrice: Kurus;
@@ -155,13 +185,17 @@ export function maskName(name: string | null | undefined): string {
   return rest.length ? `${first} ${rest[rest.length - 1]!.charAt(0).toLocaleUpperCase('tr-TR')}.` : first!;
 }
 
-export type PointReason = 'GAME_WIN' | 'ORDER_PAYMENT' | 'ORDER_REFUND';
+export type PointReason = 'GAME_WIN' | 'ORDER_PAYMENT' | 'ORDER_REFUND' | 'REFUND_TO_WALLET';
 
 export const POINT_REASON_LABELS_TR: Record<PointReason, string> = {
-  GAME_WIN: 'Bulmaca ödülü',
+  GAME_WIN: 'Oyun ödülü',
   ORDER_PAYMENT: 'Siparişte kullanıldı',
   ORDER_REFUND: 'Sipariş iptali, iade',
+  REFUND_TO_WALLET: 'Sipariş iadesi (karttan cüzdana)',
 };
+
+/** Karttan cüzdana iade: ödenen tutar kadar ÜFFpara (küsurat müşteri lehine yukarı yuvarlanır) */
+export const kurusToPoints = (kurus: Kurus): number => Math.ceil(kurus / POINT_VALUE_KURUS);
 
 export interface WalletDto {
   balance: number;
@@ -172,19 +206,7 @@ export interface WalletDto {
   entries: { id: string; amount: number; reason: PointReason; orderId: string | null; createdAt: string }[];
 }
 
-/** Bulmaca durumu (cevap hiçbir zaman gönderilmez) */
-export interface GameStateDto {
-  status: 'AVAILABLE' | 'PLAYING' | 'WON' | 'LOST' | 'UNAVAILABLE';
-  letters?: string[];
-  hint?: string;
-  length?: number;
-  attemptsLeft?: number;
-  secondsLeft?: number;
-  /** Bittiyse doğru kelime */
-  answer?: string;
-  pointsAwarded?: number;
-  message?: string;
-}
+// Oyun tipleri ve durumu: games.ts
 
 /**
  * Müşteri ekranındaki geri sayım: hazırlanma ve teslimat hedef zamanları.

@@ -53,6 +53,13 @@ export const PaymentStatus = {
   REFUNDED: 'REFUNDED',
   /** İade sağlayıcıda başarısız oldu; yönetimin elle ilgilenmesi gerekir */
   REFUND_FAILED: 'REFUND_FAILED',
+  /**
+   * Restoran iptal etti/reddetti: müşteriye iadeyi kartına mı ÜFF Cüzdan'a mı
+   * istediği soruluyor (REFUND_CHOICE_HOURS içinde seçmezse kartına iade edilir).
+   */
+  REFUND_PENDING: 'REFUND_PENDING',
+  /** Müşterinin isteğiyle ÜFF Cüzdan'a ÜFFpara olarak iade edildi */
+  WALLET_REFUNDED: 'WALLET_REFUNDED',
 } as const;
 
 export type PaymentStatus = (typeof PaymentStatus)[keyof typeof PaymentStatus];
@@ -64,7 +71,19 @@ export const PAYMENT_STATUS_LABELS_TR: Record<PaymentStatus, string> = {
   UNPAID: 'Ödenmedi',
   REFUNDED: 'İade edildi',
   REFUND_FAILED: 'İade başarısız',
+  REFUND_PENDING: 'İade tercihi bekleniyor',
+  WALLET_REFUNDED: 'ÜFF Cüzdan\'a iade edildi',
 };
+
+/** İade nereye: kartına ya da ÜFF Cüzdan'a (ÜFFpara) */
+export type RefundTarget = 'CARD' | 'WALLET';
+
+/** Müşteri bu kadar saat içinde iade tercihini yapmazsa iade kartına yapılır */
+export const REFUND_CHOICE_HOURS = 12;
+
+export interface RefundChoiceRequest {
+  refundTo: RefundTarget;
+}
 
 /** Ödeme sayfasında bu kadar dakika içinde ödenmeyen sipariş iptal edilir */
 export const ONLINE_PAYMENT_TIMEOUT_MINUTES = 20;
@@ -98,6 +117,10 @@ export function paymentLabelTR(order: {
       return 'Online · iade edildi';
     case 'REFUND_FAILED':
       return 'Online · iade bekliyor';
+    case 'REFUND_PENDING':
+      return 'Online · iade tercihi bekleniyor';
+    case 'WALLET_REFUNDED':
+      return 'Online · ÜFF Cüzdan\'a iade';
     case 'UNPAID':
       return 'Online · ödenmedi';
     case 'AWAITING':

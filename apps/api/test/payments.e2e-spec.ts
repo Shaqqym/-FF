@@ -228,8 +228,79 @@ describe.skipIf(!dbReady)('Online ödeme (e2e)', () => {
       .set('Authorization', `Bearer ${panelToken}`)
       .send({ status: 'REJECTED' })
       .expect(200);
-    expect(rejected.body.paymentStatus).toBe('REFUNDED');
+    // Restoran reddetti: müşteriye iade tercihi sorulur
+    expect(rejected.body.paymentStatus).toBe('REFUND_PENDING');
+    expect(rejected.body.refundChoiceUntil).toBeTruthy();
+    expect(provider.refunds).not.toContain('pay-1');
+    const card = await request(baseUrl)
+      .post(`/api/orders/${order.id}/refund-choice`)
+      .set('Authorization', `Bearer ${customerToken}`)
+      .send({ refundTo: 'CARD' })
+      .expect(200);
+    expect(card.body.paymentStatus).toBe('REFUNDED');
     expect(provider.refunds).toContain('pay-1');
+    // İkinci seçim yapılamaz
+    await request(baseUrl)
+      .post(`/api/orders/${order.id}/refund-choice`)
+      .set('Authorization', `Bearer ${customerToken}`)
+      .send({ refundTo: 'WALLET' })
+      .expect(400);
+  });
+
+  async function placePaid(paymentId: string) {
+    const order = await placeOnline();
+    await request(baseUrl)
+      .post(`/api/orders/${order.id}/payment`)
+      .set('Authorization', `Bearer ${customerToken}`)
+      .expect(200);
+    provider.results.set(lastToken(), {
+      status: 'SUCCESS',
+      paymentId,
+      orderId: order.id,
+      paidAmount: order.total,
+      errorMessage: null,
+    });
+    await request(baseUrl)
+      .post('/api/payments/iyzico/callback')
+      .type('form')
+      .send({ token: lastToken() })
+      .expect(200);
+    return order;
+  }
+
+  it('iade ÜFF Cüzdan\'a alınabilir; tercih yapılmazsa süre sonunda karta iade edilir', async () => {
+    const prisma = app.get(PrismaService);
+    const balance = async () =>
+      (await request(baseUrl).get('/api/me/wallet').set('Authorization', `Bearer ${customerToken}`).expect(200))
+        .body.balance as number;
+
+    // Müşteri ilk 3 dakikada iptal edip cüzdanı seçer
+    const a = await placePaid('pay-wallet');
+    const before = await balance();
+    const cancelled = await request(baseUrl)
+      .post(`/api/orders/${a.id}/cancel`)
+      .set('Authorization', `Bearer ${customerToken}`)
+      .send({ refundTo: 'WALLET' })
+      .expect(200);
+    expect(cancelled.body).toMatchObject({ status: 'CANCELLED', paymentStatus: 'WALLET_REFUNDED' });
+    expect(provider.refunds).not.toContain('pay-wallet');
+    expect(await balance()).toBe(before + Math.ceil(a.total / 100));
+
+    // Restoran reddetti, müşteri seçmedi: süre dolunca karta iade
+    const b = await placePaid('pay-late');
+    await request(baseUrl)
+      .patch(`/api/orders/${b.id}/status`)
+      .set('Authorization', `Bearer ${panelToken}`)
+      .send({ status: 'REJECTED' })
+      .expect(200);
+    await prisma.order.update({
+      where: { id: b.id },
+      data: { refundChoiceUntil: new Date(Date.now() - 1000) },
+    });
+    await app.get(PaymentsService).tick();
+    const o = (await request(baseUrl).get(`/api/orders/${b.id}`).expect(200)).body as OrderDto;
+    expect(o.paymentStatus).toBe('REFUNDED');
+    expect(provider.refunds).toContain('pay-late');
   });
 
   it('tutar tutmazsa sipariş iptal edilip iade edilir', async () => {

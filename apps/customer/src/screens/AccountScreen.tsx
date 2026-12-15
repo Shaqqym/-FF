@@ -3,23 +3,21 @@ import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { api } from '../api';
 import { Button, SecondaryButton } from '../components';
 import { useSession } from '../session';
-import { forgetAddress, loadAddresses } from '../storage';
-import { colors, ui } from '../theme';
+import { ui } from '../theme';
+import { AddressBook } from './Addresses';
 import { AuthForm } from './AuthForm';
 import { KvkkModal } from './Kvkk';
 import { WebFooter } from '../WebFooter';
 
-export function AccountScreen() {
+export function AccountScreen({ onHelp }: { onHelp: () => void }) {
   const { customer, setCustomer, signOut } = useSession();
   const [name, setName] = useState(customer?.name ?? '');
-  const [addresses, setAddresses] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [showKvkk, setShowKvkk] = useState(false);
 
   useEffect(() => {
     setName(customer?.name ?? '');
-    void loadAddresses().then(setAddresses);
   }, [customer]);
 
   if (!customer) {
@@ -30,6 +28,9 @@ export function AccountScreen() {
         keyboardShouldPersistTaps="handled"
       >
         <AuthForm intro="Siparişlerini takip etmek ve adreslerini hatırlamak için giriş yap." />
+        <Pressable onPress={onHelp} style={[ui.card, { gap: 2, marginTop: 16 }]}>
+          <Text style={{ fontWeight: '700' }}>💬 Yardım ve sık sorulanlar ›</Text>
+        </Pressable>
         <WebFooter />
       </ScrollView>
     );
@@ -71,35 +72,12 @@ export function AccountScreen() {
         />
       </View>
 
-      <View style={[ui.card, { gap: 8 }]}>
-        <Text style={ui.h2}>Kayıtlı adreslerim</Text>
-        {addresses.length ? (
-          addresses.map((a) => (
-            <View
-              key={a}
-              style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                gap: 8,
-                borderTopWidth: 1,
-                borderTopColor: colors.border,
-                paddingTop: 8,
-              }}
-            >
-              <Text style={{ flex: 1 }}>{a}</Text>
-              <Pressable
-                onPress={() => void forgetAddress(a).then(setAddresses)}
-                hitSlop={8}
-                accessibilityLabel="Adresi sil"
-              >
-                <Text style={{ color: colors.danger, fontWeight: '700' }}>Sil</Text>
-              </Pressable>
-            </View>
-          ))
-        ) : (
-          <Text style={ui.muted}>Sipariş verdiğin adresler burada saklanır.</Text>
-        )}
-      </View>
+      <AddressBook />
+
+      <Pressable onPress={onHelp} style={[ui.card, { gap: 2 }]}>
+        <Text style={{ fontWeight: '700' }}>💬 Yardım ve şikayet merkezi ›</Text>
+        <Text style={ui.muted}>Sorun bildir, şikayet ya da önerini ilet, sık sorulanlara bak</Text>
+      </Pressable>
 
       <Pressable onPress={() => setShowKvkk(true)} style={[ui.card, { gap: 2 }]}>
         <Text style={{ fontWeight: '700' }}>🔒 KVKK Aydınlatma Metni ›</Text>
