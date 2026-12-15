@@ -9,12 +9,14 @@ import {
 } from '@nestjs/common';
 import type {
   AddRestaurantRequest,
+  ChangePasswordRequest,
   RestaurantLoginRequest,
   RestaurantSignupRequest,
 } from '@uff/shared';
 import { ZodValidationPipe } from '../common/zod-validation.pipe.js';
 import {
   addRestaurantSchema,
+  changePasswordSchema,
   loginSchema,
   signupSchema,
   switchRestaurantSchema,
@@ -68,6 +70,18 @@ export class AuthController {
     body: AddRestaurantRequest,
   ) {
     return this.auth.addRestaurant(auth, body);
+  }
+
+  /** Şifre değiştirme (mevcut şifre gerekir; diğer oturumlar kapanır) */
+  @Post('password')
+  @HttpCode(200)
+  @UseGuards(RestaurantAuthGuard)
+  changePassword(
+    @CurrentRestaurant() auth: RestaurantAuth,
+    @Body(new ZodValidationPipe(changePasswordSchema))
+    body: ChangePasswordRequest,
+  ) {
+    return this.auth.changePassword(auth, body);
   }
 
   /** Paneldeki açık restoranı değiştirir */

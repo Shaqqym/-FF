@@ -84,6 +84,12 @@ export interface RestaurantAuthResponse extends RestaurantSessionDto {
 
 export const PASSWORD_MIN_LENGTH = 8;
 
+/** Panelden şifre değiştirme (giriş yapmışken) */
+export interface ChangePasswordRequest {
+  currentPassword: string;
+  newPassword: string;
+}
+
 /**
  * Müşteri uygulaması hesabı: telefon + şifre.
  * SMS doğrulaması eklenene kadar telefon numarası doğrulanmaz.

@@ -1,5 +1,6 @@
 import {
   type AddRestaurantRequest,
+  type ChangePasswordRequest,
   normalizeTrPhone,
   type CustomerLoginRequest,
   type CustomerSignupRequest,
@@ -100,6 +101,18 @@ export const signupSchema = z.object({
   password,
   ...newRestaurantFields,
 }) as unknown as z.ZodType<RestaurantSignupRequest>;
+
+export const changePasswordSchema = z
+  .object({
+    currentPassword: z
+      .string({ error: 'Mevcut şifre gerekli' })
+      .min(1, 'Mevcut şifre gerekli'),
+    newPassword: password,
+  })
+  .refine((v) => v.currentPassword !== v.newPassword, {
+    message: 'Yeni şifre mevcut şifreyle aynı olamaz',
+    path: ['newPassword'],
+  }) as unknown as z.ZodType<ChangePasswordRequest>;
 
 export const loginSchema = z.object({
   login: z
