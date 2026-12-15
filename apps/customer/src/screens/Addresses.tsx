@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Modal, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Modal, Pressable, ScrollView, View } from 'react-native';
+import { Text, TextInput } from '../Text';
 import { ADDRESS_LABELS, type AddressDto } from '@uff/shared';
 import { api } from '../api';
 import { AreaPicker, useArea } from '../area';

@@ -56,10 +56,11 @@ export class PushService {
     );
   }
 
-  /** Bildirim izni veren bütün müşterilere (restoran hesapları hariç) */
+  /** Bildirim izni veren ve kampanya bildirimlerini açık tutan bütün müşterilere (restoran hesapları hariç) */
   async toAllCustomers(msg: PushMessage) {
     const rows = await this.prisma.pushToken.findMany({
-      where: { user: { restaurantId: null } },
+      // Kampanya bildirimlerini kapatan müşteriler hariç
+      where: { user: { restaurantId: null, notifyCampaignPush: true } },
       select: { token: true },
     });
     await this.send(

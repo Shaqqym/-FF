@@ -1,5 +1,6 @@
 import { useCallback } from 'react';
-import { RefreshControl, ScrollView, Text, View } from 'react-native';
+import { RefreshControl, ScrollView, View } from 'react-native';
+import { Text } from '../Text';
 import {
   GAME_WIN_POINTS,
   MIN_POINTS_TO_SPEND,
@@ -47,7 +48,7 @@ export function WalletScreen({ onOpenOrders }: { onOpenOrders: () => void }) {
       <Text style={ui.title}>Cüzdan</Text>
 
       <View style={[ui.card, { backgroundColor: colors.brand, borderColor: colors.brand, gap: 6 }]}>
-        <Text style={{ color: '#f3d9dd' }}>{POINTS_NAME} bakiyen</Text>
+        <Text style={{ color: colors.onBrandMuted }}>{POINTS_NAME} bakiyen</Text>
         <Text style={{ color: '#fff', fontSize: 40, fontWeight: '900' }}>
           {data.balance} {POINTS_NAME}
         </Text>

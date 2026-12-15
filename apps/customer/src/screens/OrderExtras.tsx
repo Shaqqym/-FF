@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Pressable, Text, TextInput, View } from 'react-native';
+import { Pressable, View } from 'react-native';
+import { Text, TextInput } from '../Text';
 import { formatCountdown, orderTimeline, type OrderDto, type ReviewDto } from '@uff/shared';
 import { api } from '../api';
 import { Button, Stars, useTicker } from '../components';

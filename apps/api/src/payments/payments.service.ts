@@ -14,6 +14,7 @@ import {
   REFUND_CHOICE_HOURS,
   type OrderDto,
   type PaymentConfigDto,
+  type SavedCardsResponse,
   type StartPaymentResponse,
 } from '@uff/shared';
 import { orderInclude, releaseOrder, toDto, type OrderRow } from '../orders/order-dto.js';
@@ -70,6 +71,44 @@ export class PaymentsService implements OnModuleInit, OnModuleDestroy {
     };
   }
 
+  /** Hesabım > Kayıtlı kartlarım: kartlar ödeme kuruluşunda saklanır */
+  async savedCards(customerId: string): Promise<SavedCardsResponse> {
+    const available = this.provider.configured && !!this.provider.listCards;
+    const user = await this.prisma.user.findUnique({
+      where: { id: customerId },
+      select: { iyzicoCardUserKey: true },
+    });
+    const key = user?.iyzicoCardUserKey;
+    if (!available || !key) return { available, cards: [] };
+    try {
+      return { available, cards: await this.provider.listCards!(key) };
+    } catch (e) {
+      this.logger.warn(`Kayıtlı kartlar alınamadı: ${String(e)}`);
+      throw new ServiceUnavailableException(
+        'Kayıtlı kartların şu an alınamadı, biraz sonra tekrar dene',
+      );
+    }
+  }
+
+  async deleteCard(customerId: string, cardToken: string): Promise<SavedCardsResponse> {
+    const user = await this.prisma.user.findUnique({
+      where: { id: customerId },
+      select: { iyzicoCardUserKey: true },
+    });
+    const key = user?.iyzicoCardUserKey;
+    if (!key || !this.provider.deleteCard) throw new NotFoundException('Kart bulunamadı');
+    // Kartın bu müşteriye ait olduğu, sağlayıcıdaki listesinden doğrulanır
+    const cards = await this.savedCards(customerId);
+    if (!cards.cards.some((c) => c.token === cardToken))
+      throw new NotFoundException('Kart bulunamadı');
+    try {
+      await this.provider.deleteCard(key, cardToken);
+    } catch (e) {
+      throw new BadRequestException((e as Error).message || 'Kart silinemedi');
+    }
+    return this.savedCards(customerId);
+  }
+
   get providerName() {
     return this.provider.name;
   }
@@ -104,7 +143,7 @@ export class PaymentsService implements OnModuleInit, OnModuleDestroy {
     }
     const user = await this.prisma.user.findUnique({
       where: { id: customerId },
-      select: { email: true, createdAt: true },
+      select: { email: true, createdAt: true, iyzicoCardUserKey: true },
     });
     const restaurant = await this.prisma.restaurant.findUnique({
       where: { id: order.restaurant.id },
@@ -123,6 +162,7 @@ export class PaymentsService implements OnModuleInit, OnModuleDestroy {
           email: user?.email ?? null,
           ip: ip || SERVER_IP,
           registeredAt: user?.createdAt ?? new Date(),
+          cardUserKey: user?.iyzicoCardUserKey ?? null,
         },
         address: {
           city: restaurant?.city.name ?? 'Isparta',
@@ -184,6 +224,12 @@ export class PaymentsService implements OnModuleInit, OnModuleDestroy {
       return toDto(order);
 
     const result = await this.provider.retrieveCheckout(token);
+    // Müşteri kartını kaydettiyse kart saklama anahtarı hesabına yazılır
+    if (result.cardUserKey && order.customerId)
+      await this.prisma.user.updateMany({
+        where: { id: order.customerId, iyzicoCardUserKey: null },
+        data: { iyzicoCardUserKey: result.cardUserKey },
+      });
     if (result.status === 'PENDING') return toDto(order);
     if (result.status === 'FAILURE') {
       await this.prisma.order.updateMany({

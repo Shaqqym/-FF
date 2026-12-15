@@ -2,6 +2,8 @@ import {
   BadRequestException,
   ConflictException,
   ForbiddenException,
+  HttpException,
+  HttpStatus,
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
@@ -13,7 +15,12 @@ import {
   type ChangePasswordRequest,
   type CustomerAuthResponse,
   type CustomerDto,
+  type CustomerEmailChangeRequest,
   type CustomerLoginRequest,
+  type CustomerPreferences,
+  LOGIN_LOCK_MINUTES,
+  LOGIN_MAX_FAILURES,
+  type LoginAttemptDto,
   type CustomerSignupRequest,
   type RestaurantAuthResponse,
   type RestaurantLoginRequest,
@@ -46,6 +53,44 @@ export interface RestaurantAuth {
 /** Doğrulanmış müşteri isteğinin sahibi */
 export interface CustomerAuth {
   userId: string;
+  /** Müşteri oturumunun kimliği (şifre değişince diğerleri kapanır) */
+  sessionId?: string;
+}
+
+/** Giriş isteğinin geldiği yer (Hesabım > Güvenlik'te gösterilir) */
+export interface ClientInfo {
+  ip?: string | null;
+  userAgent?: string | null;
+}
+
+/** User-Agent → kısa cihaz adı ("Android", "iPhone", "Web · Chrome" ...) */
+export function deviceLabel(ua: string | null | undefined): string | null {
+  if (!ua) return null;
+  const app = /okhttp|Expo|ÜFF|UFF|CFNetwork|Dalvik/i.test(ua) ? 'Uygulama' : null;
+  const os = /iPhone|iPad|iOS|CFNetwork|Darwin/i.test(ua)
+    ? 'iPhone'
+    : /Android|okhttp|Dalvik/i.test(ua)
+      ? 'Android'
+      : /Windows/i.test(ua)
+        ? 'Windows'
+        : /Mac OS/i.test(ua)
+          ? 'Mac'
+          : /Linux/i.test(ua)
+            ? 'Linux'
+            : null;
+  const browser = app
+    ? null
+    : /Edg\//.test(ua)
+      ? 'Edge'
+      : /Chrome\//.test(ua)
+        ? 'Chrome'
+        : /Firefox\//.test(ua)
+          ? 'Firefox'
+          : /Safari\//.test(ua)
+            ? 'Safari'
+            : null;
+  const parts = [os, app ?? (browser ? `Web · ${browser}` : null)].filter(Boolean);
+  return parts.length ? parts.join(' · ') : ua.slice(0, 60);
 }
 
 const hashToken = (token: string) =>
@@ -119,19 +164,35 @@ const customerSelect = {
   id: true,
   name: true,
   phone: true,
+  email: true,
   kvkkVersion: true,
   kvkkAcceptedAt: true,
+  createdAt: true,
+  notifyCampaignPush: true,
+  notifyCampaignEmail: true,
+  notifyCampaignSms: true,
 } as const;
 
-function toCustomer(u: {
-  id: string;
-  name: string | null;
-  phone: string;
-  kvkkVersion: string | null;
-  kvkkAcceptedAt: Date | null;
-}): CustomerDto {
-  return { ...u, kvkkAcceptedAt: u.kvkkAcceptedAt?.toISOString() ?? null };
+function toCustomer(
+  u: Prisma.UserGetPayload<{ select: typeof customerSelect }>,
+): CustomerDto {
+  return {
+    id: u.id,
+    name: u.name,
+    phone: u.phone,
+    email: u.email,
+    kvkkVersion: u.kvkkVersion,
+    kvkkAcceptedAt: u.kvkkAcceptedAt?.toISOString() ?? null,
+    createdAt: u.createdAt.toISOString(),
+    preferences: {
+      campaignPush: u.notifyCampaignPush,
+      campaignEmail: u.notifyCampaignEmail,
+      campaignSms: u.notifyCampaignSms,
+    },
+  };
 }
+
+const EMAIL_TAKEN = 'Bu e-posta başka bir hesapta kayıtlı';
 
 const INVALID_LOGIN = 'E-posta/telefon ya da şifre hatalı';
 
@@ -468,17 +529,20 @@ export class AuthService {
       throw new ConflictException(
         'Bu telefonla kayıtlı bir hesap var, giriş yapın',
       );
+    const email = input.email || undefined;
+    if (email) await this.assertEmailFree(email, existing?.id);
     const passwordHash = await hashPassword(input.password);
     const user = existing
       ? await this.prisma.user.update({
           where: { id: existing.id },
-          data: { name: input.name, passwordHash, ...kvkk },
+          data: { name: input.name, passwordHash, email, ...kvkk },
           select: { id: true },
         })
       : await this.prisma.user.create({
           data: {
             phone: input.phone,
             name: input.name,
+            email,
             passwordHash,
             ...kvkk,
           },
@@ -489,6 +553,7 @@ export class AuthService {
 
   async customerLogin(
     input: CustomerLoginRequest,
+    client: ClientInfo = {},
   ): Promise<CustomerAuthResponse> {
     const phone = normalizeTrPhone(input.phone);
     const user = phone
@@ -497,12 +562,160 @@ export class AuthService {
           select: { id: true, passwordHash: true },
         })
       : null;
+    if (!user?.passwordHash)
+      throw new UnauthorizedException('Telefon ya da şifre hatalı');
+
+    // Üst üste hatalı denemelerden sonra giriş bir süre kilitlenir
+    const since = new Date(Date.now() - LOGIN_LOCK_MINUTES * 60_000);
+    const recent = await this.prisma.loginAttempt.findMany({
+      where: { userId: user.id, createdAt: { gte: since } },
+      orderBy: { createdAt: 'desc' },
+      take: LOGIN_MAX_FAILURES,
+      select: { success: true },
+    });
+    if (
+      recent.length >= LOGIN_MAX_FAILURES &&
+      recent.every((a) => !a.success)
+    ) {
+      await this.recordLogin(user.id, false, 'Kilitliyken deneme', client);
+      throw new HttpException(
+        `Çok fazla hatalı deneme yapıldı. Güvenliğin için girişi ${LOGIN_LOCK_MINUTES} dakika kilitledik; "Şifremi unuttum" ile şifreni yenileyebilirsin.`,
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
+
+    if (!(await verifyPassword(input.password, user.passwordHash))) {
+      await this.recordLogin(user.id, false, 'Şifre hatalı', client);
+      throw new UnauthorizedException('Telefon ya da şifre hatalı');
+    }
+    await this.recordLogin(user.id, true, null, client);
+    return this.issueCustomer(user.id);
+  }
+
+  private async recordLogin(
+    userId: string,
+    success: boolean,
+    reason: string | null,
+    client: ClientInfo,
+  ) {
+    await this.prisma.loginAttempt.create({
+      data: {
+        userId,
+        success,
+        reason,
+        ip: client.ip?.replace(/^::ffff:/, '').slice(0, 64) || null,
+        device: deviceLabel(client.userAgent)?.slice(0, 80) ?? null,
+      },
+    });
+  }
+
+  /** Son 30 giriş denemesi (en yenisi önce) */
+  async loginHistory(userId: string): Promise<LoginAttemptDto[]> {
+    const rows = await this.prisma.loginAttempt.findMany({
+      where: { userId },
+      orderBy: { createdAt: 'desc' },
+      take: 30,
+    });
+    return rows.map((r) => ({
+      id: r.id,
+      success: r.success,
+      reason: r.reason,
+      ip: r.ip,
+      device: r.device,
+      createdAt: r.createdAt.toISOString(),
+    }));
+  }
+
+  private async assertEmailFree(email: string, userId?: string) {
+    const owner = await this.prisma.user.findUnique({
+      where: { email },
+      select: { id: true },
+    });
+    if (owner && owner.id !== userId) throw new ConflictException(EMAIL_TAKEN);
+  }
+
+  /** E-posta değişikliği: güvenlik için mevcut şifre istenir */
+  async changeCustomerEmail(
+    userId: string,
+    input: CustomerEmailChangeRequest,
+  ): Promise<CustomerDto> {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { passwordHash: true },
+    });
     if (
       !user?.passwordHash ||
       !(await verifyPassword(input.password, user.passwordHash))
     )
-      throw new UnauthorizedException('Telefon ya da şifre hatalı');
-    return this.issueCustomer(user.id);
+      throw new BadRequestException('Şifre hatalı');
+    await this.assertEmailFree(input.email, userId);
+    try {
+      return toCustomer(
+        await this.prisma.user.update({
+          where: { id: userId },
+          data: { email: input.email },
+          select: customerSelect,
+        }),
+      );
+    } catch (e) {
+      if (
+        e instanceof Prisma.PrismaClientKnownRequestError &&
+        e.code === 'P2002'
+      )
+        throw new ConflictException(EMAIL_TAKEN);
+      throw e;
+    }
+  }
+
+  /**
+   * Müşteri şifresini değiştirir. Bu cihazdaki oturum açık kalır, diğer
+   * cihazlardaki oturumlar kapanır.
+   */
+  async changeCustomerPassword(
+    auth: CustomerAuth,
+    input: ChangePasswordRequest,
+  ): Promise<{ ok: true }> {
+    const user = await this.prisma.user.findUnique({
+      where: { id: auth.userId },
+      select: { passwordHash: true },
+    });
+    if (
+      !user?.passwordHash ||
+      !(await verifyPassword(input.currentPassword, user.passwordHash))
+    )
+      throw new BadRequestException('Mevcut şifre hatalı');
+    const passwordHash = await hashPassword(input.newPassword);
+    await this.prisma.$transaction([
+      this.prisma.user.update({
+        where: { id: auth.userId },
+        data: { passwordHash },
+      }),
+      this.prisma.authSession.deleteMany({
+        where: {
+          userId: auth.userId,
+          ...(auth.sessionId ? { id: { not: auth.sessionId } } : {}),
+        },
+      }),
+      this.prisma.passwordReset.deleteMany({ where: { userId: auth.userId } }),
+    ]);
+    return { ok: true };
+  }
+
+  async updateCustomerPreferences(
+    userId: string,
+    prefs: Partial<CustomerPreferences>,
+  ): Promise<CustomerDto> {
+    return toCustomer(
+      await this.prisma.user.update({
+        where: { id: userId },
+        data: {
+          notifyCampaignPush: prefs.campaignPush,
+          notifyCampaignEmail: prefs.campaignEmail,
+          notifyCampaignSms: prefs.campaignSms,
+        },
+        select: customerSelect,
+      }),
+    );
   }
 
   async customer(userId: string): Promise<CustomerDto> {
@@ -546,10 +759,10 @@ export class AuthService {
     if (!token) return null;
     const s = await this.prisma.authSession.findUnique({
       where: { tokenHash: hashToken(token) },
-      select: { expiresAt: true, userId: true },
+      select: { id: true, expiresAt: true, userId: true },
     });
     if (!s || s.expiresAt < new Date()) return null;
-    return { userId: s.userId };
+    return { userId: s.userId, sessionId: s.id };
   }
 
   private async newSession(

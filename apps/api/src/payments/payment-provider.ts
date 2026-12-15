@@ -24,6 +24,8 @@ export interface CheckoutInput {
     email: string | null;
     ip: string;
     registeredAt: Date;
+    /** Sağlayıcıdaki kart saklama anahtarı: varsa kayıtlı kartlar gösterilir, yeni kart kaydedilebilir */
+    cardUserKey?: string | null;
   };
   address: { city: string; text: string };
   restaurantName: string;
@@ -44,6 +46,19 @@ export interface CheckoutResult {
   /** Kartından çekilen tutar */
   paidAmount: Kurus | null;
   errorMessage: string | null;
+  /** Müşteri kartını kaydettiyse sağlayıcının verdiği kart saklama anahtarı */
+  cardUserKey?: string | null;
+}
+
+/** Sağlayıcıda saklanan kart (yalnızca maskeli bilgiler) */
+export interface StoredCard {
+  token: string;
+  alias: string | null;
+  bin: string | null;
+  lastFour: string;
+  association: string | null;
+  bankName: string | null;
+  type: string | null;
 }
 
 export interface RefundInput {
@@ -62,6 +77,9 @@ export interface PaymentProvider {
   retrieveCheckout(token: string): Promise<CheckoutResult>;
   /** Ödemenin tamamını iade eder (aynı gün iptal, sonrası iade) */
   refund(input: RefundInput): Promise<void>;
+  /** Kayıtlı kartlar (kart saklama destekleniyorsa) */
+  listCards?(cardUserKey: string): Promise<StoredCard[]>;
+  deleteCard?(cardUserKey: string, cardToken: string): Promise<void>;
 }
 
 export class PaymentProviderError extends Error {}

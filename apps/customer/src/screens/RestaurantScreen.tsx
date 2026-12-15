@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Image, Modal, Pressable, ScrollView, Text, View } from 'react-native';
+import { Image, Modal, Pressable, ScrollView, View } from 'react-native';
+import { Text } from '../Text';
 import {
   FREE_DELIVERY_CAMPAIGN_TITLE,
   PACKAGE_SIZE_INFO,
@@ -154,7 +155,7 @@ export function RestaurantScreen({
                 🏷️ {c.type === 'PERCENT' ? `%${c.value} indirim` : `${formatTRY(c.value)} indirim`}
               </Text>
               <Text style={{ color: '#fff', fontWeight: '700' }}>{c.title}</Text>
-              <Text style={{ color: '#f3d9dd' }}>{campaignLabel(c, formatTRY)} · Sepette seçebilirsin.</Text>
+              <Text style={{ color: colors.onBrandMuted }}>{campaignLabel(c, formatTRY)} · Sepette seçebilirsin.</Text>
             </View>
           ))}
 
@@ -166,7 +167,7 @@ export function RestaurantScreen({
                 const left = formatCountdown(new Date(p.availableUntil).getTime() - now);
                 return (
                   <View key={p.id} style={[ui.card, { gap: 6, borderColor: '#f79009', borderWidth: 2 }]}>
-                    <Text style={{ fontWeight: '900', color: '#b54708' }}>
+                    <Text style={{ fontWeight: '900', color: colors.warningText }}>
                       {PACKAGE_SIZE_INFO[p.size ?? 'MEDIUM'].icon} {PACKAGE_SIZE_INFO[p.size ?? 'MEDIUM'].label} ·{' '}
                       {PACKAGE_SIZE_INFO[p.size ?? 'MEDIUM'].portions}
                     </Text>

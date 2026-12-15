@@ -2,6 +2,11 @@ import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 import { imageSrc } from '@uff/shared';
 import type {
+  ChangePasswordRequest,
+  CustomerEmailChangeRequest,
+  CustomerPreferences,
+  LoginAttemptDto,
+  SavedCardsResponse,
   AddressDto,
   AddressInput,
   ForgotPasswordRequest,
@@ -157,6 +162,17 @@ export const api = {
 
   registerPush: (token: string, platform: string) =>
     post<{ ok: true }>('/me/push-token', { token, platform }),
+  unregisterPush: (token: string) =>
+    call<{ ok: true }>('/me/push-token', { method: 'DELETE', body: JSON.stringify({ token }) }),
+
+  changeEmail: (body: CustomerEmailChangeRequest) => post<CustomerDto>('/auth/customer/email', body),
+  changePassword: (body: ChangePasswordRequest) => post<{ ok: true }>('/auth/customer/password', body),
+  loginHistory: () => call<LoginAttemptDto[]>('/auth/customer/login-history'),
+  updatePreferences: (body: Partial<CustomerPreferences>) =>
+    call<CustomerDto>('/auth/customer/preferences', { method: 'PATCH', body: JSON.stringify(body) }),
+  savedCards: () => call<SavedCardsResponse>('/customer/cards'),
+  deleteCard: (token: string) =>
+    call<SavedCardsResponse>(`/customer/cards/${encodeURIComponent(token)}`, { method: 'DELETE' }),
 
   supportTickets: () => call<SupportTicketDto[]>('/me/support'),
   createTicket: (body: SupportTicketInput) => post<SupportTicketDto>('/me/support', body),

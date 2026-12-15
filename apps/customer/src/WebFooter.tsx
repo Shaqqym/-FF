@@ -1,4 +1,5 @@
-import { Platform, Text, View } from 'react-native';
+import { Platform, View } from 'react-native';
+import { Text } from './Text';
 import { COMPANY_INFO, LEGAL_PAGES } from '@uff/shared';
 import { colors, ui } from './theme';
 

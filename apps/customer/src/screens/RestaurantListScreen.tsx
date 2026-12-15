@@ -1,12 +1,10 @@
-import { useMemo, useState } from 'react';
-import { FlatList, Image, Pressable, RefreshControl, ScrollView, Text, TextInput, View } from 'react-native';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { FlatList, Image, Platform, Pressable, RefreshControl, ScrollView, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
+import { Text, TextInput } from '../Text';
 import {
   LAUNCH_CITY,
   ORDER_STATUS_LABELS_TR,
-  PACKAGE_SIZE_INFO,
-  campaignLabel,
   effectiveTimes,
-  formatCountdown,
   formatTRY,
   isPackageLive,
   servesArea,
@@ -19,7 +17,7 @@ import { api, photoUrl } from '../api';
 import { AreaPicker, useArea } from '../area';
 import { Chip, ErrorView, Loading, useTicker } from '../components';
 import { usePlatformSettings } from '../settings';
-import { colors, ui } from '../theme';
+import { colors, shadow, ui } from '../theme';
 import { useAsync } from '../useAsync';
 import { WebFooter } from '../WebFooter';
 
@@ -38,6 +36,7 @@ export function RestaurantListScreen({
   cartCount,
   cartRestaurant,
   onOpenCart,
+  onOpenDeals,
 }: {
   onOpen: (r: RestaurantSummary) => void;
   /** Süren siparişler (girişsizse son verilen sipariş) */
@@ -46,6 +45,7 @@ export function RestaurantListScreen({
   cartCount: number;
   cartRestaurant: RestaurantSummary | null;
   onOpenCart: () => void;
+  onOpenDeals: () => void;
 }) {
   const { data, error, loading, reload } = useAsync(() => api.restaurants(LAUNCH_CITY.slug), []);
   // Sürpriz paketler ve kampanyalar ana sayfada en üstte
@@ -58,7 +58,7 @@ export function RestaurantListScreen({
     [],
   );
   const settings = usePlatformSettings();
-  const now = useTicker((deals.data?.packages.length ?? 0) > 0);
+  const now = useTicker((deals.data?.packages.length ?? 0) > 0, 30_000);
   const [query, setQuery] = useState('');
   const [cuisine, setCuisine] = useState<string | null>(null);
   const { area, setArea } = useArea();
@@ -70,37 +70,27 @@ export function RestaurantListScreen({
     return [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([c]) => c);
   }, [data]);
 
+  // Bütün restoranlar puana göre (en yüksekten düşüğe)
+  const byRating = useMemo(() => [...(data ?? [])].sort(compareByRating), [data]);
+
   const filtered = useMemo(() => {
     const q = fold(query.trim());
-    const serves = (r: RestaurantSummary) => !area || servesArea(r.deliveryAreas ?? [], area);
-    return (data ?? [])
-      .filter(
-        (r) =>
-          (!cuisine || r.cuisines.includes(cuisine)) &&
-          (!q || fold([r.name, r.description ?? '', ...r.cuisines].join(' ')).includes(q)),
-      )
-      // Bölgene teslim edenler, sonra sürpriz paketi ve kampanyası olanlar önce
-      .sort(
-        (a, b) =>
-          Number(serves(b)) - Number(serves(a)) ||
-          Number(b.isOpen) - Number(a.isOpen) ||
-          Number(!!b.packageCount) - Number(!!a.packageCount) ||
-          Number(!!b.campaignCount) - Number(!!a.campaignCount),
-      );
-  }, [data, query, cuisine, area]);
+    return byRating.filter(
+      (r) =>
+        (!cuisine || r.cuisines.includes(cuisine)) &&
+        (!q || fold([r.name, r.description ?? '', ...r.cuisines].join(' ')).includes(q)),
+    );
+  }, [byRating, query, cuisine]);
 
   if (loading && !data) return <Loading />;
   if (error && !data) return <ErrorView message={error} onRetry={reload} />;
 
   const openCount = (data ?? []).filter((r) => r.isOpen).length;
-  const byId = new Map((data ?? []).map((r) => [r.id, r]));
   const livePackages = (deals.data?.packages ?? []).filter((p) => isPackageLive(p, now));
   const campaigns = deals.data?.campaigns ?? [];
-  const openById = (id: string) => {
-    const r = byId.get(id);
-    if (r) onOpen(r);
-  };
   const servesHere = (r: RestaurantSummary) => !area || servesArea(r.deliveryAreas ?? [], area);
+  // Zildeki nokta: satışta paket, kampanya ya da süren sipariş varsa
+  const hasNews = livePackages.length > 0 || campaigns.length > 0 || activeOrders.length > 0;
 
   return (
     <FlatList
@@ -119,30 +109,101 @@ export function RestaurantListScreen({
         />
       }
       ListHeaderComponent={
-        <View style={{ gap: 10, marginBottom: 4 }}>
-          <View>
-            <Image
-              source={require('../../assets/logo.png')}
-              style={{ width: 96, height: 65, marginLeft: -6 }}
-              resizeMode="contain"
-              accessibilityLabel="ÜFF"
-            />
-            <Text style={ui.muted}>
-              {LAUNCH_CITY.name} · {openCount} restoran şu an açık
-            </Text>
-          </View>
-
-          <Pressable
-            onPress={() => setPicking(true)}
-            style={[ui.card, { paddingVertical: 10, flexDirection: 'row', alignItems: 'center', gap: 8 }]}
+        <View style={{ gap: 12, marginBottom: 4 }}>
+          {/* Bordo üst bant: teslimat adresi ve bildirim işareti */}
+          <View
+            style={{
+              backgroundColor: colors.header,
+              marginHorizontal: -16,
+              marginTop: -16,
+              paddingHorizontal: 16,
+              paddingTop: 12,
+              paddingBottom: 18,
+              borderBottomLeftRadius: 28,
+              borderBottomRightRadius: 28,
+              gap: 14,
+            }}
           >
-            <Text style={{ fontSize: 18 }}>📍</Text>
-            <View style={{ flex: 1 }}>
-              <Text style={ui.muted}>Teslimat mahallen</Text>
-              <Text style={{ fontWeight: '700' }}>{area ?? 'Mahalleni seç'}</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+              <Pressable
+                onPress={() => setPicking(true)}
+                style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 }}
+                accessibilityLabel="Teslimat adresini değiştir"
+              >
+                <View
+                  style={{
+                    width: 40,
+                    height: 40,
+                    borderRadius: 20,
+                    backgroundColor: 'rgba(255,255,255,0.15)',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <Text style={{ fontSize: 18 }}>📍</Text>
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ color: colors.onBrandMuted, fontSize: 12, fontWeight: '600' }}>
+                    Teslimat adresi · {LAUNCH_CITY.name}
+                  </Text>
+                  <Text style={{ color: colors.onBrand, fontWeight: '800', fontSize: 17 }} numberOfLines={1}>
+                    {area ?? 'Mahalleni seç'} <Text style={{ fontSize: 13 }}>▾</Text>
+                  </Text>
+                </View>
+              </Pressable>
+              {/* Yalnızca işaret: dokunulmaz, buton değil */}
+              <View
+                accessible
+                accessibilityLabel={hasNews ? 'Yeni fırsatlar var' : 'Bildirimler'}
+                style={{
+                  width: 40,
+                  height: 40,
+                  borderRadius: 20,
+                  backgroundColor: 'rgba(255,255,255,0.15)',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <Text style={{ fontSize: 18 }}>🔔</Text>
+                {hasNews ? (
+                  <View
+                    style={{
+                      position: 'absolute',
+                      top: 8,
+                      right: 9,
+                      width: 9,
+                      height: 9,
+                      borderRadius: 5,
+                      backgroundColor: colors.warning,
+                      borderWidth: 1.5,
+                      borderColor: colors.header,
+                    }}
+                  />
+                ) : null}
+              </View>
             </View>
-            <Text style={{ color: colors.brand, fontWeight: '700' }}>Değiştir</Text>
-          </Pressable>
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 8,
+                backgroundColor: colors.input,
+                borderRadius: 14,
+                paddingHorizontal: 14,
+              }}
+            >
+              <Text style={{ fontSize: 16, color: colors.muted }}>🔍</Text>
+              <TextInput
+                style={{ flex: 1, paddingVertical: 12, fontSize: 15, color: colors.text }}
+                placeholder="Restoran ya da yemek ara"
+                placeholderTextColor={colors.muted}
+                value={query}
+                onChangeText={setQuery}
+                returnKeyType="search"
+                clearButtonMode="while-editing"
+              />
+            </View>
+          </View>
           <AreaPicker
             visible={picking}
             onClose={() => setPicking(false)}
@@ -171,85 +232,41 @@ export function RestaurantListScreen({
             </Pressable>
           ) : null}
 
-          {settings.freeDelivery ? (
-            <View
-              style={[
-                ui.card,
-                { backgroundColor: colors.success, borderColor: colors.success, flexDirection: 'row', alignItems: 'center', gap: 10 },
-              ]}
-            >
-              <Text style={{ fontSize: 26 }}>🛵</Text>
-              <View style={{ flex: 1 }}>
-                <Text style={{ color: '#fff', fontWeight: '900', fontSize: 16 }}>Teslimat ücretsiz!</Text>
-                <Text style={{ color: '#fff' }}>ÜFF kampanyası: bütün siparişlerde teslimat ücreti yok.</Text>
-              </View>
-            </View>
+          {/* Bütün restoranlar 2 saniyede bir değişen vitrin */}
+          {!query && !cuisine && byRating.length ? (
+            <RestaurantCarousel restaurants={byRating} onOpen={onOpen} />
           ) : null}
 
-          <View style={{ gap: 8 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' }}>
-              <Text style={[ui.h2, { fontSize: 19 }]}>🎁 Sürpriz paketler</Text>
+          {settings.freeDelivery || livePackages.length || campaigns.length ? (
+            <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
+              {settings.freeDelivery ? (
+                <Pill bg={colors.successSoft} fg={colors.success} label="🛵 Teslimat ücretsiz" />
+              ) : null}
               {livePackages.length ? (
-                <Text style={{ color: colors.danger, fontWeight: '700' }}>{livePackages.length} paket satışta</Text>
+                <Pill
+                  bg={colors.brandSoft}
+                  fg={colors.brand}
+                  label={`🎁 ${livePackages.length} sürpriz paket ›`}
+                  onPress={onOpenDeals}
+                />
+              ) : null}
+              {campaigns.length ? (
+                <Pill
+                  bg={colors.brandSoft}
+                  fg={colors.brand}
+                  label={`🏷️ ${campaigns.length} kampanya ›`}
+                  onPress={onOpenDeals}
+                />
               ) : null}
             </View>
-            {livePackages.length ? (
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
-                {livePackages.map((p) => (
-                  <PackageCard key={p.id} pkg={p} now={now} onPress={() => openById(p.restaurantId)} />
-                ))}
-              </ScrollView>
-            ) : (
-              <View style={[ui.card, { borderColor: '#f79009', borderStyle: 'dashed', gap: 2 }]}>
-                <Text style={{ fontWeight: '700' }}>Şu an satışta sürpriz paket yok</Text>
-                <Text style={ui.muted}>
-                  Restoranlar gün sonunda kalan lezzetleri çok indirimli paketler. Paket açılınca sana bildirim
-                  göndeririz 🔔
-                </Text>
-              </View>
-            )}
-          </View>
-
-          {campaigns.length ? (
-            <View style={{ gap: 8 }}>
-              <Text style={[ui.h2, { fontSize: 19 }]}>🏷️ Kampanyalar</Text>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
-                {campaigns.map((c) => (
-                  <Pressable
-                    key={c.id}
-                    onPress={() => openById(c.restaurantId)}
-                    style={{
-                      width: 220,
-                      borderRadius: 14,
-                      padding: 14,
-                      backgroundColor: colors.brand,
-                      gap: 4,
-                    }}
-                  >
-                    <Text style={{ color: '#fff', fontWeight: '900', fontSize: 20 }}>
-                      {c.type === 'PERCENT' ? `%${c.value} indirim` : `${formatTRY(c.value)} indirim`}
-                    </Text>
-                    <Text style={{ color: '#fff', fontWeight: '700' }} numberOfLines={1}>
-                      {c.restaurantName}
-                    </Text>
-                    <Text style={{ color: '#f3d9dd' }} numberOfLines={2}>
-                      {c.title} · {campaignLabel(c, formatTRY)}
-                    </Text>
-                  </Pressable>
-                ))}
-              </ScrollView>
-            </View>
           ) : null}
 
-          <Text style={[ui.h2, { fontSize: 19, marginTop: 4 }]}>🍽 Restoranlar</Text>
-          <TextInput
-            style={ui.input}
-            placeholder="Restoran ya da yemek ara (ör. kebap, pide)"
-            value={query}
-            onChangeText={setQuery}
-            returnKeyType="search"
-            clearButtonMode="while-editing"
-          />
+          <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginTop: 4 }}>
+            <Text style={[ui.h2, { fontSize: 20 }]}>Restoranlar</Text>
+            <Text style={[ui.muted, { fontSize: 13 }]}>
+              ★ Puana göre · {openCount} açık
+            </Text>
+          </View>
           {cuisines.length > 1 ? (
             <FlatList
               horizontal
@@ -276,82 +293,329 @@ export function RestaurantListScreen({
             : `${LAUNCH_CITY.name}'da henüz restoran yok.`}
         </Text>
       }
-      renderItem={({ item }) => {
-        const cover = photoUrl(item.imageUrl);
-        const times = effectiveTimes(item);
-        return (
-          <Pressable
-            onPress={() => onOpen(item)}
-            style={[
-              ui.card,
-              { padding: 0, overflow: 'hidden' },
-              (!item.isOpen || !servesHere(item)) && { opacity: 0.55 },
-            ]}
-          >
-            {cover ? (
-              <Image
-                source={{ uri: cover }}
-                style={{ width: '100%', aspectRatio: 2.4, backgroundColor: colors.brandSoft }}
-                resizeMode="cover"
-                accessibilityIgnoresInvertColors
-              />
-            ) : null}
-            {item.topCampaign || item.packageCount ? (
-              <View
-                style={[
-                  { flexDirection: 'row', flexWrap: 'wrap', gap: 6, padding: 10 },
-                  cover ? { position: 'absolute', top: 0, left: 0, right: 0 } : null,
-                ]}
-              >
-                {item.topCampaign ? (
-                  <Ribbon
-                    color={colors.brand}
-                    label={`🏷️ ${
-                      item.topCampaign.type === 'PERCENT'
-                        ? `%${item.topCampaign.value} indirim`
-                        : `${formatTRY(item.topCampaign.value)} indirim`
-                    }${(item.campaignCount ?? 0) > 1 ? ` +${(item.campaignCount ?? 1) - 1}` : ''}`}
-                  />
-                ) : null}
-                {item.packageCount ? <Ribbon color="#f79009" label={`🎁 ${item.packageCount} sürpriz paket`} /> : null}
-              </View>
-            ) : null}
-            <View style={{ padding: 16, paddingTop: cover ? 12 : 16 }}>
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
-                <Text style={[ui.h2, { flex: 1 }]}>{item.name}</Text>
-                {!item.isOpen ? (
-                  <Text style={[ui.muted, { fontWeight: '700' }]}>Kapalı</Text>
-                ) : null}
-              </View>
-              {item.cuisines.length ? (
-                <Text style={ui.muted}>{item.cuisines.join(' · ')}</Text>
-              ) : null}
-              <Text style={ui.muted} numberOfLines={1}>
-                📍 {item.address}
-              </Text>
-              {!servesHere(item) ? (
-                <Text style={[ui.error, { fontWeight: '700' }]}>Mahallene teslimat yapmıyor</Text>
-              ) : null}
-              {item.rating?.count ? (
-                <Text style={{ fontWeight: '700', marginTop: 6 }}>
-                  <Text style={{ color: '#f79009' }}>★</Text> {item.rating.average.toLocaleString('tr-TR')}{' '}
-                  <Text style={ui.muted}>({item.rating.count})</Text>
-                </Text>
-              ) : null}
-              <Text style={[ui.muted, { marginTop: 6 }]}>
-                {times.busy ? '🔥 Yoğun · ' : ''}⏱ {times.etaMinutes} dk ·{' '}
-                {item.deliveryFee ? (
-                  `Teslimat ${formatTRY(item.deliveryFee)}`
-                ) : (
-                  <Text style={{ color: colors.success, fontWeight: '700' }}>Teslimat ücretsiz</Text>
-                )}{' '}
-                · Min. {formatTRY(item.minOrderAmount)}
-              </Text>
-            </View>
-          </Pressable>
-        );
-      }}
+      renderItem={({ item, index }) => (
+        <RestaurantCard
+          item={item}
+          rank={!query && !cuisine && item.rating?.count ? index + 1 : null}
+          dim={!item.isOpen || !servesHere(item)}
+          servesHere={servesHere(item)}
+          onPress={() => onOpen(item)}
+        />
+      )}
     />
+  );
+}
+
+/** Puanı yüksek olan önce; eşitse değerlendirme sayısı çok olan; puansızlar sonda */
+export function compareByRating(a: RestaurantSummary, b: RestaurantSummary) {
+  const ra = a.rating?.count ? a.rating.average : -1;
+  const rb = b.rating?.count ? b.rating.average : -1;
+  return (
+    rb - ra ||
+    (b.rating?.count ?? 0) - (a.rating?.count ?? 0) ||
+    Number(b.isOpen) - Number(a.isOpen) ||
+    a.name.localeCompare(b.name, 'tr')
+  );
+}
+
+function RatingBadge({ r, light }: { r: RestaurantSummary; light?: boolean }) {
+  if (!r.rating?.count)
+    return (
+      <Text style={{ fontSize: 12, fontWeight: '700', color: light ? colors.onBrandMuted : colors.muted }}>Yeni</Text>
+    );
+  return (
+    <Text style={{ fontWeight: '800', fontSize: 13, color: light ? '#fff' : colors.text }}>
+      <Text style={{ color: colors.star }}>★</Text> {r.rating.average.toLocaleString('tr-TR', { maximumFractionDigits: 1 })}
+      <Text style={{ fontWeight: '500', color: light ? colors.onBrandMuted : colors.muted }}> ({r.rating.count})</Text>
+    </Text>
+  );
+}
+
+function Pill({ label, bg, fg, onPress }: { label: string; bg: string; fg: string; onPress?: () => void }) {
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={!onPress}
+      style={{ backgroundColor: bg, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7 }}
+    >
+      <Text style={{ color: fg, fontWeight: '700', fontSize: 13 }}>{label}</Text>
+    </Pressable>
+  );
+}
+
+const SLIDE_MS = 2000;
+/** Alttan yukarı koyulaşan katmanlar (gradyan yerine; ek paket gerektirmez) */
+const SHADE_STEPS = [80, 70, 60, 52, 45, 38, 31, 24];
+
+/**
+ * Ana sayfa vitrini: bütün restoranlar sırayla, 2 saniyede bir kayar.
+ * Kullanıcı elle kaydırınca birkaç saniye durur, sonra devam eder.
+ */
+function RestaurantCarousel({
+  restaurants,
+  onOpen,
+}: {
+  restaurants: RestaurantSummary[];
+  onOpen: (r: RestaurantSummary) => void;
+}) {
+  const ref = useRef<{ scrollTo: (o: { x: number; animated?: boolean }) => void } | null>(null);
+  const [width, setWidth] = useState(0);
+  const [index, setIndex] = useState(0);
+  const pausedUntil = useRef(0);
+  const count = restaurants.length;
+
+  useEffect(() => {
+    if (!width || count < 2) return;
+    const t = setInterval(() => {
+      if (Date.now() < pausedUntil.current) return;
+      setIndex((i) => {
+        const next = (i + 1) % count;
+        ref.current?.scrollTo({ x: next * width, animated: next !== 0 });
+        return next;
+      });
+    }, SLIDE_MS);
+    return () => clearInterval(t);
+  }, [width, count]);
+
+  const onScrollEnd = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    if (!width) return;
+    setIndex(Math.max(0, Math.min(count - 1, Math.round(e.nativeEvent.contentOffset.x / width))));
+  };
+
+  return (
+    <View style={{ gap: 8 }}>
+      <View
+        onLayout={(e) => setWidth(Math.round(e.nativeEvent.layout.width))}
+        style={[{ borderRadius: 22, overflow: 'hidden', backgroundColor: colors.header }, shadow(2)]}
+      >
+        {width ? (
+          <ScrollView
+            ref={ref as never}
+            horizontal
+            pagingEnabled
+            showsHorizontalScrollIndicator={false}
+            onScrollBeginDrag={() => (pausedUntil.current = Date.now() + 60_000)}
+            onScrollEndDrag={() => (pausedUntil.current = Date.now() + 4000)}
+            onMomentumScrollEnd={onScrollEnd}
+            onScroll={Platform.OS === 'web' ? onScrollEnd : undefined}
+            scrollEventThrottle={100}
+          >
+            {restaurants.map((r) => (
+              <CarouselSlide key={r.id} r={r} width={width} onPress={() => onOpen(r)} />
+            ))}
+          </ScrollView>
+        ) : (
+          <View style={{ aspectRatio: 1.9 }} />
+        )}
+      </View>
+      {count > 1 ? (
+        <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 5 }}>
+          {count <= 10 ? (
+            restaurants.map((r, i) => (
+              <View
+                key={r.id}
+                style={{
+                  width: i === index ? 18 : 6,
+                  height: 6,
+                  borderRadius: 3,
+                  backgroundColor: i === index ? colors.brand : colors.border,
+                }}
+              />
+            ))
+          ) : (
+            <Text style={[ui.muted, { fontSize: 12, fontWeight: '700' }]}>
+              {index + 1} / {count}
+            </Text>
+          )}
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+function CarouselSlide({ r, width, onPress }: { r: RestaurantSummary; width: number; onPress: () => void }) {
+  const cover = photoUrl(r.imageUrl);
+  const times = effectiveTimes(r);
+  return (
+    <Pressable onPress={onPress} style={{ width, aspectRatio: 1.9 }}>
+      {cover ? (
+        <Image source={{ uri: cover }} style={{ position: 'absolute', width: '100%', height: '100%' }} resizeMode="cover" />
+      ) : (
+        <View style={{ position: 'absolute', width: '100%', height: '100%', alignItems: 'center', justifyContent: 'center' }}>
+          <Text style={{ fontSize: 64, opacity: 0.35 }}>🍽</Text>
+        </View>
+      )}
+      {/* Yazının okunması için alttan koyulaşan katman */}
+      {SHADE_STEPS.map((h) => (
+        <View
+          key={h}
+          style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: `${h}%`, backgroundColor: 'rgba(20,6,9,0.11)' }}
+        />
+      ))}
+      <View style={{ position: 'absolute', top: 12, left: 12, flexDirection: 'row', gap: 6 }}>
+        <Text
+          style={{
+            backgroundColor: r.isOpen ? colors.success : 'rgba(0,0,0,0.6)',
+            color: '#fff',
+            fontWeight: '800',
+            fontSize: 11,
+            borderRadius: 999,
+            paddingHorizontal: 9,
+            paddingVertical: 4,
+            overflow: 'hidden',
+          }}
+        >
+          {r.isOpen ? 'AÇIK' : 'KAPALI'}
+        </Text>
+        {r.topCampaign ? (
+          <Text
+            style={{
+              backgroundColor: colors.brand,
+              color: '#fff',
+              fontWeight: '800',
+              fontSize: 11,
+              borderRadius: 999,
+              paddingHorizontal: 9,
+              paddingVertical: 4,
+              overflow: 'hidden',
+            }}
+          >
+            {r.topCampaign.type === 'PERCENT' ? `%${r.topCampaign.value} indirim` : `${formatTRY(r.topCampaign.value)} indirim`}
+          </Text>
+        ) : null}
+      </View>
+      <View style={{ position: 'absolute', left: 16, right: 16, bottom: 14, gap: 3 }}>
+        <Text style={{ color: '#fff', fontSize: 22, fontWeight: '900' }} numberOfLines={1}>
+          {r.name}
+        </Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <RatingBadge r={r} light />
+          <Text style={{ color: 'rgba(255,255,255,0.85)', fontSize: 13 }} numberOfLines={1}>
+            {[r.cuisines.slice(0, 2).join(' · '), `${times.etaMinutes} dk`].filter(Boolean).join('  •  ')}
+          </Text>
+        </View>
+      </View>
+    </Pressable>
+  );
+}
+
+function RestaurantCard({
+  item,
+  rank,
+  dim,
+  servesHere,
+  onPress,
+}: {
+  item: RestaurantSummary;
+  rank: number | null;
+  dim: boolean;
+  servesHere: boolean;
+  onPress: () => void;
+}) {
+  const cover = photoUrl(item.imageUrl);
+  const times = effectiveTimes(item);
+  return (
+    <Pressable
+      onPress={onPress}
+      style={({ pressed }) => [
+        ui.card,
+        shadow(1),
+        { padding: 0, overflow: 'hidden', borderColor: colors.card },
+        dim && { opacity: 0.6 },
+        pressed && { transform: [{ scale: 0.99 }] },
+      ]}
+    >
+      <View>
+        {cover ? (
+          <Image
+            source={{ uri: cover }}
+            style={{ width: '100%', aspectRatio: 2.3, backgroundColor: colors.brandSoft }}
+            resizeMode="cover"
+            accessibilityIgnoresInvertColors
+          />
+        ) : (
+          <View style={{ width: '100%', aspectRatio: 3.2, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' }}>
+            <Text style={{ fontSize: 40, opacity: 0.6 }}>🍽</Text>
+          </View>
+        )}
+        <View style={{ position: 'absolute', top: 10, left: 10, right: 10, flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+          {rank && rank <= 3 ? <Ribbon color={colors.warning} label={`🏆 #${rank}`} /> : null}
+          {item.topCampaign ? (
+            <Ribbon
+              color={colors.brand}
+              label={`🏷️ ${
+                item.topCampaign.type === 'PERCENT'
+                  ? `%${item.topCampaign.value} indirim`
+                  : `${formatTRY(item.topCampaign.value)} indirim`
+              }${(item.campaignCount ?? 0) > 1 ? ` +${(item.campaignCount ?? 1) - 1}` : ''}`}
+            />
+          ) : null}
+          {item.packageCount ? <Ribbon color={colors.warning} label={`🎁 ${item.packageCount} paket`} /> : null}
+        </View>
+        <View
+          style={{
+            position: 'absolute',
+            right: 12,
+            bottom: -14,
+            backgroundColor: colors.card,
+            borderRadius: 999,
+            paddingHorizontal: 10,
+            paddingVertical: 5,
+            ...shadow(1),
+          }}
+        >
+          <RatingBadge r={item} />
+        </View>
+      </View>
+      <View style={{ padding: 14, paddingTop: 12, gap: 3 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingRight: 80 }}>
+          <Text style={[ui.h2, { flexShrink: 1 }]} numberOfLines={1}>
+            {item.name}
+          </Text>
+          {!item.isOpen ? (
+            <Text style={{ fontSize: 11, fontWeight: '800', color: colors.muted, backgroundColor: colors.bg, borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2, overflow: 'hidden' }}>
+              KAPALI
+            </Text>
+          ) : null}
+        </View>
+        {item.cuisines.length ? (
+          <Text style={[ui.muted, { fontSize: 13 }]} numberOfLines={1}>
+            {item.cuisines.join(' · ')}
+          </Text>
+        ) : null}
+        {!servesHere ? (
+          <Text style={[ui.error, { fontWeight: '700', fontSize: 13 }]}>Mahallene teslimat yapmıyor</Text>
+        ) : null}
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
+          <Meta text={`${times.busy ? '🔥 ' : '⏱ '}${times.etaMinutes} dk`} />
+          {item.deliveryFee ? (
+            <Meta text={`🛵 ${formatTRY(item.deliveryFee)}`} />
+          ) : (
+            <Meta text="🛵 Ücretsiz" color={colors.success} />
+          )}
+          <Meta text={`Min. ${formatTRY(item.minOrderAmount)}`} />
+        </View>
+      </View>
+    </Pressable>
+  );
+}
+
+function Meta({ text, color }: { text: string; color?: string }) {
+  return (
+    <Text
+      style={{
+        fontSize: 12,
+        fontWeight: '600',
+        color: color ?? colors.muted,
+        backgroundColor: colors.bg,
+        borderRadius: 8,
+        paddingHorizontal: 8,
+        paddingVertical: 4,
+        overflow: 'hidden',
+      }}
+    >
+      {text}
+    </Text>
   );
 }
 
@@ -361,62 +625,15 @@ function Ribbon({ label, color }: { label: string; color: string }) {
       style={{
         backgroundColor: color,
         color: '#fff',
-        fontWeight: '900',
-        fontSize: 14,
+        fontWeight: '800',
+        fontSize: 12,
         borderRadius: 8,
-        paddingHorizontal: 10,
-        paddingVertical: 5,
+        paddingHorizontal: 9,
+        paddingVertical: 4,
         overflow: 'hidden',
       }}
     >
       {label}
     </Text>
-  );
-}
-
-/** Ana sayfadaki yatay sürpriz paket kartı */
-function PackageCard({ pkg, now, onPress }: { pkg: SurprisePackageDto; now: number; onPress: () => void }) {
-  const info = PACKAGE_SIZE_INFO[pkg.size ?? 'MEDIUM'];
-  const off = Math.round((1 - pkg.price / pkg.originalPrice) * 100);
-  const cover = photoUrl(pkg.restaurantImageUrl);
-  return (
-    <Pressable
-      onPress={onPress}
-      style={[ui.card, { width: 230, padding: 0, overflow: 'hidden', borderColor: '#f79009', borderWidth: 2 }]}
-    >
-      {cover ? (
-        <Image source={{ uri: cover }} style={{ width: '100%', height: 80, backgroundColor: colors.brandSoft }} resizeMode="cover" />
-      ) : null}
-      <View style={{ padding: 12, gap: 3 }}>
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-          <Text style={{ fontWeight: '900', color: '#b54708' }}>
-            {info.icon} {info.label}
-          </Text>
-          <Text
-            style={{
-              backgroundColor: colors.brand,
-              color: '#fff',
-              fontWeight: '800',
-              borderRadius: 999,
-              paddingHorizontal: 8,
-              overflow: 'hidden',
-            }}
-          >
-            %{off}
-          </Text>
-        </View>
-        <Text style={ui.muted}>{info.portions}</Text>
-        <Text style={{ fontWeight: '700' }} numberOfLines={1}>
-          {pkg.restaurantName}
-        </Text>
-        <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
-          <Text style={[ui.muted, { textDecorationLine: 'line-through' }]}>{formatTRY(pkg.originalPrice)}</Text>
-          <Text style={{ fontWeight: '900', color: colors.brand, fontSize: 17 }}>{formatTRY(pkg.price)}</Text>
-        </View>
-        <Text style={{ color: colors.danger, fontWeight: '600', fontSize: 12 }}>
-          ⏳ {formatCountdown(new Date(pkg.availableUntil).getTime() - now)} · Son {pkg.remaining}
-        </Text>
-      </View>
-    </Pressable>
   );
 }

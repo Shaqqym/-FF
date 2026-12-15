@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { BackHandler, Platform, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
-import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   ACTIVE_ORDER_STATUSES,
   KVKK_VERSION,
@@ -19,6 +19,8 @@ import { WalletScreen } from './src/screens/WalletScreen';
 import { CartScreen, PaymentScreen, type CheckoutDraft } from './src/screens/CheckoutScreen';
 import { HelpCenterScreen } from './src/screens/HelpCenterScreen';
 import { registerForPush, useNotificationTaps } from './src/push';
+import { PrefsProvider, usePrefs } from './src/prefs';
+import { AccountSectionScreen, type AccountSection } from './src/screens/AccountSections';
 import { OrdersScreen } from './src/screens/OrdersScreen';
 import { OrderTrackingScreen } from './src/screens/OrderTrackingScreen';
 import { RestaurantListScreen } from './src/screens/RestaurantListScreen';
@@ -33,40 +35,55 @@ type Route =
   | { name: 'checkout' }
   | { name: 'payment'; draft: CheckoutDraft }
   | { name: 'help'; orderId?: string }
+  | { name: 'account'; section: AccountSection }
   | { name: 'order'; orderId: string };
 
 export default function App() {
   return (
     <SafeAreaProvider>
-      <SessionProvider>
-        <AreaProvider>
-          <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
-            {/* Web'de geniş ekranda uygulama ortada, telefon genişliğinde durur */}
-            <View style={Platform.OS === 'web' ? webFrame : { flex: 1 }}>
-              <Main />
-            </View>
-            <StatusBar style="dark" />
-          </SafeAreaView>
-        </AreaProvider>
-      </SessionProvider>
+      <PrefsProvider>
+        <Root />
+      </PrefsProvider>
     </SafeAreaProvider>
   );
 }
 
-const webFrame = {
-  flex: 1,
-  width: '100%',
-  maxWidth: 640,
-  alignSelf: 'center',
-  backgroundColor: colors.bg,
-  borderLeftWidth: 1,
-  borderRightWidth: 1,
-  borderColor: colors.border,
-} as const;
+/** Tema değişince (usePrefs) bütün ağaç yeni renklerle yeniden çizilir */
+function Root() {
+  const prefs = usePrefs();
+  if (!prefs.ready) return <View style={{ flex: 1, backgroundColor: colors.bg }} />;
+  return (
+    <SessionProvider>
+      <AreaProvider>
+        {/* Üst boşluğu (durum çubuğu) Main çizer: ana sayfada bordo olur */}
+        <SafeAreaView edges={['left', 'right', 'bottom']} style={{ flex: 1, backgroundColor: colors.bg }}>
+          {/* Web'de geniş ekranda uygulama ortada, telefon genişliğinde durur */}
+          <View style={Platform.OS === 'web' ? webFrame() : { flex: 1 }}>
+            <Main />
+          </View>
+        </SafeAreaView>
+      </AreaProvider>
+    </SessionProvider>
+  );
+}
+
+const webFrame = () =>
+  ({
+    flex: 1,
+    width: '100%',
+    maxWidth: 640,
+    alignSelf: 'center',
+    backgroundColor: colors.bg,
+    borderLeftWidth: 1,
+    borderRightWidth: 1,
+    borderColor: colors.border,
+  }) as const;
 
 function Main() {
   const cart = useCart();
   const session = useSession();
+  const prefs = usePrefs();
+  const insets = useSafeAreaInsets();
   const [tab, setTab] = useState<Tab>('home');
   // Basit ekran yığını; uygulama büyüdükçe expo-router'a geçilebilir.
   const [stack, setStack] = useState<Route[]>([]);
@@ -106,10 +123,11 @@ function Main() {
     reloadOrders();
   }, [session.ready, reloadOrders]);
 
-  // Girişli müşteri bildirim alsın (sipariş yolda/teslim, sürpriz paketler)
+  // Girişli müşteri bildirim alsın (sipariş yolda/teslim, sürpriz paketler).
+  // Ayarlar'dan kapatılırsa kaydedilmez (kapatınca token sunucudan silinir).
   useEffect(() => {
-    if (customerId) void registerForPush();
-  }, [customerId]);
+    if (customerId && prefs.notifications) void registerForPush();
+  }, [customerId, prefs.notifications]);
 
   // Bildirime dokununca ilgili ekran açılır
   useNotificationTaps((data) => {
@@ -160,14 +178,23 @@ function Main() {
     setStack([{ name: 'restaurant', restaurant: summary }, { name: 'checkout' }]);
   }
 
-  if (!session.ready) return <Loading />;
+  /** Durum çubuğu alanı: ana sayfanın bordo başlığıyla birleşir */
+  const frame = (content: React.ReactNode, brandTop = false) => (
+    <View style={{ flex: 1 }}>
+      <View style={{ height: insets.top, backgroundColor: brandTop ? colors.header : colors.card }} />
+      {content}
+      <StatusBar style={brandTop || prefs.mode === 'dark' ? 'light' : 'dark'} />
+    </View>
+  );
+
+  if (!session.ready) return frame(<Loading />);
   // Güncel KVKK metnini onaylamamış girişli müşteri önce onaylar
-  if (session.customer && session.customer.kvkkVersion !== KVKK_VERSION) return <KvkkGate />;
+  if (session.customer && session.customer.kvkkVersion !== KVKK_VERSION) return frame(<KvkkGate />);
 
   const activeOrders = (orders ?? []).filter((o) => ACTIVE_ORDER_STATUSES.includes(o.status));
 
   if (route) {
-    return route.name === 'restaurant' ? (
+    return frame(route.name === 'restaurant' ? (
       <RestaurantScreen
         restaurant={route.restaurant}
         cart={cart}
@@ -192,6 +219,8 @@ function Main() {
       />
     ) : route.name === 'help' ? (
       <HelpCenterScreen onBack={back} orders={orders ?? []} orderId={route.orderId} />
+    ) : route.name === 'account' ? (
+      <AccountSectionScreen section={route.section} onBack={back} />
     ) : (
       <OrderTrackingScreen
         orderId={route.orderId}
@@ -200,10 +229,10 @@ function Main() {
         onChanged={reloadOrders}
         onHelp={(orderId) => push({ name: 'help', orderId })}
       />
-    );
+    ));
   }
 
-  return (
+  return frame(
     <View style={{ flex: 1 }}>
       <View style={{ flex: 1 }}>
         {tab === 'home' ? (
@@ -217,6 +246,7 @@ function Main() {
               cart.restaurant &&
               setStack([{ name: 'restaurant', restaurant: cart.restaurant }, { name: 'checkout' }])
             }
+            onOpenDeals={() => setTab('deals')}
           />
         ) : tab === 'deals' ? (
           <DealsScreen
@@ -234,10 +264,14 @@ function Main() {
             onOpen={(orderId) => push({ name: 'order', orderId })}
           />
         ) : (
-          <AccountScreen onHelp={() => push({ name: 'help' })} />
+          <AccountScreen
+            onHelp={() => push({ name: 'help' })}
+            onOpen={(section) => push({ name: 'account', section })}
+          />
         )}
       </View>
       <TabBar tab={tab} onChange={setTab} badge={activeOrders.length} />
-    </View>
+    </View>,
+    tab === 'home' || (tab === 'account' && !!session.customer),
   );
 }

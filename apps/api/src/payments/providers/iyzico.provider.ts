@@ -8,6 +8,7 @@ import {
   type CheckoutSession,
   type PaymentProvider,
   type RefundInput,
+  type StoredCard,
 } from '../payment-provider.js';
 
 export const IYZICO_SANDBOX_URL = 'https://sandbox-api.iyzipay.com';
@@ -115,14 +116,22 @@ export class IyzicoProvider implements PaymentProvider {
     return this.config;
   }
 
-  private async post(path: string, payload: object): Promise<IyzicoResponse> {
+  private post(path: string, payload: object): Promise<IyzicoResponse> {
+    return this.request('POST', path, payload);
+  }
+
+  private async request(
+    method: 'POST' | 'DELETE',
+    path: string,
+    payload: object,
+  ): Promise<IyzicoResponse> {
     const cfg = this.cfg();
     const body = JSON.stringify(payload);
     const randomKey = `${Date.now()}${randomBytes(8).toString('hex')}`;
     let res: Response;
     try {
       res = await fetch(cfg.baseUrl.replace(/\/$/, '') + path, {
-        method: 'POST',
+        method,
         headers: {
           'Content-Type': 'application/json',
           Accept: 'application/json',
@@ -174,6 +183,8 @@ export class IyzicoProvider implements PaymentProvider {
         paymentGroup: 'PRODUCT',
         callbackUrl: input.callbackUrl,
         enabledInstallments: [1],
+        // Kart saklama: müşterinin kayıtlı kartları formda çıkar, yeni kart kaydedilebilir
+        ...(input.buyer.cardUserKey ? { cardUserKey: input.buyer.cardUserKey } : {}),
         buyer: {
           id: input.buyer.id,
           name,
@@ -266,7 +277,38 @@ export class IyzicoProvider implements PaymentProvider {
       orderId: typeof res.basketId === 'string' ? res.basketId : null,
       paidAmount: parseIyzicoPrice(res.paidPrice),
       errorMessage: res.errorMessage ?? null,
+      cardUserKey: str(res.cardUserKey) || null,
     };
+  }
+
+  /** iyzico kart saklama: müşterinin kayıtlı kartları (maskeli) */
+  async listCards(cardUserKey: string): Promise<StoredCard[]> {
+    const res = await this.post('/cardstorage/cards', { locale: 'tr', cardUserKey });
+    if (res.status !== 'success') {
+      throw new PaymentProviderError(res.errorMessage ?? 'Kayıtlı kartlar alınamadı');
+    }
+    const list = Array.isArray(res.cardDetails) ? (res.cardDetails as Record<string, unknown>[]) : [];
+    return list
+      .filter((c) => str(c.cardToken))
+      .map((c) => ({
+        token: str(c.cardToken),
+        alias: str(c.cardAlias) || null,
+        bin: str(c.binNumber) || null,
+        lastFour: str(c.lastFourDigits),
+        association: str(c.cardAssociation) || null,
+        bankName: str(c.cardBankName) || null,
+        type: str(c.cardType) || null,
+      }));
+  }
+
+  async deleteCard(cardUserKey: string, cardToken: string): Promise<void> {
+    const res = await this.request('DELETE', '/cardstorage/card', {
+      locale: 'tr',
+      cardUserKey,
+      cardToken,
+    });
+    if (res.status !== 'success')
+      throw new PaymentProviderError(res.errorMessage ?? 'Kart silinemedi');
   }
 
   async refund(input: RefundInput): Promise<void> {

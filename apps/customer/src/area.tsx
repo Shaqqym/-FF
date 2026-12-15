@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { FlatList, Modal, Pressable, Text, TextInput, View } from 'react-native';
+import { FlatList, Modal, Pressable, View } from 'react-native';
+import { Text, TextInput } from './Text';
 import { ALL_DELIVERY_AREAS, DELIVERY_AREA_GROUPS, isDeliveryArea } from '@uff/shared';
 import { Header } from './components';
 import { loadArea, saveArea } from './storage';

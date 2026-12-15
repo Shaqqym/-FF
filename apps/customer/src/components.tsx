@@ -1,19 +1,144 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { ActivityIndicator, Pressable, Text, View } from 'react-native';
-import { colors, ui } from './theme';
+import { ActivityIndicator, Pressable, Switch, View } from 'react-native';
+import { Text } from './Text';
+import { colors, shadow, ui } from './theme';
 
 export function Header({ title, onBack }: { title: string; onBack?: () => void }) {
   return (
     <View style={ui.header}>
       {onBack ? (
-        <Pressable onPress={onBack} hitSlop={12} accessibilityLabel="Geri">
-          <Text style={ui.back}>‹</Text>
+        <Pressable
+          onPress={onBack}
+          hitSlop={12}
+          accessibilityLabel="Geri"
+          style={{
+            width: 36,
+            height: 36,
+            borderRadius: 18,
+            backgroundColor: colors.brandSoft,
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          <Text style={[ui.back, { paddingRight: 0, marginTop: -3 }]}>‹</Text>
         </Pressable>
       ) : null}
-      <Text style={[ui.h2, { flex: 1 }]} numberOfLines={1}>
+      <Text style={[ui.h2, { flex: 1, fontSize: 18 }]} numberOfLines={1}>
         {title}
       </Text>
     </View>
+  );
+}
+
+/** Bölüm başlığı (BÜYÜK HARF, gri) */
+export function SectionLabel({ children }: { children: ReactNode }) {
+  return <Text style={[ui.sectionLabel, { marginTop: 8, marginLeft: 4 }]}>{children}</Text>;
+}
+
+/** Simge kutusu: yuvarlak köşeli, marka renginin açık tonunda */
+export function IconBadge({ icon, tone = 'brand', size = 40 }: { icon: string; tone?: 'brand' | 'danger' | 'success'; size?: number }) {
+  const bg = tone === 'danger' ? colors.dangerSoft : tone === 'success' ? colors.successSoft : colors.brandSoft;
+  return (
+    <View
+      style={{
+        width: size,
+        height: size,
+        borderRadius: size * 0.32,
+        backgroundColor: bg,
+        alignItems: 'center',
+        justifyContent: 'center',
+      }}
+    >
+      <Text style={{ fontSize: size * 0.48 }}>{icon}</Text>
+    </View>
+  );
+}
+
+/** Menü kartı: içinde ayırıcı çizgili satırlar */
+export function MenuGroup({ children }: { children: ReactNode }) {
+  return (
+    <View style={[ui.card, { padding: 0, overflow: 'hidden' }, shadow(1)]}>{children}</View>
+  );
+}
+
+/** Menü satırı: simge, başlık, açıklama, sağda ok ya da değer */
+export function MenuRow({
+  icon,
+  title,
+  subtitle,
+  onPress,
+  right,
+  danger,
+  last,
+}: {
+  icon: string;
+  title: string;
+  subtitle?: string | null;
+  onPress?: () => void;
+  right?: ReactNode;
+  danger?: boolean;
+  last?: boolean;
+}) {
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={!onPress}
+      style={({ pressed }) => ({
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 12,
+        paddingHorizontal: 14,
+        paddingVertical: 12,
+        backgroundColor: pressed ? colors.brandSoft : 'transparent',
+        borderBottomWidth: last ? 0 : 1,
+        borderBottomColor: colors.border,
+      })}
+    >
+      <IconBadge icon={icon} tone={danger ? 'danger' : 'brand'} size={38} />
+      <View style={{ flex: 1, gap: 1 }}>
+        <Text style={{ fontWeight: '700', fontSize: 15, color: danger ? colors.danger : colors.text }}>{title}</Text>
+        {subtitle ? (
+          <Text style={[ui.muted, { fontSize: 13 }]} numberOfLines={2}>
+            {subtitle}
+          </Text>
+        ) : null}
+      </View>
+      {right ?? (onPress ? <Text style={{ fontSize: 22, color: colors.muted }}>›</Text> : null)}
+    </Pressable>
+  );
+}
+
+/** Açma/kapama anahtarı (marka renginde) */
+export function Toggle({ value, onChange, disabled }: { value: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
+  return (
+    <Switch
+      value={value}
+      onValueChange={onChange}
+      disabled={disabled}
+      trackColor={{ false: colors.border, true: colors.brand }}
+      thumbColor="#ffffff"
+      ios_backgroundColor={colors.border}
+      // react-native-web: açıkken düğme rengi
+      {...({ activeThumbColor: '#ffffff' } as object)}
+    />
+  );
+}
+
+/** Kısa bilgi kutusu (başarılı / hata) */
+export function Notice({ text, tone = 'success' }: { text: string; tone?: 'success' | 'danger' }) {
+  return (
+    <Text
+      style={{
+        backgroundColor: tone === 'success' ? colors.successSoft : colors.dangerSoft,
+        color: tone === 'success' ? colors.success : colors.danger,
+        fontWeight: '600',
+        borderRadius: 12,
+        padding: 12,
+        overflow: 'hidden',
+      }}
+    >
+      {text}
+    </Text>
   );
 }
 
@@ -92,7 +217,7 @@ export function Chip({
         backgroundColor: active ? colors.brandSoft : colors.card,
       }}
     >
-      <Text style={{ color: active ? colors.brand : colors.text, fontWeight: '600' }}>{label}</Text>
+      <Text style={{ color: active ? colors.brand : colors.text, fontWeight: active ? '700' : '600' }}>{label}</Text>
     </Pressable>
   );
 }
@@ -163,6 +288,8 @@ export function TabBar({
         backgroundColor: colors.card,
         borderTopWidth: 1,
         borderTopColor: colors.border,
+        paddingTop: 6,
+        paddingBottom: 4,
       }}
     >
       {TABS.map((t) => {
@@ -173,18 +300,44 @@ export function TabBar({
             onPress={() => onChange(t.key)}
             accessibilityRole="tab"
             accessibilityState={{ selected: active }}
-            style={{ flex: 1, alignItems: 'center', paddingVertical: 8, gap: 2 }}
+            style={{ flex: 1, alignItems: 'center', paddingVertical: 2, gap: 3 }}
           >
-            <Text style={{ fontSize: 20, opacity: active ? 1 : 0.5 }}>{t.icon}</Text>
+            <View
+              style={{
+                paddingHorizontal: 16,
+                paddingVertical: 3,
+                borderRadius: 999,
+                backgroundColor: active ? colors.brandSoft : 'transparent',
+              }}
+            >
+              <Text style={{ fontSize: 19, opacity: active ? 1 : 0.55 }}>{t.icon}</Text>
+              {t.key === 'orders' && badge ? (
+                <View
+                  style={{
+                    position: 'absolute',
+                    top: -2,
+                    right: 6,
+                    minWidth: 17,
+                    height: 17,
+                    borderRadius: 9,
+                    backgroundColor: colors.brand,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    paddingHorizontal: 4,
+                  }}
+                >
+                  <Text style={{ color: colors.onBrand, fontSize: 10, fontWeight: '800' }}>{badge}</Text>
+                </View>
+              ) : null}
+            </View>
             <Text
               style={{
                 fontSize: 11,
-                fontWeight: active ? '700' : '500',
+                fontWeight: active ? '800' : '500',
                 color: active ? colors.brand : colors.muted,
               }}
             >
               {t.label}
-              {t.key === 'orders' && badge ? ` (${badge})` : ''}
             </Text>
           </Pressable>
         );
@@ -207,7 +360,7 @@ export function Stars({
     <View style={{ flexDirection: 'row', gap: onChange ? 6 : 1 }}>
       {[1, 2, 3, 4, 5].map((i) => {
         const star = (
-          <Text style={{ fontSize: size, color: i <= Math.round(value) ? '#f79009' : '#d6d3d1' }}>
+          <Text style={{ fontSize: size, color: i <= Math.round(value) ? colors.star : colors.border }}>
             ★
           </Text>
         );

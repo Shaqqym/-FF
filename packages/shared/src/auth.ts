@@ -99,6 +99,8 @@ export interface CustomerSignupRequest {
   /** 05XXXXXXXXX */
   phone: string;
   password: string;
+  /** E-posta (yeni uygulama sürümlerinde zorunlu; eski sürümler göndermez) */
+  email?: string;
   /** KVKK aydınlatma metni onayı (yeni sürümlerde zorunlu) */
   acceptKvkk?: boolean;
   kvkkVersion?: string;
@@ -113,9 +115,73 @@ export interface CustomerDto {
   id: string;
   name: string | null;
   phone: string;
+  email: string | null;
   /** Onaylanan KVKK metni sürümü; KVKK_VERSION'dan farklıysa yeniden onay istenir */
   kvkkVersion: string | null;
   kvkkAcceptedAt: string | null;
+  /** Hesap açılış tarihi */
+  createdAt?: string;
+  /** Duyuru tercihleri (eski sunucularda gelmeyebilir) */
+  preferences?: CustomerPreferences;
+}
+
+/** Müşterinin duyuru / iletişim tercihleri */
+export interface CustomerPreferences {
+  /** Sürpriz paket ve kampanya bildirimleri (push) */
+  campaignPush: boolean;
+  /** Kampanya ve duyuru e-postaları */
+  campaignEmail: boolean;
+  /** Kampanya SMS'leri */
+  campaignSms: boolean;
+}
+
+export const DEFAULT_CUSTOMER_PREFERENCES: CustomerPreferences = {
+  campaignPush: true,
+  campaignEmail: false,
+  campaignSms: false,
+};
+
+export interface CustomerEmailChangeRequest {
+  email: string;
+  /** Güvenlik için mevcut şifre */
+  password: string;
+}
+
+/** Hesaba giriş denemesi (Hesabım > Güvenlik) */
+export interface LoginAttemptDto {
+  id: string;
+  success: boolean;
+  /** Başarısızlık nedeni (ör. "Şifre hatalı") */
+  reason: string | null;
+  ip: string | null;
+  /** Cihaz / uygulama (User-Agent'tan kısaltılmış) */
+  device: string | null;
+  createdAt: string;
+}
+
+/** Üst üste bu kadar hatalı denemeden sonra giriş geçici olarak kilitlenir */
+export const LOGIN_MAX_FAILURES = 5;
+export const LOGIN_LOCK_MINUTES = 15;
+
+/** Kayıtlı kart (kart bilgisi ÜFF'te değil, ödeme kuruluşunda saklanır) */
+export interface SavedCardDto {
+  /** Ödeme kuruluşundaki kart anahtarı (silmek için) */
+  token: string;
+  alias: string | null;
+  /** İlk 6 hane */
+  bin: string | null;
+  lastFour: string;
+  /** VISA, MASTER_CARD, TROY, AMERICAN_EXPRESS */
+  association: string | null;
+  bankName: string | null;
+  /** CREDIT_CARD / DEBIT_CARD */
+  type: string | null;
+}
+
+export interface SavedCardsResponse {
+  /** Online ödeme / kart saklama açık mı */
+  available: boolean;
+  cards: SavedCardDto[];
 }
 
 export interface CustomerAuthResponse {

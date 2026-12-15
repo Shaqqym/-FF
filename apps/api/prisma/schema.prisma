@@ -102,6 +102,30 @@ model User {
   kvkkVersion    String?
   kvkkAcceptedAt DateTime?
   blockedBy      CustomerBlock[]
+  // Duyuru tercihleri (Hesabım > Duyuru tercihleri)
+  notifyCampaignPush  Boolean @default(true)
+  notifyCampaignEmail Boolean @default(false)
+  notifyCampaignSms   Boolean @default(false)
+  // iyzico kart saklama anahtarı (kart bilgisi iyzico'da saklanır, ÜFF'te değil)
+  iyzicoCardUserKey   String?
+  loginAttempts       LoginAttempt[]
+}
+
+/**
+ * Müşteri uygulamasına giriş denemeleri (başarılı/başarısız). Müşteri
+ * Hesabım > Güvenlik'te görür; üst üste hatalı denemeler girişi kilitler.
+ */
+model LoginAttempt {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  success   Boolean
+  reason    String?
+  ip        String?
+  device    String?
+  createdAt DateTime @default(now())
+
+  @@index([userId, createdAt])
 }
 
 /**

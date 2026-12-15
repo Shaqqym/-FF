@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Text, TextInput, View } from 'react-native';
+import { View } from 'react-native';
+import { Text, TextInput } from '../Text';
 import { KVKK_VERSION, PASSWORD_MIN_LENGTH, normalizeTrPhone } from '@uff/shared';
 import { api } from '../api';
 import { Button, LinkButton } from '../components';
@@ -16,6 +17,7 @@ export function AuthForm({ intro, onDone }: { intro?: string; onDone?: () => voi
   const [mode, setMode] = useState<'login' | 'signup' | 'forgot'>('login');
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -27,6 +29,8 @@ export function AuthForm({ intro, onDone }: { intro?: string; onDone?: () => voi
     const p = normalizeTrPhone(phone);
     if (!p) return setError('Cep telefonu 05XX XXX XX XX biçiminde olmalı');
     if (mode === 'signup' && name.trim().length < 2) return setError('Adınızı yazın');
+    if (mode === 'signup' && !isEmail(email))
+      return setError('Geçerli bir e-posta adresi yazın (ör. adiniz@gmail.com)');
     if (mode === 'signup' && password.length < PASSWORD_MIN_LENGTH)
       return setError(`Şifre en az ${PASSWORD_MIN_LENGTH} karakter olmalı`);
     if (!password) return setError('Şifre gerekli');
@@ -41,6 +45,7 @@ export function AuthForm({ intro, onDone }: { intro?: string; onDone?: () => voi
           : await api.signup({
               name: name.trim(),
               phone: p,
+              email: email.trim().toLowerCase(),
               password,
               acceptKvkk: true,
               kvkkVersion: KVKK_VERSION,
@@ -87,6 +92,18 @@ export function AuthForm({ intro, onDone }: { intro?: string; onDone?: () => voi
         keyboardType="phone-pad"
         autoComplete="tel"
       />
+      {mode === 'signup' ? (
+        <TextInput
+          style={ui.input}
+          placeholder="E-posta (ör. adiniz@gmail.com)"
+          value={email}
+          onChangeText={setEmail}
+          keyboardType="email-address"
+          autoCapitalize="none"
+          autoCorrect={false}
+          autoComplete="email"
+        />
+      ) : null}
       <TextInput
         style={ui.input}
         placeholder={mode === 'signup' ? `Şifre (en az ${PASSWORD_MIN_LENGTH} karakter)` : 'Şifre'}
@@ -141,6 +158,9 @@ export function AuthForm({ intro, onDone }: { intro?: string; onDone?: () => voi
     </View>
   );
 }
+
+/** Basit e-posta kontrolü (sunucu ayrıca doğrular) */
+export const isEmail = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v.trim());
 
 /** Şifremi unuttum: telefona (ya da ÜFF ekibinden) gelen 6 haneli kodla yeni şifre */
 function ForgotPassword({
