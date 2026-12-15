@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Header,
   HttpCode,
@@ -78,6 +79,19 @@ export class PaymentsController {
   @Get('payments/config')
   config() {
     return this.payments.config();
+  }
+
+  /** Hesabım > Kayıtlı kartlarım */
+  @Get('customer/cards')
+  @UseGuards(CustomerAuthGuard)
+  cards(@CurrentCustomer() customer: CustomerAuth) {
+    return this.payments.savedCards(customer.userId);
+  }
+
+  @Delete('customer/cards/:token')
+  @UseGuards(CustomerAuthGuard)
+  deleteCard(@CurrentCustomer() customer: CustomerAuth, @Param('token') token: string) {
+    return this.payments.deleteCard(customer.userId, token.slice(0, 200));
   }
 
   /** Ödeme sayfasını açar (sipariş ONLINE_CARD ile verilmiş olmalı) */

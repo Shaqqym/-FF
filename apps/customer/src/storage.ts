@@ -78,3 +78,23 @@ const AREA_KEY = 'uff:deliveryArea';
 /** Müşterinin seçtiği teslimat mahallesi */
 export const loadArea = () => AsyncStorage.getItem(AREA_KEY).catch(() => null);
 export const saveArea = (area: string) => AsyncStorage.setItem(AREA_KEY, area).catch(() => undefined);
+
+/** Ayarlar: tema ve bildirimler (cihazda) */
+export interface AppPrefs {
+  theme: 'light' | 'dark' | 'system';
+  /** Uygulama ilk yüklendiğinde açık */
+  notifications: boolean;
+}
+export const DEFAULT_PREFS: AppPrefs = { theme: 'light', notifications: true };
+const PREFS_KEY = 'uff:prefs';
+export const loadPrefs = async (): Promise<AppPrefs> => ({
+  ...DEFAULT_PREFS,
+  ...((await getJson<Partial<AppPrefs>>(PREFS_KEY)) ?? {}),
+});
+export const savePrefs = (p: AppPrefs) => setJson(PREFS_KEY, p);
+
+const PUSH_TOKEN_KEY = 'uff:pushToken';
+/** Sunucuya kaydedilen son push token'ı (bildirimler kapatılınca silmek için) */
+export const loadPushToken = () => AsyncStorage.getItem(PUSH_TOKEN_KEY).catch(() => null);
+export const savePushToken = (t: string | null) =>
+  t ? AsyncStorage.setItem(PUSH_TOKEN_KEY, t).catch(() => undefined) : remove(PUSH_TOKEN_KEY);

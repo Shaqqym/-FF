@@ -4,18 +4,25 @@ import {
   Get,
   Headers,
   HttpCode,
+  Ip,
   Patch,
   Post,
   UseGuards,
 } from '@nestjs/common';
 import {
   KVKK_TEXT,
+  type ChangePasswordRequest,
+  type CustomerEmailChangeRequest,
   type CustomerLoginRequest,
+  type CustomerPreferences,
   type CustomerSignupRequest,
 } from '@uff/shared';
 import { ZodValidationPipe } from '../common/zod-validation.pipe.js';
 import {
+  changePasswordSchema,
+  customerEmailSchema,
   customerLoginSchema,
+  customerPreferencesSchema,
   customerSignupSchema,
   customerUpdateSchema,
   kvkkAcceptSchema,
@@ -42,8 +49,10 @@ export class CustomerAuthController {
   login(
     @Body(new ZodValidationPipe(customerLoginSchema))
     body: CustomerLoginRequest,
+    @Ip() ip: string,
+    @Headers('user-agent') userAgent?: string,
   ) {
-    return this.auth.customerLogin(body);
+    return this.auth.customerLogin(body, { ip, userAgent });
   }
 
   @Get('me')
@@ -59,6 +68,48 @@ export class CustomerAuthController {
     @Body(new ZodValidationPipe(customerUpdateSchema)) body: { name: string },
   ) {
     return this.auth.updateCustomerName(auth.userId, body.name);
+  }
+
+  /** E-posta değişikliği (mevcut şifreyle) */
+  @Post('email')
+  @HttpCode(200)
+  @UseGuards(CustomerAuthGuard)
+  changeEmail(
+    @CurrentCustomer() auth: CustomerAuth,
+    @Body(new ZodValidationPipe(customerEmailSchema))
+    body: CustomerEmailChangeRequest,
+  ) {
+    return this.auth.changeCustomerEmail(auth.userId, body);
+  }
+
+  /** Şifre değişikliği; diğer cihazlardaki oturumlar kapanır */
+  @Post('password')
+  @HttpCode(200)
+  @UseGuards(CustomerAuthGuard)
+  changePassword(
+    @CurrentCustomer() auth: CustomerAuth,
+    @Body(new ZodValidationPipe(changePasswordSchema))
+    body: ChangePasswordRequest,
+  ) {
+    return this.auth.changeCustomerPassword(auth, body);
+  }
+
+  /** Başarılı / başarısız giriş denemeleri */
+  @Get('login-history')
+  @UseGuards(CustomerAuthGuard)
+  loginHistory(@CurrentCustomer() auth: CustomerAuth) {
+    return this.auth.loginHistory(auth.userId);
+  }
+
+  /** Duyuru tercihleri */
+  @Patch('preferences')
+  @UseGuards(CustomerAuthGuard)
+  preferences(
+    @CurrentCustomer() auth: CustomerAuth,
+    @Body(new ZodValidationPipe(customerPreferencesSchema))
+    body: Partial<CustomerPreferences>,
+  ) {
+    return this.auth.updateCustomerPreferences(auth.userId, body);
   }
 
   /** KVKK aydınlatma metni (uygulama gömülü kopyayı da gösterebilir) */

@@ -4,6 +4,7 @@ import Constants from 'expo-constants';
 import * as Notifications from 'expo-notifications';
 import type { PushData } from '@uff/shared';
 import { api } from './api';
+import { loadPushToken, savePushToken } from './storage';
 
 // Uygulama açıkken gelen bildirim de üstte görünsün
 if (Platform.OS !== 'web') {
@@ -41,9 +42,18 @@ export async function registerForPush(): Promise<void> {
       Constants.easConfig?.projectId;
     const { data } = await Notifications.getExpoPushTokenAsync(projectId ? { projectId } : undefined);
     await api.registerPush(data, Platform.OS);
+    await savePushToken(data);
   } catch {
     // Expo Go / Firebase ayarı yoksa bildirim olmadan devam
   }
+}
+
+/** Ayarlar'dan bildirimler kapatılınca: bu cihazın token'ı sunucudan silinir */
+export async function unregisterPush(): Promise<void> {
+  const token = await loadPushToken();
+  if (!token) return;
+  await api.unregisterPush(token).catch(() => undefined);
+  await savePushToken(null);
 }
 
 /** Bildirime dokununca ilgili ekranı açar */

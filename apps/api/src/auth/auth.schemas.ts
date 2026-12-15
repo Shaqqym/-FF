@@ -142,9 +142,18 @@ export const customerNameSchema = z
   .min(2, 'Adınızı yazın')
   .max(80, 'Ad en fazla 80 karakter olabilir');
 
+const emailField = z
+  .string({ error: 'E-posta gerekli' })
+  .trim()
+  .toLowerCase()
+  .max(120, 'E-posta çok uzun')
+  .pipe(z.email('Geçerli bir e-posta adresi yazın'));
+
 export const customerSignupSchema = z.object({
   name: customerNameSchema,
   phone: mobilePhone,
+  // Eski uygulama sürümleri e-posta göndermez; yenilerinde zorunlu
+  email: emailField.optional(),
   password,
   acceptKvkk: z.boolean().optional(),
   kvkkVersion: z.string().max(50).optional(),
@@ -163,3 +172,16 @@ export const customerLoginSchema = z.object({
 }) as z.ZodType<CustomerLoginRequest>;
 
 export const customerUpdateSchema = z.object({ name: customerNameSchema });
+
+export const customerEmailSchema = z.object({
+  email: emailField,
+  password: z.string({ error: 'Şifre gerekli' }).min(1, 'Şifre gerekli'),
+});
+
+export const customerPreferencesSchema = z
+  .object({
+    campaignPush: z.boolean(),
+    campaignEmail: z.boolean(),
+    campaignSms: z.boolean(),
+  })
+  .partial();

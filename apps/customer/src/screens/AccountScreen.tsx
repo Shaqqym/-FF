@@ -1,95 +1,190 @@
-import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
-import { api } from '../api';
-import { Button, SecondaryButton } from '../components';
+import { useState } from 'react';
+import { Pressable, ScrollView, View } from 'react-native';
+import { Text } from '../Text';
+import { MenuGroup, MenuRow, SectionLabel } from '../components';
+import { usePrefs } from '../prefs';
 import { useSession } from '../session';
-import { ui } from '../theme';
-import { AddressBook } from './Addresses';
+import { colors, shadow, ui } from '../theme';
+import { WebFooter } from '../WebFooter';
+import type { AccountSection } from './AccountSections';
 import { AuthForm } from './AuthForm';
 import { KvkkModal } from './Kvkk';
-import { WebFooter } from '../WebFooter';
 
-export function AccountScreen({ onHelp }: { onHelp: () => void }) {
-  const { customer, setCustomer, signOut } = useSession();
-  const [name, setName] = useState(customer?.name ?? '');
-  const [saving, setSaving] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
+/** Ad soyaddan baş harfler (profil simgesi) */
+export function initials(name: string | null | undefined) {
+  const parts = (name ?? '').trim().split(/\s+/).filter(Boolean);
+  if (!parts.length) return '👤';
+  return (parts[0]![0]! + (parts.length > 1 ? parts[parts.length - 1]![0]! : '')).toLocaleUpperCase('tr-TR');
+}
+
+const themeLabel = { light: 'Açık', dark: 'Koyu', system: 'Telefona göre' } as const;
+
+export function AccountScreen({
+  onHelp,
+  onOpen,
+}: {
+  onHelp: () => void;
+  onOpen: (section: AccountSection) => void;
+}) {
+  const { customer, signOut } = useSession();
+  const prefs = usePrefs();
   const [showKvkk, setShowKvkk] = useState(false);
 
-  useEffect(() => {
-    setName(customer?.name ?? '');
-  }, [customer]);
+  const settingsRow = (
+    <MenuRow
+      icon="⚙️"
+      title="Ayarlar"
+      subtitle={`Tema: ${themeLabel[prefs.theme]} · Bildirimler ${prefs.notifications ? 'açık' : 'kapalı'}`}
+      onPress={() => onOpen('settings')}
+    />
+  );
 
   if (!customer) {
     return (
       <ScrollView
         style={ui.screen}
-        contentContainerStyle={{ padding: 16 }}
+        contentContainerStyle={{ padding: 16, gap: 12 }}
         keyboardShouldPersistTaps="handled"
       >
-        <AuthForm intro="Siparişlerini takip etmek ve adreslerini hatırlamak için giriş yap." />
-        <Pressable onPress={onHelp} style={[ui.card, { gap: 2, marginTop: 16 }]}>
-          <Text style={{ fontWeight: '700' }}>💬 Yardım ve sık sorulanlar ›</Text>
-        </Pressable>
+        <View style={[ui.card, shadow(1)]}>
+          <AuthForm intro="Siparişlerini takip etmek ve adreslerini hatırlamak için giriş yap." />
+        </View>
+        <MenuGroup>
+          {settingsRow}
+          <MenuRow icon="💬" title="Yardım ve sık sorulanlar" onPress={onHelp} last />
+        </MenuGroup>
         <WebFooter />
       </ScrollView>
     );
   }
 
-  async function saveName() {
-    setMessage(null);
-    if (name.trim().length < 2) return setMessage('Adınızı yazın');
-    setSaving(true);
-    try {
-      setCustomer(await api.updateMe(name.trim()));
-      setMessage('Kaydedildi');
-    } catch (e) {
-      setMessage((e as Error).message);
-    } finally {
-      setSaving(false);
-    }
-  }
+  const p = customer.preferences;
+  const prefSummary = p
+    ? [p.campaignPush && 'Bildirim', p.campaignEmail && 'E-posta', p.campaignSms && 'SMS'].filter(Boolean).join(', ') ||
+      'Kampanya duyurusu almıyorsun'
+    : null;
 
   return (
     <ScrollView
       style={ui.screen}
-      contentContainerStyle={{ padding: 16, gap: 16 }}
+      contentContainerStyle={{ paddingBottom: 16 }}
       keyboardShouldPersistTaps="handled"
     >
-      <Text style={ui.title}>Hesabım</Text>
-
-      <View style={[ui.card, { gap: 8 }]}>
-        <Text style={ui.muted}>Telefon</Text>
-        <Text style={{ fontWeight: '600', fontSize: 16 }}>{customer.phone}</Text>
-        <Text style={[ui.muted, { marginTop: 8 }]}>Ad soyad</Text>
-        <TextInput style={ui.input} value={name} onChangeText={setName} autoComplete="name" />
-        {message ? <Text style={ui.muted}>{message}</Text> : null}
-        <Button
-          label="Kaydet"
-          onPress={() => void saveName()}
-          loading={saving}
-          disabled={name.trim() === (customer.name ?? '')}
-        />
+      {/* Profil başlığı */}
+      <View
+        style={{
+          backgroundColor: colors.header,
+          paddingHorizontal: 20,
+          paddingTop: 20,
+          paddingBottom: 36,
+          borderBottomLeftRadius: 28,
+          borderBottomRightRadius: 28,
+        }}
+      >
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+          <View
+            style={{
+              width: 60,
+              height: 60,
+              borderRadius: 30,
+              backgroundColor: 'rgba(255,255,255,0.16)',
+              borderWidth: 2,
+              borderColor: 'rgba(255,255,255,0.35)',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <Text style={{ color: colors.onBrand, fontSize: 22, fontWeight: '800' }}>{initials(customer.name)}</Text>
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={{ color: colors.onBrand, fontSize: 20, fontWeight: '800' }} numberOfLines={1}>
+              {customer.name ?? 'ÜFF müşterisi'}
+            </Text>
+            <Text style={{ color: colors.onBrandMuted }}>{customer.phone}</Text>
+            {customer.email ? (
+              <Text style={{ color: colors.onBrandMuted }} numberOfLines={1}>
+                {customer.email}
+              </Text>
+            ) : null}
+          </View>
+        </View>
       </View>
 
-      <AddressBook />
+      <View style={{ paddingHorizontal: 16, marginTop: -20, gap: 10 }}>
+        <View
+          style={[
+            ui.card,
+            shadow(2),
+            { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 12, borderColor: colors.card },
+          ]}
+        >
+          <Text style={{ fontSize: 22 }}>🛡️</Text>
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontWeight: '800' }}>Hesabın güvende</Text>
+            <Text style={[ui.muted, { fontSize: 13 }]}>
+              Kart bilgilerin ÜFF'te değil, lisanslı ödeme kuruluşu iyzico'da saklanır. Girişlerini Güvenlik'ten
+              izleyebilirsin.
+            </Text>
+          </View>
+        </View>
 
-      <Pressable onPress={onHelp} style={[ui.card, { gap: 2 }]}>
-        <Text style={{ fontWeight: '700' }}>💬 Yardım ve şikayet merkezi ›</Text>
-        <Text style={ui.muted}>Sorun bildir, şikayet ya da önerini ilet, sık sorulanlara bak</Text>
-      </Pressable>
+        {!customer.email ? (
+          <Pressable
+            onPress={() => onOpen('email')}
+            style={[ui.card, { backgroundColor: colors.brandSoft, borderColor: colors.brand, gap: 2 }]}
+          >
+            <Text style={{ fontWeight: '800', color: colors.brand }}>✉️ E-posta adresini ekle ›</Text>
+            <Text style={ui.muted}>Sipariş özetleri ve hesap güvenliği bildirimleri için.</Text>
+          </Pressable>
+        ) : null}
 
-      <Pressable onPress={() => setShowKvkk(true)} style={[ui.card, { gap: 2 }]}>
-        <Text style={{ fontWeight: '700' }}>🔒 KVKK Aydınlatma Metni ›</Text>
-        <Text style={ui.muted}>
-          {customer.kvkkAcceptedAt
-            ? `Onayladın: ${new Date(customer.kvkkAcceptedAt).toLocaleDateString('tr-TR')}`
-            : 'Kişisel verilerinin nasıl işlendiği'}
-        </Text>
-      </Pressable>
-      <KvkkModal visible={showKvkk} onClose={() => setShowKvkk(false)} />
+        <SectionLabel>Hesap</SectionLabel>
+        <MenuGroup>
+          <MenuRow icon="👤" title="Kullanıcı bilgileri" subtitle="Ad soyad, telefon, üyelik" onPress={() => onOpen('profile')} />
+          <MenuRow icon="📍" title="Adreslerim" subtitle="Ev, iş ve diğer teslimat adreslerin" onPress={() => onOpen('addresses')} />
+          <MenuRow icon="💳" title="Kayıtlı kartlarım" subtitle="iyzico'da güvenle saklanan kartların" onPress={() => onOpen('cards')} />
+          <MenuRow
+            icon="✉️"
+            title="E-posta değişikliği"
+            subtitle={customer.email ?? 'E-posta eklenmemiş'}
+            onPress={() => onOpen('email')}
+            last
+          />
+        </MenuGroup>
 
-      <SecondaryButton label="Çıkış yap" danger onPress={() => void signOut()} />
+        <SectionLabel>Tercihler ve güvenlik</SectionLabel>
+        <MenuGroup>
+          <MenuRow icon="📣" title="Duyuru tercihleri" subtitle={prefSummary} onPress={() => onOpen('preferences')} />
+          <MenuRow icon="🔐" title="Güvenlik" subtitle="Şifre değişikliği, giriş geçmişi" onPress={() => onOpen('security')} />
+          {settingsRow}
+        </MenuGroup>
+
+        <SectionLabel>Destek</SectionLabel>
+        <MenuGroup>
+          <MenuRow
+            icon="💬"
+            title="Yardım ve şikayet merkezi"
+            subtitle="Sorun bildir, sık sorulanlara bak"
+            onPress={onHelp}
+          />
+          <MenuRow
+            icon="📄"
+            title="KVKK Aydınlatma Metni"
+            subtitle={
+              customer.kvkkAcceptedAt
+                ? `Onayladın: ${new Date(customer.kvkkAcceptedAt).toLocaleDateString('tr-TR')}`
+                : 'Kişisel verilerinin nasıl işlendiği'
+            }
+            onPress={() => setShowKvkk(true)}
+            last
+          />
+        </MenuGroup>
+        <KvkkModal visible={showKvkk} onClose={() => setShowKvkk(false)} />
+
+        <MenuGroup>
+          <MenuRow icon="🚪" title="Çıkış yap" danger onPress={() => void signOut()} right={<View />} last />
+        </MenuGroup>
+      </View>
       <WebFooter />
     </ScrollView>
   );

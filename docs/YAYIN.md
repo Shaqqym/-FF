@@ -210,6 +210,22 @@ görünür; kişiyi kayıtlı numarasından arayıp kodu siz söylersiniz.
 **Platform ayarları:** Ücretsiz teslimat kampanyası ve sürpriz paket fiyat
 sınırları yönetim panelinde **Ayarlar** sayfasından değiştirilir.
 
+### 5g. Müşteri Hesabım: kayıtlı kartlar, güvenlik, ayarlar
+
+Yeni ek ayar gerekmez; veritabanı değişikliği (`20261215220000_customer_account`)
+api açılırken uygulanır. Yeni özelliklerin telefonda görünmesi için **yeni APK** gerekir.
+
+- **Kayıtlı kartlarım:** Kart bilgisi ÜFF'te tutulmaz, iyzico'nun *kart saklama*
+  özelliğinde saklanır. Müşteri iyzico ödeme sayfasında "Kartımı kaydet"i işaretlerse
+  iyzico'nun verdiği anahtar hesaba yazılır ve kartlar Hesabım'da listelenir/silinir.
+  iyzico üye işyeri panelinde kart saklama özelliğinin açık olması gerekir (açık
+  değilse liste boş kalır, ödeme yine çalışır).
+- **Güvenlik:** Müşteri şifresini değiştirebilir (diğer cihazlardaki oturumlar kapanır),
+  başarılı/başarısız girişlerini görür. 5 hatalı denemeden sonra giriş 15 dakika kilitlenir.
+- **Duyuru tercihleri:** Kampanya bildirimini kapatan müşteriye sürpriz paket bildirimi
+  gitmez. E-posta/SMS tercihleri şimdilik yalnızca kaydedilir (toplu e-posta/SMS
+  gönderimi henüz yok).
+
 ### 5b. (İsteğe bağlı) Paneli Railway yerine Vercel'e koymak
 1. https://vercel.com → GitHub hesabınızla girin → **Add New…** → **Project**.
 2. **Shaqqym/-FF** deposunun yanındaki **Import**'a basın.

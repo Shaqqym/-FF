@@ -105,6 +105,7 @@ describe('iyzico', () => {
       orderId: 'ord1',
       paidAmount: 25050,
       errorMessage: null,
+      cardUserKey: null,
     });
 
     // Sahte imza reddedilir
@@ -129,5 +130,69 @@ describe('iyzico', () => {
   it('anahtar yoksa kapalıdır', () => {
     const p = new IyzicoProvider(null);
     expect(p.configured).toBe(false);
+  });
+
+  it('kart saklama: anahtar ödeme formuna gider, kartlar listelenir ve silinir', async () => {
+    const calls: { url: string; method: string; body: Record<string, unknown> }[] = [];
+    const responses: unknown[] = [
+      { status: 'success', token: 'tok-2', paymentPageUrl: 'https://sandbox/pay/tok-2' },
+      {
+        status: 'success',
+        cardUserKey: 'cuk-1',
+        cardDetails: [
+          {
+            cardToken: 'ct-1',
+            cardAlias: 'Maaş kartım',
+            binNumber: '552879',
+            lastFourDigits: '0008',
+            cardType: 'CREDIT_CARD',
+            cardAssociation: 'MASTER_CARD',
+            cardBankName: 'Halkbank',
+          },
+        ],
+      },
+      { status: 'success' },
+    ];
+    vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+      calls.push({ url, method: init.method ?? 'GET', body: JSON.parse(init.body as string) });
+      return new Response(JSON.stringify(responses.shift()));
+    });
+    const p = new IyzicoProvider(cfg);
+    await p.createCheckout({
+      orderId: 'ord2',
+      orderCode: 'CD34',
+      amount: 10000,
+      callbackUrl: 'https://api.example/cb',
+      buyer: {
+        id: 'u1',
+        name: 'Ali Veli',
+        phone: '05321234567',
+        email: 'ali@gmail.com',
+        ip: '1.2.3.4',
+        registeredAt: new Date('2026-01-01T00:00:00Z'),
+        cardUserKey: 'cuk-1',
+      },
+      address: { city: 'Isparta', text: 'Fatih Mah.' },
+      restaurantName: 'Kebapçı',
+    });
+    expect(calls[0]!.body.cardUserKey).toBe('cuk-1');
+
+    expect(await p.listCards('cuk-1')).toEqual([
+      {
+        token: 'ct-1',
+        alias: 'Maaş kartım',
+        bin: '552879',
+        lastFour: '0008',
+        association: 'MASTER_CARD',
+        bankName: 'Halkbank',
+        type: 'CREDIT_CARD',
+      },
+    ]);
+    expect(calls[1]!.url).toBe('https://sandbox-api.iyzipay.com/cardstorage/cards');
+
+    await p.deleteCard('cuk-1', 'ct-1');
+    expect(calls[2]!.method).toBe('DELETE');
+    expect(calls[2]!.url).toBe('https://sandbox-api.iyzipay.com/cardstorage/card');
+    expect(calls[2]!.body).toMatchObject({ cardUserKey: 'cuk-1', cardToken: 'ct-1' });
   });
 });

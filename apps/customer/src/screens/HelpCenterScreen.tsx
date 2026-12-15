@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Pressable, RefreshControl, ScrollView, Text, TextInput, View } from 'react-native';
+import { Pressable, RefreshControl, ScrollView, View } from 'react-native';
+import { Text, TextInput } from '../Text';
 import {
   HELP_FAQ,
   SUPPORT_CATEGORY_LABELS_TR,
@@ -86,7 +87,7 @@ export function HelpCenterScreen({
       >
         <View style={[ui.card, { backgroundColor: colors.brand, borderColor: colors.brand, gap: 4 }]}>
           <Text style={{ color: '#fff', fontWeight: '800', fontSize: 18 }}>Sana nasıl yardım edebiliriz? 💬</Text>
-          <Text style={{ color: '#f3d9dd' }}>
+          <Text style={{ color: colors.onBrandMuted }}>
             Memnuniyetin bizim için önemli. Siparişinle ilgili bir sorun, bir şikayet ya da önerin varsa yaz; ÜFF ekibi
             okuyup yanıtlar.
           </Text>

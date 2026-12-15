@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Image, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
+import { Image, Pressable, RefreshControl, ScrollView, View } from 'react-native';
+import { Text } from '../Text';
 import {
   LAUNCH_CITY,
   GAME_WIN_POINTS,
@@ -111,7 +112,7 @@ export function DealsScreen({
                     %{off}
                   </Text>
                 </View>
-                <Text style={{ fontWeight: '900', color: '#b54708' }}>
+                <Text style={{ fontWeight: '900', color: colors.warningText }}>
                   {PACKAGE_SIZE_INFO[p.size ?? 'MEDIUM'].icon} {PACKAGE_SIZE_INFO[p.size ?? 'MEDIUM'].label} ·{' '}
                   {PACKAGE_SIZE_INFO[p.size ?? 'MEDIUM'].portions}
                 </Text>

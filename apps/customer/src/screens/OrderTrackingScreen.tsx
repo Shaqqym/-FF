@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Linking, Pressable, ScrollView, Text, View } from 'react-native';
+import { Linking, Pressable, ScrollView, View } from 'react-native';
+import { Text } from '../Text';
 import { io } from 'socket.io-client';
 import {
   ONLINE_PAYMENT_TIMEOUT_MINUTES,

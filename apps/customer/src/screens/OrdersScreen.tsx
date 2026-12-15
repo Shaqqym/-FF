@@ -1,4 +1,5 @@
-import { Pressable, RefreshControl, SectionList, Text, View } from 'react-native';
+import { Pressable, RefreshControl, SectionList, View } from 'react-native';
+import { Text } from '../Text';
 import {
   ACTIVE_ORDER_STATUSES,
   ORDER_STATUS_LABELS_TR,
