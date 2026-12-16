@@ -12,7 +12,7 @@
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#9B2335",
+        "backgroundColor": "#8C1F31",
         "foregroundImage": "./assets/icons/yilbasi/android-icon-foreground.png",
         "backgroundImage": "./assets/icons/yilbasi/android-icon-background.png",
         "monochromeImage": "./assets/icons/yilbasi/android-icon-monochrome.png"
