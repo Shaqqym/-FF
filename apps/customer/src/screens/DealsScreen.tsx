@@ -101,8 +101,8 @@ export function DealsScreen({
                   <Text style={[ui.h2, { flex: 1 }]}>{p.title}</Text>
                   <Text
                     style={{
-                      backgroundColor: colors.brand,
-                      color: '#fff',
+                      backgroundColor: colors.gold,
+                      color: colors.onGold,
                       fontWeight: '800',
                       borderRadius: 999,
                       paddingHorizontal: 8,
