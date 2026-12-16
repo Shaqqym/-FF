@@ -1,7 +1,7 @@
 # Uygulama simgeleri
 
-- `yilbasi/` — yılbaşı dönemi simgesi (bordo zemin, altın kase, kar).
-- `normal/` — yılbaşı sonrası simge (bordo zemin, altın kase).
+- `yilbasi/` — yılbaşı dönemi simgesi (metalik cilalı: bordo degrade zemin, altın kase, gümüş kar).
+- `normal/` — yılbaşı sonrası simge (metalik cilalı bordo zemin, altın kase).
 
 Simgeyi değiştirmek için `app.json` içindeki `icon` ve `android.adaptiveIcon`
 yollarında `icons/yilbasi/` yerine `icons/normal/` yazın. Android'de simge
