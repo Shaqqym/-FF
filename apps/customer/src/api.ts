@@ -168,6 +168,8 @@ export const api = {
   changeEmail: (body: CustomerEmailChangeRequest) => post<CustomerDto>('/auth/customer/email', body),
   changePassword: (body: ChangePasswordRequest) => post<{ ok: true }>('/auth/customer/password', body),
   loginHistory: () => call<LoginAttemptDto[]>('/auth/customer/login-history'),
+  /** Hesabı kalıcı olarak siler (App Store / Google Play şartı) */
+  deleteAccount: (password: string) => post<{ ok: true }>('/auth/customer/delete-account', { password }),
   updatePreferences: (body: Partial<CustomerPreferences>) =>
     call<CustomerDto>('/auth/customer/preferences', { method: 'PATCH', body: JSON.stringify(body) }),
   savedCards: () => call<SavedCardsResponse>('/customer/cards'),

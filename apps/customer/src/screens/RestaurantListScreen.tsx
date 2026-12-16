@@ -16,6 +16,7 @@ import {
 import { api, photoUrl } from '../api';
 import { AreaPicker, useArea } from '../area';
 import { Chip, ErrorView, Loading, useTicker } from '../components';
+import { useSession } from '../session';
 import { usePlatformSettings } from '../settings';
 import { colors, shadow, ui } from '../theme';
 import { useAsync } from '../useAsync';
@@ -47,7 +48,9 @@ export function RestaurantListScreen({
   onOpenCart: () => void;
   onOpenDeals: () => void;
 }) {
-  const { data, error, loading, reload } = useAsync(() => api.restaurants(LAUNCH_CITY.slug), []);
+  // Giriş/çıkışta liste yenilenir (test hesapları test restoranını görür)
+  const customerId = useSession().customer?.id ?? null;
+  const { data, error, loading, reload } = useAsync(() => api.restaurants(LAUNCH_CITY.slug), [customerId]);
   // Sürpriz paketler ve kampanyalar ana sayfada en üstte
   const deals = useAsync(
     () =>

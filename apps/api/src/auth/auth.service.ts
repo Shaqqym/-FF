@@ -752,6 +752,20 @@ export class AuthService {
     );
   }
 
+  /**
+   * Token bir test hesabına mı ait (testOnly restoranları görür)? Geçersiz
+   * ya da eski token hata vermez, normal müşteri sayılır.
+   */
+  async isTester(token: string | undefined | null): Promise<boolean> {
+    const auth = await this.verifyCustomer(token);
+    if (!auth) return false;
+    const user = await this.prisma.user.findUnique({
+      where: { id: auth.userId },
+      select: { isTester: true },
+    });
+    return !!user?.isTester;
+  }
+
   /** Müşteri token'ını doğrular; geçersizse null. */
   async verifyCustomer(
     token: string | undefined | null,

@@ -109,6 +109,35 @@ export class PaymentsService implements OnModuleInit, OnModuleDestroy {
     return this.savedCards(customerId);
   }
 
+  /**
+   * Hesap silinirken: ödeme kuruluşunda saklanan tüm kartları siler.
+   * Başarısız olan kart sayısını döner (hesap silme yine de sürer).
+   */
+  async forgetAllCards(customerId: string): Promise<number> {
+    const user = await this.prisma.user.findUnique({
+      where: { id: customerId },
+      select: { iyzicoCardUserKey: true },
+    });
+    const key = user?.iyzicoCardUserKey;
+    if (!key || !this.provider.configured || !this.provider.listCards || !this.provider.deleteCard)
+      return 0;
+    let failed = 0;
+    try {
+      for (const card of await this.provider.listCards(key)) {
+        try {
+          await this.provider.deleteCard(key, card.token);
+        } catch (e) {
+          failed++;
+          this.logger.warn(`Hesap silme: kart silinemedi: ${String(e)}`);
+        }
+      }
+    } catch (e) {
+      failed++;
+      this.logger.warn(`Hesap silme: kartlar alınamadı: ${String(e)}`);
+    }
+    return failed;
+  }
+
   get providerName() {
     return this.provider.name;
   }

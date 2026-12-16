@@ -85,6 +85,11 @@ export interface RestaurantAuthResponse extends RestaurantSessionDto {
 export const PASSWORD_MIN_LENGTH = 8;
 
 /** Panelden şifre değiştirme (giriş yapmışken) */
+/** Müşteri hesabını siler (Hesabım > Güvenlik); güvenlik için şifre istenir */
+export interface DeleteAccountRequest {
+  password: string;
+}
+
 export interface ChangePasswordRequest {
   currentPassword: string;
   newPassword: string;
