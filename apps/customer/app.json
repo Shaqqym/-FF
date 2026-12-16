@@ -4,7 +4,7 @@
     "slug": "uff",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/icon.png",
+    "icon": "./assets/icons/yilbasi/icon.png",
     "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true,
@@ -12,10 +12,10 @@
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#7A1C2C",
-        "foregroundImage": "./assets/android-icon-foreground.png",
-        "backgroundImage": "./assets/android-icon-background.png",
-        "monochromeImage": "./assets/android-icon-monochrome.png"
+        "backgroundColor": "#8C1F31",
+        "foregroundImage": "./assets/icons/yilbasi/android-icon-foreground.png",
+        "backgroundImage": "./assets/icons/yilbasi/android-icon-background.png",
+        "monochromeImage": "./assets/icons/yilbasi/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
       "package": "com.uff.app"
