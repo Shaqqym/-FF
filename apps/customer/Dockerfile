@@ -7,7 +7,7 @@ RUN corepack enable
 # API adresi derleme sırasında uygulamaya gömülür (ör. https://api-xxxx.up.railway.app).
 ARG EXPO_PUBLIC_API_URL
 ENV EXPO_PUBLIC_API_URL=$EXPO_PUBLIC_API_URL
-# Sitenin kendi adresi (ör. https://www.uff.com.tr); verilirse sitemap.xml üretilir.
+# Sitenin kendi adresi (ör. https://uffle.com.tr); verilirse sitemap.xml üretilir.
 ARG SITE_URL
 ENV SITE_URL=$SITE_URL
 ENV EXPO_NO_TELEMETRY=1
