@@ -40,8 +40,8 @@ incelemesi genelde 1-3 gün. Yani "bugün gönder, yarın mağazada" garanti de�
 4. `packages/shared/src/legal.ts` içindeki `COMPANY_INFO`'yu gerçek bilgilerle
    doldur. En azından **e-posta ve telefon** gerçek olmalı (destek sayfasında
    görünür; Apple destek sayfasında iletişim bilgisi arar).
-5. `apps/customer/eas.json` > `production` > `EXPO_PUBLIC_SITE_URL` alanına web
-   sitesinin adresini yaz (ör. `https://web-production-xxxx.up.railway.app`).
+5. `apps/customer/eas.json` > `production` > `EXPO_PUBLIC_SITE_URL` alanında web
+   sitesinin adresi yazılı: `https://uffle.com.tr` (alan adı değişirse burayı güncelle).
    Boş kalırsa uygulamadaki "Gizlilik politikası" ve "Destek sayfası" satırları
    gizlenir (KVKK metni yine uygulama içinde açılır).
 

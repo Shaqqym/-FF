@@ -10,13 +10,15 @@
         "buildType": "apk"
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://api-production-585a48c1.up.railway.app"
+        "EXPO_PUBLIC_API_URL": "https://api.uffle.com.tr",
+        "EXPO_PUBLIC_SITE_URL": "https://uffle.com.tr"
       }
     },
     "production": {
       "autoIncrement": true,
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://api-production-585a48c1.up.railway.app"
+        "EXPO_PUBLIC_API_URL": "https://api.uffle.com.tr",
+        "EXPO_PUBLIC_SITE_URL": "https://uffle.com.tr"
       },
       "android": {
         "buildType": "app-bundle"

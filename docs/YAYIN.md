@@ -126,18 +126,36 @@ SITE_URL=https://${{RAILWAY_PUBLIC_DOMAIN}}
 yerlere yazılır (tek yer; tüm sayfalar oradan alır). Yayından önce bir avukata
 kontrol ettirin.
 
-#### Kendi alan adınızı bağlamak (ör. uff.com.tr)
-1. Alan adını bir firmadan alın (ör. isimtescil, natro, turhost; `.com.tr` için
-   şirket/marka belgesi istenebilir, `.com` hemen alınır).
-2. Railway'de `web` → **Settings** → **Networking** → **Custom Domain** → `www.uff.com.tr` yazın.
-   Railway size bir **CNAME** değeri gösterir (ör. `xxxx.up.railway.app`).
-3. Alan adını aldığınız firmanın **DNS yönetimi** ekranında yeni kayıt ekleyin:
-   Tür `CNAME`, Ad `www`, Değer Railway'in verdiği adres. Gerekirse Railway'in
-   gösterdiği `TXT` doğrulama kaydını da ekleyin.
-4. Birkaç dakika–birkaç saat içinde Railway yeşil tik gösterir; HTTPS sertifikası otomatik gelir.
-5. `web` servisindeki `SITE_URL`'yi `https://www.uff.com.tr` yapın (sitemap için).
-6. Çıplak adres (`uff.com.tr`) için firmanızın panelinde `www.uff.com.tr`'ye
-   yönlendirme (forwarding) açın ya da firmanız destekliyorsa Railway'e onu da ekleyin.
+#### Kendi alan adınızı bağlamak (uffle.com.tr, Hostinger)
+Plan: ana adres müşteri web sitesi, alt adresler paneller ve API.
+
+| Adres | Railway servisi | Port |
+|---|---|---|
+| `uffle.com.tr` | `web` | 8080 |
+| `panel.uffle.com.tr` | `@uff/restaurant-panel` | 8080 |
+| `admin.uffle.com.tr` | `admin` | 8080 |
+| `api.uffle.com.tr` | `api` | 8080 |
+
+1. Railway'de her servis için **Settings** → **Networking** → **+ Custom Domain**
+   → tablodaki adresi yazın (port sorulursa mevcut Railway adresindekiyle aynısı, genelde 8080). Railway iki kayıt gösterir: bir **CNAME**
+   (ör. `xxxx.up.railway.app`) ve bir **TXT** (`_railway-verify...`).
+2. Hostinger → **Domainler** → `uffle.com.tr` → **DNS / Ad Sunucuları**:
+   - Önce Hostinger'ın hazır koyduğu `@` **A** kaydını ve `www` **CNAME** kaydını silin
+     (park sayfasına gider, Railway kaydıyla çakışır).
+   - Alt adresler için tür **CNAME**, Ad `panel` / `admin` / `api`, Hedef Railway'in verdiği adres.
+   - Ana adres için tür **ALIAS** (Hostinger kökte CNAME yerine ALIAS kullanır),
+     Ad `@`, Hedef Railway'in `web` için verdiği adres.
+   - Railway'in gösterdiği her **TXT** kaydını da aynen ekleyin.
+   - `www` için: tür CNAME, Ad `www`, Hedef `uffle.com.tr` (ya da Railway'de `web`'e
+     `www.uffle.com.tr`'yi de ekleyip onun verdiği hedef).
+3. Birkaç dakika–birkaç saat içinde Railway yeşil tik gösterir; HTTPS otomatik gelir.
+4. Değişkenleri yeni adreslere çevirin (bu değerler derlemede gömülür, değişince
+   servis kendiliğinden yeniden derlenir):
+   - `@uff/restaurant-panel` ve `admin`: `NEXT_PUBLIC_API_URL=https://api.uffle.com.tr`
+   - `web`: `EXPO_PUBLIC_API_URL=https://api.uffle.com.tr`, `SITE_URL=https://uffle.com.tr`
+   - `api`: `PUBLIC_API_URL=https://api.uffle.com.tr` (iyzico dönüş adresi)
+5. Eski `*.up.railway.app` adreslerini **silmeyin**: telefonlardaki eski APK'lar
+   onları kullanıyor. Railway iki adresi birlikte yayınlar; API her kökene açık (CORS).
 
 ### 5e. Online kartla ödemeyi açın (iyzico)
 Müşteri uygulamasında **Online kartla öde** seçeneği, api servisinde iyzico
@@ -174,7 +192,7 @@ IYZICO_BASE_URL=https://api.iyzipay.com
 - `IYZICO_BUYER_EMAIL`: müşterinin e-postası yoksa iyzico'ya giden adres
   (iyzico zorunlu tutuyor). Kendi alan adınızdan bir adres yazın.
 - `PUBLIC_API_URL`: API'nin dış adresi. Railway'de gerekmez (kendisi bulur);
-  kendi alan adınızı bağlarsanız ör. `https://api.uff.com.tr` yazın.
+  kendi alan adınızı bağlarsanız `https://api.uffle.com.tr` yazın.
 
 Nasıl çalışır: müşteri kartla öde dediğinde sipariş **ödeme bekliyor** olur ve
 restoran görmez. Ödeme alınınca restoran panelinde "💳 Online ödendi" etiketiyle
