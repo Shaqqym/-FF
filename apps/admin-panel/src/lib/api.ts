@@ -69,6 +69,21 @@ export const api = {
     }),
   unsuspend: (id: string) =>
     call<{ ok: true }>(`/admin/restaurants/${encodeURIComponent(id)}/unsuspend`, { method: "POST" }),
+  setCommission: (id: string, percent: number) =>
+    call<{ ok: true }>(`/admin/restaurants/${encodeURIComponent(id)}/commission`, {
+      method: "POST",
+      body: JSON.stringify({ percent }),
+    }),
+  setBusy: (id: string, minutes: number) =>
+    call<{ ok: true }>(`/admin/restaurants/${encodeURIComponent(id)}/busy`, {
+      method: "POST",
+      body: JSON.stringify({ minutes }),
+    }),
+  setOpen: (id: string, isOpen: boolean) =>
+    call<{ ok: true }>(`/admin/restaurants/${encodeURIComponent(id)}/open`, {
+      method: "POST",
+      body: JSON.stringify({ isOpen }),
+    }),
   removeRestaurant: (id: string, confirmName: string) =>
     call<{ ok: true }>(`/admin/restaurants/${encodeURIComponent(id)}`, {
       method: "DELETE",

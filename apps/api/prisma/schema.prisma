@@ -141,6 +141,9 @@ model AuthSession {
   // restoranı olabilir). null: kullanıcının ilk restoranı.
   restaurantId String?
   restaurant   Restaurant? @relation(fields: [restaurantId], references: [id], onDelete: SetNull)
+  // Kazançlar sayfası şifreyle açıldıysa bu zamana kadar açık kalır
+  // (sayfadan çıkınca, restoran değişince ya da süre dolunca kilitlenir)
+  earningsUnlockedUntil DateTime?
   createdAt DateTime @default(now())
   expiresAt DateTime
 
@@ -272,6 +275,10 @@ model Order {
   restaurantId      String
   restaurant        Restaurant      @relation(fields: [restaurantId], references: [id])
   status            OrderStatus     @default(PENDING)
+  // Sipariş anındaki ÜFF komisyonu (baz puan: 1000 = %10). Yönetim oranı
+  // değiştirince yalnızca yeni siparişler etkilenir. null: eski sipariş,
+  // restoranın oranı kullanılır.
+  commissionBps     Int?
   paymentMethod     PaymentMethod
   paymentStatus     PaymentStatus   @default(NONE)
   // Online ödeme ayrıntıları (sağlayıcı: IYZICO / PAYTR)

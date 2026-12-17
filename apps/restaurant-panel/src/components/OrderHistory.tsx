@@ -60,10 +60,6 @@ export function OrderHistory() {
           <strong>{delivered.length}</strong>
         </div>
         <div className="stat">
-          <span className="muted small">Teslim edilenlerin tutarı</span>
-          <strong>{formatTRY(delivered.reduce((s, o) => s + o.total, 0))}</strong>
-        </div>
-        <div className="stat">
           <span className="muted small">İptal / red</span>
           <strong>{(orders?.length ?? 0) - delivered.length}</strong>
         </div>

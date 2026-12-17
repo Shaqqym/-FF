@@ -14,6 +14,7 @@ import type {
   ReviewsPage,
   SurprisePackageDto,
   SurprisePackageInput,
+  EarningsAccessDto,
   EarningsReport,
   MenuCategoryInput,
   MenuItemInput,
@@ -132,6 +133,11 @@ export const api = {
   unblock: (restaurantId: string, blockId: string) =>
     call<{ id: string }>(`/restaurants/${restaurantId}/blocks/${blockId}`, { method: "DELETE" }),
 
+  /** Kazançlar kilidi: durum, şifreyle açma, yeniden kilitleme */
+  earningsAccess: () => call<EarningsAccessDto>("/auth/restaurant/earnings-access"),
+  unlockEarnings: (password: string) =>
+    call<EarningsAccessDto>("/auth/restaurant/earnings-access", json("POST", { password })),
+  lockEarnings: () => call<EarningsAccessDto>("/auth/restaurant/earnings-access/lock", { method: "POST" }),
   earnings: (restaurantId: string, period: ReportPeriod, date: string) =>
     call<EarningsReport>(`/restaurants/${restaurantId}/earnings?period=${period}&date=${date}`),
 

@@ -53,7 +53,7 @@ export function RestaurantActions({ r, onChanged }: { r: AdminRestaurantRow; onC
 
   return (
     <section className="card manage">
-      <h2>Yönetim</h2>
+      <h2>ÜFF kapatma / silme</h2>
       {suspended ? (
         <p className="notice">
           ⛔ Bu restoranı ÜFF kapattı{r.suspendedAt ? ` (${formatDateTime(r.suspendedAt)})` : ""}. Müşteri uygulamasında

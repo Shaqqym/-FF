@@ -17,6 +17,7 @@ import { OpenBadge, Rating } from "./Badges";
 import { Kpis } from "./Kpis";
 import { PeriodBar } from "./PeriodBar";
 import { RestaurantActions } from "./RestaurantActions";
+import { RestaurantControls } from "./RestaurantControls";
 
 /** Tek restoranın ayrıntısı: kazanç grafiği, performans, son siparişler. */
 export function RestaurantDetail() {
@@ -79,6 +80,8 @@ export function RestaurantDetail() {
 
       {error ? <p className="error">{error}</p> : null}
       {!d && !error ? <p className="muted">Yükleniyor…</p> : null}
+
+      {r ? <RestaurantControls r={r} onChanged={() => setReload((x) => x + 1)} /> : null}
 
       {d && r ? (
         <>

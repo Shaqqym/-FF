@@ -22,6 +22,17 @@ const row = (p: Partial<AdminDeliveredRow>): AdminDeliveredRow => ({
 });
 
 describe('admin istatistikleri', () => {
+  it('siparişte saklanan komisyon oranı restoranın bugünkü oranından önce gelir', () => {
+    const s = buildStats(
+      [row({ commissionBps: 1500 }), row({ commissionBps: null })],
+      { orderCount: 2, cancelledCount: 0, rejectedCount: 0 },
+      () => 8,
+      8,
+    );
+    // %15 x 9000 (sipariş anındaki oran) + %8 x 9000 (eski sipariş: restoranın oranı)
+    expect(s.commission).toBe(1350 + 720);
+  });
+
   it('online / kapıda ayrımı, komisyon ve süreler', () => {
     const s = buildStats(
       [

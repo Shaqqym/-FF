@@ -9,6 +9,7 @@ import { OpenBadge, Rating } from "./Badges";
 import { Kpis } from "./Kpis";
 import { Payments } from "./Payments";
 import { PeriodBar } from "./PeriodBar";
+import { QuickActions } from "./RestaurantControls";
 
 type SortKey =
   | "name"
@@ -177,6 +178,7 @@ export function Dashboard() {
                   {th("cancel", "İptal %")}
                   {th("prep", "Hazırlık")}
                   {th("rating", "Puan")}
+                  <th>İşlem</th>
                 </tr>
               </thead>
               <tbody>
@@ -203,17 +205,31 @@ export function Dashboard() {
                     <td className="num strong">{tl(r.stats.revenue)}</td>
                     <td className="num">{tl(r.stats.payments.online.total)}</td>
                     <td className="num">{tl(door(r))}</td>
-                    <td className="num commission-ink">{tl(r.stats.commission)}</td>
+                    <td className="num commission-ink">
+                      {tl(r.stats.commission)}
+                      <div className="muted small">%{r.stats.commissionPercent.toLocaleString("tr-TR")}</div>
+                    </td>
                     <td className={`num ${(r.stats.cancelRate ?? 0) >= 0.15 ? "bad" : ""}`}>{pct(r.stats.cancelRate)}</td>
                     <td className="num">{mins(r.stats.avgPrepMinutes)}</td>
                     <td className="num">
                       <Rating r={r} />
                     </td>
+                    <td>
+                      <QuickActions r={r} onChanged={() => setTick((x) => x + 1)} />
+                      {r.status !== "deleted" ? (
+                        <Link
+                          href={`/restoran?id=${encodeURIComponent(r.id)}&period=${period}&date=${date}`}
+                          className="small"
+                        >
+                          Komisyon, kapatma →
+                        </Link>
+                      ) : null}
+                    </td>
                   </tr>
                 ))}
                 {rows.length === 0 ? (
                   <tr>
-                    <td colSpan={11} className="muted center">
+                    <td colSpan={12} className="muted center">
                       Restoran bulunamadı.
                     </td>
                   </tr>

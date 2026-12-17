@@ -36,6 +36,7 @@ import { SettingsService } from '../platform/settings.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { OrdersGateway } from '../realtime/orders.gateway.js';
 import { buildEarningsReport } from './earnings.js';
+import { commissionPercent } from '../auth/restaurant-terms.js';
 import { orderInclude, releaseOrder, toDto, type OrderRow } from './order-dto.js';
 import { VISIBLE_ORDER } from './visibility.js';
 import { generateOrderCode, priceOrder, PricingError } from './pricing.js';
@@ -78,6 +79,7 @@ export class OrdersService {
         etaMinutes: true,
         prepMinutes: true,
         busyExtraMinutes: true,
+        commissionBps: true,
         deliveryAreas: true,
         menuItems: {
           where: {
@@ -260,6 +262,10 @@ export class OrdersService {
               customerId: customer.id,
               restaurantId: restaurant.id,
               paymentMethod: input.paymentMethod,
+              // Komisyon sipariş anındaki orana göre sabitlenir
+              commissionBps:
+                restaurant.commissionBps ??
+                Math.round(commissionPercent() * 100),
               // Online ödemede restoran siparişi ödeme alınınca görür
               paymentStatus: online ? 'AWAITING' : 'NONE',
               subtotal,

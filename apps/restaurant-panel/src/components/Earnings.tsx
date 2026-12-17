@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
+  EARNINGS_LOCKED_MESSAGE,
   PAYMENT_METHOD_LABELS_TR,
   REPORT_PERIOD_LABELS_TR,
   formatTRY,
@@ -21,8 +22,122 @@ function periodLabel(r: EarningsReport | null, period: ReportPeriod, date: strin
   return `${formatDateKey(r.startDate, short)} – ${formatDateKey(r.endDate, { ...short, year: "numeric" })}`;
 }
 
-/** Kazançlar: teslim edilen siparişlere göre günlük / haftalık / aylık. */
+/**
+ * Kazançlar sayfası panel şifresiyle açılır. Kilit sunucuda tutulur: şifre
+ * doğrulanınca bu oturum kısa süreliğine (15 dk) açık kalır; sayfadan çıkınca
+ * ya da restoran değişince yeniden kilitlenir.
+ */
 export function Earnings() {
+  const { restaurant } = usePanel();
+  // Kilit durumu açık restoran için tutulur (restoran değişince yeniden sorulur)
+  const [access, setAccess] = useState<{ id: string; unlocked: boolean } | null>(null);
+  const unlocked = access?.id === restaurant.id ? access.unlocked : null;
+  const setUnlocked = useCallback((v: boolean) => setAccess({ id: restaurant.id, unlocked: v }), [restaurant.id]);
+  const unlockedRef = useRef(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    api.earningsAccess().then(
+      (a) => !cancelled && setUnlocked(!!a.unlockedUntil),
+      () => !cancelled && setUnlocked(false),
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [setUnlocked]);
+
+  useEffect(() => {
+    unlockedRef.current = !!unlocked;
+  }, [unlocked]);
+
+  // Sayfadan çıkınca kilitle: Kazançlar'a her girişte şifre sorulur
+  useEffect(
+    () => () => {
+      if (unlockedRef.current) void api.lockEarnings().catch(() => undefined);
+    },
+    [],
+  );
+
+  const onLocked = useCallback(() => setUnlocked(false), [setUnlocked]);
+  const onLock = useCallback(() => {
+    void api.lockEarnings().catch(() => undefined);
+    setUnlocked(false);
+  }, [setUnlocked]);
+
+  if (unlocked === null) return <p className="muted">Yükleniyor…</p>;
+  if (!unlocked) return <EarningsLock onUnlocked={() => setUnlocked(true)} />;
+  return (
+    <EarningsReportView onLocked={onLocked} onLock={onLock} />
+  );
+}
+
+/** Şifre ekranı */
+function EarningsLock({ onUnlocked }: { onUnlocked: () => void }) {
+  const { owner } = usePanel();
+  const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  return (
+    <>
+      <div className="page-head">
+        <h1>Kazançlar</h1>
+        <p className="muted">Kazanç bilgileri şifreyle korunur.</p>
+      </div>
+      <form
+        className="card earnings-lock"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          if (!password || busy) return;
+          setBusy(true);
+          setError(null);
+          try {
+            await api.unlockEarnings(password);
+            setPassword("");
+            onUnlocked();
+          } catch (err) {
+            setError((err as Error).message);
+          } finally {
+            setBusy(false);
+          }
+        }}
+      >
+        <div className="lock-icon" aria-hidden>
+          🔒
+        </div>
+        <h2>Panel şifrenizi girin</h2>
+        <p className="muted small">
+          Kazançları görmek için {owner.email ?? owner.phone} hesabının giriş
+          şifresini tekrar yazın. Sayfadan çıkınca yeniden kilitlenir.
+        </p>
+        {/* Tarayıcının şifre yöneticisi için gizli kullanıcı adı */}
+        <input
+          type="text"
+          name="username"
+          autoComplete="username"
+          value={owner.email ?? owner.phone}
+          readOnly
+          hidden
+        />
+        <input
+          type="password"
+          autoComplete="current-password"
+          placeholder="Şifre"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          autoFocus
+        />
+        {error ? <p className="error">{error}</p> : null}
+        <button type="submit" className="primary" disabled={!password || busy}>
+          {busy ? "Kontrol ediliyor…" : "Kazançları göster"}
+        </button>
+      </form>
+    </>
+  );
+}
+
+/** Kazançlar: teslim edilen siparişlere göre günlük / haftalık / aylık. */
+function EarningsReportView({ onLocked, onLock }: { onLocked: () => void; onLock: () => void }) {
   const { restaurant, version } = usePanel();
   const [period, setPeriod] = useState<ReportPeriod>("day");
   const [date, setDate] = useState(today);
@@ -38,12 +153,17 @@ export function Earnings() {
         setReport(r);
         setError(null);
       },
-      (e: Error) => !cancelled && setError(e.message),
+      (e: Error) => {
+        if (cancelled) return;
+        // Süre dolduysa şifre ekranına dön
+        if (e.message === EARNINGS_LOCKED_MESSAGE) onLocked();
+        else setError(e.message);
+      },
     );
     return () => {
       cancelled = true;
     };
-  }, [restaurant.id, period, date, version]);
+  }, [restaurant.id, period, date, version, onLocked]);
 
   const r = report?.period === period ? report : null;
 
@@ -52,7 +172,12 @@ export function Earnings() {
       <div className="page-head row">
         <div>
           <h1>Kazançlar</h1>
-          <p className="muted">Yalnızca teslim edilen siparişler sayılır.</p>
+          <p className="muted">
+            Yalnızca teslim edilen siparişler sayılır.{" "}
+            <button type="button" className="link" onClick={onLock}>
+              🔒 Kilitle
+            </button>
+          </p>
         </div>
         <div className="tabs">
           {(["day", "week", "month"] as const).map((p) => (

@@ -198,3 +198,11 @@ export const customerPreferencesSchema = z
     campaignSms: z.boolean(),
   })
   .partial();
+
+/** Kazançlar kilidini açmak için panel şifresi */
+export const unlockEarningsSchema = z.object({
+  password: z
+    .string({ error: 'Şifre gerekli' })
+    .min(1, 'Şifre gerekli')
+    .max(100),
+});

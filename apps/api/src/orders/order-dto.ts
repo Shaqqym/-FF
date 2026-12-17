@@ -42,6 +42,7 @@ export function toDto(order: OrderRow): OrderDto {
     paymentToken: _pt,
     paymentId: _pid,
     paymentError: _pe,
+    commissionBps: _cb,
     review,
     restaurant: { owner, staff, ...restaurant },
     ...rest
