@@ -361,6 +361,7 @@ export function CartScreen({
         {!isOpen ? <Text style={[ui.error, { fontWeight: '700' }]}>Restoran şu an kapalı, sipariş alınmıyor.</Text> : null}
         {error ? <Text style={ui.error}>{error}</Text> : null}
         <Button
+          gold
           label={`Ödemeye geç · ${formatTRY(t.total)}`}
           onPress={next}
           disabled={belowMin || !isOpen || !detail}
@@ -569,6 +570,7 @@ export function PaymentScreen({
         {error ? <Text style={ui.error}>{error}</Text> : null}
         <CheckoutLegalNotice />
         <Button
+          gold
           label={online ? `Kartla öde · ${formatTRY(t.total)}` : `Siparişi ver · ${formatTRY(t.total)}`}
           onPress={() => void submit()}
           loading={submitting}

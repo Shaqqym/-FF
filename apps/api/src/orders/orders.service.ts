@@ -74,6 +74,7 @@ export class OrdersService {
         isOpen: true,
         suspendedAt: true,
         deletedAt: true,
+        testOnly: true,
         deliveryFee: true,
         minOrderAmount: true,
         etaMinutes: true,
@@ -100,6 +101,16 @@ export class OrdersService {
       },
     });
     if (!restaurant || restaurant.deletedAt)
+      throw new NotFoundException('Restoran bulunamadı');
+    // Test restoranına yalnızca test hesapları sipariş verebilir
+    if (
+      restaurant.testOnly &&
+      !(customerUserId &&
+        (await this.prisma.user.findUnique({
+          where: { id: customerUserId },
+          select: { isTester: true },
+        }))?.isTester)
+    )
       throw new NotFoundException('Restoran bulunamadı');
     if (!restaurant.isOpen || restaurant.suspendedAt)
       throw new BadRequestException('Restoran şu an sipariş almıyor');

@@ -110,6 +110,13 @@ model User {
   iyzicoCardUserKey   String?
   loginAttempts       LoginAttempt[]
   phoneChanges        PhoneChange[]
+  // Test hesabı (ör. App Store / Google Play inceleme hesabı): testOnly
+  // restoranları görür ve onlara sipariş verebilir.
+  isTester            Boolean   @default(false)
+  // Müşteri hesabını uygulamadan sildi: kişisel bilgiler anonimleştirildi,
+  // giriş kapandı. Sipariş kayıtları yasal saklama için (kişisel bilgisi
+  // silinmiş olarak) korunur.
+  deletedAt           DateTime?
 }
 
 /**
@@ -199,6 +206,9 @@ model Restaurant {
   // Yönetimden silindi (soft delete): hiçbir yerde görünmez, panel girişi
   // kapanır; geçmiş siparişler ve komisyon raporları için kayıt korunur.
   deletedAt        DateTime?
+  // Test restoranı: yalnızca test hesapları (User.isTester) görür ve sipariş
+  // verebilir; normal müşterilere, vitrine ve fırsatlara çıkmaz.
+  testOnly         Boolean           @default(false)
   createdAt        DateTime          @default(now())
   blockedCustomers CustomerBlock[]
   staff            User[]            @relation("RestaurantStaff")

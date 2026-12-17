@@ -3,6 +3,7 @@ import {
   Controller,
   Delete,
   Get,
+  Headers,
   Param,
   Patch,
   Post,
@@ -18,9 +19,10 @@ import {
   type CourierDto,
   type RestaurantSettingsInput,
 } from '@uff/shared';
-import type { RestaurantAuth } from '../auth/auth.service.js';
+import { AuthService, type RestaurantAuth } from '../auth/auth.service.js';
 import {
   assertOwnRestaurant,
+  bearerToken,
   CurrentRestaurant,
   RestaurantAuthGuard,
 } from '../auth/restaurant-auth.guard.js';
@@ -36,11 +38,18 @@ import { RestaurantsService } from './restaurants.service.js';
 // Liste ve detay müşteri uygulaması için açık; değişiklik panel girişi ister.
 @Controller('restaurants')
 export class RestaurantsController {
-  constructor(private readonly restaurants: RestaurantsService) {}
+  constructor(
+    private readonly restaurants: RestaurantsService,
+    private readonly auth: AuthService,
+  ) {}
 
   @Get()
-  list(@Query('city') city?: string) {
-    return this.restaurants.list(city ?? LAUNCH_CITY.slug);
+  async list(
+    @Query('city') city?: string,
+    @Headers('authorization') authorization?: string,
+  ) {
+    const tester = await this.auth.isTester(bearerToken(authorization));
+    return this.restaurants.list(city ?? LAUNCH_CITY.slug, tester);
   }
 
   @Get(':id')

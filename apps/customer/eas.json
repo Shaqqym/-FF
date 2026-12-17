@@ -6,15 +6,32 @@
   "build": {
     "preview": {
       "distribution": "internal",
-      "android": { "buildType": "apk" },
+      "android": {
+        "buildType": "apk"
+      },
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://api-production-585a48c1.up.railway.app"
+        "EXPO_PUBLIC_API_URL": "https://api-production-585a48c1.up.railway.app",
+        "EXPO_PUBLIC_SITE_URL": ""
       }
     },
     "production": {
       "autoIncrement": true,
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://api-production-585a48c1.up.railway.app"
+        "EXPO_PUBLIC_API_URL": "https://api-production-585a48c1.up.railway.app",
+        "EXPO_PUBLIC_SITE_URL": ""
+      },
+      "android": {
+        "buildType": "app-bundle"
+      },
+      "ios": {
+        "image": "latest"
+      }
+    }
+  },
+  "submit": {
+    "production": {
+      "ios": {
+        "language": "tr"
       }
     }
   }

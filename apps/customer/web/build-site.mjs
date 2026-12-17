@@ -4,7 +4,7 @@
 import { copyFileSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { COMPANY_INFO, LEGAL_PAGES } from '@uff/shared';
+import { COMPANY_INFO, LEGAL_ALIASES, LEGAL_PAGES } from '@uff/shared';
 
 const appDir = join(dirname(fileURLToPath(import.meta.url)), '..');
 const dist = join(appDir, process.argv[2] ?? 'dist');
@@ -18,6 +18,11 @@ const DESCRIPTION =
 
 const esc = (s) =>
   String(s).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
+
+// Metindeki "/hesap-silme" gibi site içi adresleri bağlantıya çevirir
+const slugs = new Set(LEGAL_PAGES.map((p) => p.slug));
+const linkify = (html) =>
+  html.replace(/(^|\s)\/([a-z-]+)/g, (m, pre, slug) => (slugs.has(slug) ? `${pre}<a href="/${slug}">/${slug}</a>` : m));
 
 copyFileSync(join(appDir, 'assets/logo.png'), join(dist, 'logo.png'));
 
@@ -70,12 +75,16 @@ for (const page of LEGAL_PAGES) {
 <main>
 <h1>${esc(page.title)}</h1>
 ${page.draftNotice ? `<p class="draft">${esc(page.draftNotice)}</p>` : ''}
-${page.sections.map((s) => `<h2>${esc(s.heading)}</h2>\n<p>${esc(s.body)}</p>`).join('\n')}
+${page.sections.map((s) => `<h2>${esc(s.heading)}</h2>\n<p>${linkify(esc(s.body))}</p>`).join('\n')}
 </main>
 ${footer}
 </div></body></html>
 `;
   writeFileSync(join(dist, `${page.slug}.html`), html);
+}
+// Kısa adresler (ör. /gizlilik): aynı sayfanın kopyası
+for (const [alias, slug] of Object.entries(LEGAL_ALIASES)) {
+  copyFileSync(join(dist, `${slug}.html`), join(dist, `${alias}.html`));
 }
 
 // 3) Arama motorları

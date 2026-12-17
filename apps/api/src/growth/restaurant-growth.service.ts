@@ -123,7 +123,7 @@ export class RestaurantGrowthService {
     const rows = await this.prisma.campaign.findMany({
       where: {
         ...liveCampaign(new Date()),
-        restaurant: { city: { slug: citySlug }, ...visibleRestaurant },
+        restaurant: { city: { slug: citySlug }, testOnly: false, ...visibleRestaurant },
       },
       include: { restaurant: { select: { name: true } } },
       orderBy: { createdAt: 'desc' },
@@ -202,6 +202,7 @@ export class RestaurantGrowthService {
         restaurant: {
           city: { slug: citySlug },
           isOpen: true,
+          testOnly: false,
           ...visibleRestaurant,
         },
       },
