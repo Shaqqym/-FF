@@ -177,7 +177,7 @@ App Store'daki 1290×2796 görseller Play'de **kullanılamaz** (Play en-boy oran
 en fazla 2:1 kabul ediyor), bu yüzden ayrı hazırlandı.
 
 **Kısa açıklama (80):**
-`Isparta'nın restoranları tek uygulamada. Sipariş ver, anlık takip et, puan kazan.`
+`Isparta'nın restoranları tek uygulamada: sipariş ver, takip et, puan kazan.`
 
 **Tam açıklama (4000):** docs/APP_STORE.md 6. bölümdeki **Açıklama** metninin
 aynısını yapıştır.
