@@ -5,6 +5,7 @@ import {
   LOGIN_LOCK_MINUTES,
   LOGIN_MAX_FAILURES,
   PASSWORD_MIN_LENGTH,
+  normalizeTrPhone,
   type CustomerPreferences,
   type LoginAttemptDto,
   type SavedCardDto,
@@ -16,6 +17,7 @@ import {
   Button,
   Header,
   IconBadge,
+  LinkButton,
   MenuGroup,
   MenuRow,
   Notice,
@@ -31,13 +33,14 @@ import { colors, shadow, ui } from '../theme';
 import { AddressBook } from './Addresses';
 import { isEmail } from './AuthForm';
 
-export type AccountSection = 'profile' | 'addresses' | 'cards' | 'email' | 'preferences' | 'security' | 'settings';
+export type AccountSection = 'profile' | 'addresses' | 'cards' | 'email' | 'phone' | 'preferences' | 'security' | 'settings';
 
 const TITLES: Record<AccountSection, string> = {
   profile: 'Kullanıcı bilgileri',
   addresses: 'Adreslerim',
   cards: 'Kayıtlı kartlarım',
   email: 'E-posta değişikliği',
+  phone: 'Telefon değişikliği',
   preferences: 'Duyuru tercihleri',
   security: 'Güvenlik',
   settings: 'Ayarlar',
@@ -59,6 +62,8 @@ export function AccountSectionScreen({ section, onBack }: { section: AccountSect
         <CardsSection />
       ) : section === 'email' ? (
         <EmailSection onDone={onBack} />
+      ) : section === 'phone' ? (
+        <PhoneSection onDone={onBack} />
       ) : section === 'preferences' ? (
         <PreferencesSection />
       ) : (
@@ -136,8 +141,8 @@ function ProfileSection() {
         </Text>
       ) : null}
       <Text style={[ui.muted, { fontSize: 13 }]}>
-        Telefon numaran hesabının kimliği olduğu için uygulamadan değiştirilemez. Değiştirmek istersen Yardım
-        merkezinden bize yaz.
+        Telefon numaranı ve e-postanı Hesabım menüsündeki Telefon değişikliği ve E-posta değişikliği bölümlerinden
+        değiştirebilirsin.
       </Text>
       {message ? <Notice text={message.text} tone={message.ok ? 'success' : 'danger'} /> : null}
       <Button
@@ -332,6 +337,134 @@ function EmailSection({ onDone }: { onDone: () => void }) {
       </Field>
       {error ? <Notice text={error} tone="danger" /> : null}
       <Button label="E-postayı kaydet" onPress={() => void save()} loading={busy} />
+    </View>
+  );
+}
+
+// ---- Telefon değişikliği ----
+
+function PhoneSection({ onDone }: { onDone: () => void }) {
+  const { customer, setCustomer } = useSession();
+  const [phone, setPhone] = useState('');
+  const [password, setPassword] = useState('');
+  const [step, setStep] = useState<'form' | 'code' | 'done'>('form');
+  const [pending, setPending] = useState<{ phone: string; info: string } | null>(null);
+  const [code, setCode] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function start() {
+    setError(null);
+    const p = normalizeTrPhone(phone);
+    if (!p) return setError('Cep telefonu 05XX XXX XX XX biçiminde olmalı');
+    if (p === customer?.phone) return setError('Bu zaten kayıtlı numaran');
+    if (!password) return setError('Güvenliğin için şifreni yaz');
+    setBusy(true);
+    try {
+      const res = await api.changePhone({ phone: p, password });
+      setPassword('');
+      if (res.status === 'CHANGED' && res.customer) {
+        setCustomer(res.customer);
+        setStep('done');
+      } else {
+        setPending({ phone: res.phone, info: `${res.message} Kod ${res.expiresInMinutes ?? 15} dakika geçerli.` });
+        setCode('');
+        setStep('code');
+      }
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function verify() {
+    setError(null);
+    if (!pending) return;
+    if (!/^\d{6}$/.test(code)) return setError('6 haneli kodu yaz');
+    setBusy(true);
+    try {
+      const res = await api.verifyPhone({ phone: pending.phone, code });
+      if (res.customer) setCustomer(res.customer);
+      setStep('done');
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (step === 'done')
+    return (
+      <View style={[ui.card, shadow(1), { alignItems: 'center', gap: 10, paddingVertical: 24 }]}>
+        <IconBadge icon="✅" tone="success" size={56} />
+        <Text style={ui.h2}>Telefon numaran güncellendi</Text>
+        <Text style={ui.muted}>{customer?.phone}</Text>
+        <Text style={[ui.muted, { textAlign: 'center' }]}>
+          Bundan sonra bu numara ve şifrenle giriş yapacaksın. Restoran ve kurye seni bu numaradan arar.
+        </Text>
+        <Button label="Tamam" onPress={onDone} />
+      </View>
+    );
+
+  if (step === 'code' && pending)
+    return (
+      <View style={[ui.card, shadow(1), { gap: 14 }]}>
+        <Notice text={pending.info} tone="success" />
+        <Field label="Doğrulama kodu">
+          <TextInput
+            style={[ui.input, { letterSpacing: 6, fontWeight: '700', textAlign: 'center' }]}
+            placeholder="6 haneli kod"
+            value={code}
+            onChangeText={(t) => setCode(t.replace(/\D/g, '').slice(0, 6))}
+            keyboardType="number-pad"
+            autoComplete="one-time-code"
+            onSubmitEditing={() => void verify()}
+          />
+        </Field>
+        {error ? <Notice text={error} tone="danger" /> : null}
+        <Button label="Numarayı doğrula" onPress={() => void verify()} loading={busy} />
+        <LinkButton
+          label="Kod gelmedi / numarayı düzelt"
+          onPress={() => {
+            setError(null);
+            setStep('form');
+          }}
+        />
+      </View>
+    );
+
+  return (
+    <View style={[ui.card, shadow(1), { gap: 14 }]}>
+      <Field label="Şu anki numara">
+        <ReadOnly value={customer?.phone ?? ''} />
+      </Field>
+      <Field label="Yeni cep telefonu">
+        <TextInput
+          style={ui.input}
+          value={phone}
+          onChangeText={setPhone}
+          placeholder="05XX XXX XX XX"
+          keyboardType="phone-pad"
+          autoComplete="tel"
+        />
+      </Field>
+      <Field label="Şifren (güvenlik için)">
+        <TextInput
+          style={ui.input}
+          value={password}
+          onChangeText={setPassword}
+          secureTextEntry
+          autoComplete="current-password"
+          onSubmitEditing={() => void start()}
+        />
+      </Field>
+      <Text style={[ui.muted, { fontSize: 13 }]}>
+        Telefon numaran giriş bilgindir. Değiştirince bu numara ve şifrenle giriş yaparsın; teslim edilmemiş
+        siparişlerinde de yeni numaran görünür.
+      </Text>
+      {error ? <Notice text={error} tone="danger" /> : null}
+      <Button label="Numarayı değiştir" onPress={() => void start()} loading={busy} />
     </View>
   );
 }

@@ -6,6 +6,7 @@ import {
   CustomerAuthGuard,
   OptionalCustomerAuthGuard,
 } from './customer-auth.guard.js';
+import { PhoneChangeService } from './phone-change.service.js';
 import { RestaurantAuthGuard } from './restaurant-auth.guard.js';
 
 @Global()
@@ -13,6 +14,7 @@ import { RestaurantAuthGuard } from './restaurant-auth.guard.js';
   controllers: [AuthController, CustomerAuthController],
   providers: [
     AuthService,
+    PhoneChangeService,
     RestaurantAuthGuard,
     CustomerAuthGuard,
     OptionalCustomerAuthGuard,

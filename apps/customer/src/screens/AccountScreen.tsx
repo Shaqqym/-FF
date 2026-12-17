@@ -144,6 +144,12 @@ export function AccountScreen({
           <MenuRow icon="📍" title="Adreslerim" subtitle="Ev, iş ve diğer teslimat adreslerin" onPress={() => onOpen('addresses')} />
           <MenuRow icon="💳" title="Kayıtlı kartlarım" subtitle="iyzico'da güvenle saklanan kartların" onPress={() => onOpen('cards')} />
           <MenuRow
+            icon="📱"
+            title="Telefon değişikliği"
+            subtitle={customer.phone}
+            onPress={() => onOpen('phone')}
+          />
+          <MenuRow
             icon="✉️"
             title="E-posta değişikliği"
             subtitle={customer.email ?? 'E-posta eklenmemiş'}

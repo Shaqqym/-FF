@@ -147,6 +147,33 @@ export interface CustomerEmailChangeRequest {
   password: string;
 }
 
+/** Telefon değişikliği, 1. adım: yeni numara + mevcut şifre */
+export interface CustomerPhoneChangeRequest {
+  phone: string;
+  /** Güvenlik için mevcut şifre */
+  password: string;
+}
+
+/** Telefon değişikliği, 2. adım: yeni numaraya SMS ile gelen kod */
+export interface CustomerPhoneVerifyRequest {
+  phone: string;
+  code: string;
+}
+
+export interface CustomerPhoneChangeResponse {
+  /**
+   * CODE_SENT: yeni numaraya 6 haneli kod gönderildi, 2. adım bekleniyor.
+   * CHANGED: numara değişti (SMS altyapısı kapalıyken şifre yeterli).
+   */
+  status: 'CODE_SENT' | 'CHANGED';
+  phone: string;
+  message: string;
+  /** CODE_SENT: kodun geçerlilik süresi (dakika) */
+  expiresInMinutes?: number;
+  /** CHANGED: güncel hesap */
+  customer?: CustomerDto;
+}
+
 /** Hesaba giriş denemesi (Hesabım > Güvenlik) */
 export interface LoginAttemptDto {
   id: string;

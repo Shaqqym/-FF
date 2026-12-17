@@ -14,6 +14,8 @@ import {
   type ChangePasswordRequest,
   type CustomerEmailChangeRequest,
   type CustomerLoginRequest,
+  type CustomerPhoneChangeRequest,
+  type CustomerPhoneVerifyRequest,
   type CustomerPreferences,
   type CustomerSignupRequest,
 } from '@uff/shared';
@@ -22,19 +24,25 @@ import {
   changePasswordSchema,
   customerEmailSchema,
   customerLoginSchema,
+  customerPhoneSchema,
+  customerPhoneVerifySchema,
   customerPreferencesSchema,
   customerSignupSchema,
   customerUpdateSchema,
   kvkkAcceptSchema,
 } from './auth.schemas.js';
 import { AuthService, type CustomerAuth } from './auth.service.js';
+import { PhoneChangeService } from './phone-change.service.js';
 import { CurrentCustomer, CustomerAuthGuard } from './customer-auth.guard.js';
 import { bearerToken } from './restaurant-auth.guard.js';
 
 /** Müşteri uygulaması: kayıt, giriş, profil, çıkış. */
 @Controller('auth/customer')
 export class CustomerAuthController {
-  constructor(private readonly auth: AuthService) {}
+  constructor(
+    private readonly auth: AuthService,
+    private readonly phoneChange: PhoneChangeService,
+  ) {}
 
   @Post('signup')
   signup(
@@ -80,6 +88,33 @@ export class CustomerAuthController {
     body: CustomerEmailChangeRequest,
   ) {
     return this.auth.changeCustomerEmail(auth.userId, body);
+  }
+
+  /**
+   * Telefon değişikliği: mevcut şifreyle başlar. SMS açıksa yeni numaraya kod
+   * gider (CODE_SENT), değilse numara hemen değişir (CHANGED).
+   */
+  @Post('phone')
+  @HttpCode(200)
+  @UseGuards(CustomerAuthGuard)
+  changePhone(
+    @CurrentCustomer() auth: CustomerAuth,
+    @Body(new ZodValidationPipe(customerPhoneSchema))
+    body: CustomerPhoneChangeRequest,
+  ) {
+    return this.phoneChange.start(auth.userId, body);
+  }
+
+  /** Telefon değişikliği: yeni numaraya gelen SMS koduyla onay */
+  @Post('phone/verify')
+  @HttpCode(200)
+  @UseGuards(CustomerAuthGuard)
+  verifyPhone(
+    @CurrentCustomer() auth: CustomerAuth,
+    @Body(new ZodValidationPipe(customerPhoneVerifySchema))
+    body: CustomerPhoneVerifyRequest,
+  ) {
+    return this.phoneChange.verify(auth.userId, body);
   }
 
   /** Şifre değişikliği; diğer cihazlardaki oturumlar kapanır */

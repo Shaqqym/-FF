@@ -178,6 +178,19 @@ export const customerEmailSchema = z.object({
   password: z.string({ error: 'Şifre gerekli' }).min(1, 'Şifre gerekli'),
 });
 
+export const customerPhoneSchema = z.object({
+  phone: mobilePhone,
+  password: z.string({ error: 'Şifre gerekli' }).min(1, 'Şifre gerekli'),
+});
+
+export const customerPhoneVerifySchema = z.object({
+  phone: mobilePhone,
+  code: z
+    .string({ error: 'Kod gerekli' })
+    .trim()
+    .regex(/^\d{6}$/, '6 haneli kodu yaz'),
+});
+
 export const customerPreferencesSchema = z
   .object({
     campaignPush: z.boolean(),
