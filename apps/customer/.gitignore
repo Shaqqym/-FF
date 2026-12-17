@@ -42,3 +42,6 @@ yarn-error.*
 
 # Firebase (bildirimler) - yerel dosya, git dışı
 google-services.json
+
+# Google Play hizmet hesabı anahtarı (gizli, repoya girmez)
+play-service-account.json
