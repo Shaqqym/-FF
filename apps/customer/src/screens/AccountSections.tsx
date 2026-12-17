@@ -125,6 +125,7 @@ function ProfileSection() {
   }
 
   return (
+    <>
     <View style={[ui.card, shadow(1), { gap: 14 }]}>
       <Field label="Ad soyad">
         <TextInput style={ui.input} value={name} onChangeText={setName} autoComplete="name" />
@@ -152,6 +153,9 @@ function ProfileSection() {
         disabled={name.trim() === (customer.name ?? '')}
       />
     </View>
+
+    <DeleteAccount />
+    </>
   );
 }
 
@@ -647,8 +651,6 @@ function SecuritySection() {
         </MenuGroup>
       ) : null}
       <Text style={[ui.muted, { fontSize: 12 }]}>Son 30 giriş denemesi gösterilir.</Text>
-
-      <DeleteAccount />
     </>
   );
 }
@@ -695,7 +697,7 @@ function DeleteAccount() {
               {'• Adın, telefonun, e-postan, kayıtlı adreslerin ve kartların silinir.\n' +
                 '• ÜFF Cüzdan’daki ÜFFpara ve puanların silinir, geri alınamaz.\n' +
                 '• Geçmiş siparişlerin, mali mevzuat gereği kişisel bilgilerin çıkarılarak saklanır.\n' +
-                '• Aynı telefonla daha sonra yeni bir hesap açabilirsin.\n' +
+                '• Aynı telefon ya da e-postayla daha sonra yeni hesap açabilirsin, ama o hesap kampanyalardan ve ücretsiz teslimattan yararlanamaz.\n' +
                 '• Devam eden bir siparişin varsa önce tamamlanmasını beklemelisin.'}
             </Text>
             <Field label="Şifren">

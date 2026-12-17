@@ -144,7 +144,7 @@ export function AccountScreen({
 
         <SectionLabel>Hesap</SectionLabel>
         <MenuGroup>
-          <MenuRow icon="👤" title="Kullanıcı bilgileri" subtitle="Ad soyad, telefon, üyelik" onPress={() => onOpen('profile')} />
+          <MenuRow icon="👤" title="Kullanıcı bilgileri" subtitle="Ad soyad, telefon, üyelik, hesabı sil" onPress={() => onOpen('profile')} />
           <MenuRow icon="📍" title="Adreslerim" subtitle="Ev, iş ve diğer teslimat adreslerin" onPress={() => onOpen('addresses')} />
           <MenuRow icon="💳" title="Kayıtlı kartlarım" subtitle="iyzico'da güvenle saklanan kartların" onPress={() => onOpen('cards')} />
           <MenuRow
@@ -204,7 +204,7 @@ export function AccountScreen({
 
         <MenuGroup>
           <MenuRow icon="🚪" title="Çıkış yap" danger onPress={() => void signOut()} right={<View />} />
-          <MenuRow icon="🗑️" title="Hesabımı sil" danger onPress={() => onOpen('security')} last />
+          <MenuRow icon="🗑️" title="Hesabımı sil" danger onPress={() => onOpen('profile')} last />
         </MenuGroup>
       </View>
       <WebFooter />

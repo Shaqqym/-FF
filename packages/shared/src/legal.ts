@@ -226,7 +226,7 @@ export const LEGAL_PAGES: LegalPage[] = [
       {
         heading: 'Hesabınızı silme',
         body:
-          'Hesabınızı istediğiniz zaman uygulamada Hesabım > Güvenlik > Hesabı sil adımından kalıcı ' +
+          'Hesabınızı istediğiniz zaman uygulamada Hesabım > Kullanıcı bilgileri > Hesabı sil adımından kalıcı ' +
           'olarak silebilirsiniz. Ayrıntılar: /hesap-silme',
       },
     ],
@@ -258,7 +258,7 @@ export const LEGAL_PAGES: LegalPage[] = [
           'Ödeme yöntemleri nelerdir? Kapıda nakit, kapıda kart ve (açık olduğunda) online kart.\n\n' +
           'İade ne zaman yapılır? Ayrıntılar İptal ve İade Koşulları sayfasındadır: /iptal-ve-iade\n\n' +
           'Şifremi unuttum: Giriş ekranındaki “Şifremi unuttum” bağlantısını kullanın.\n\n' +
-          'Hesabımı nasıl silerim? Hesabım > Güvenlik > Hesabı sil. Ayrıntılar: /hesap-silme',
+          'Hesabımı nasıl silerim? Hesabım > Kullanıcı bilgileri > Hesabı sil. Ayrıntılar: /hesap-silme',
       },
     ],
   },
@@ -271,7 +271,7 @@ export const LEGAL_PAGES: LegalPage[] = [
       {
         heading: 'Uygulamadan silme',
         body:
-          'ÜFF uygulamasında Hesabım > Güvenlik > Hesabı sil adımına gidin, şifrenizi yazın ve ' +
+          'ÜFF uygulamasında Hesabım > Kullanıcı bilgileri > Hesabı sil adımına gidin, şifrenizi yazın ve ' +
           'onaylayın. Hesabınız hemen silinir ve tüm cihazlardaki oturumlarınız kapanır.',
       },
       {
@@ -288,7 +288,11 @@ export const LEGAL_PAGES: LegalPage[] = [
           'talepleriniz ve ÜFF Cüzdan bakiyeniz.\n\n' +
           'Saklananlar: geçmiş siparişlerin tutar, tarih ve restoran bilgileri, vergi ve ticaret ' +
           'mevzuatının öngördüğü süre (en fazla 10 yıl) boyunca, sizinle ilişkilendirilebilecek ' +
-          'kişisel bilgiler (ad, telefon, adres, not) çıkarılarak saklanır.',
+          'kişisel bilgiler (ad, telefon, adres, not) çıkarılarak saklanır.\n\n' +
+          'Kampanyaların kötüye kullanılmasını önlemek için telefon numaranızın ve e-postanızın ' +
+          'geri çevrilemez bir özeti (şifrelenmiş iz) saklanır; numaranız ya da e-postanız düz ' +
+          'olarak saklanmaz. Aynı telefon veya e-postayla yeniden hesap açabilirsiniz, ancak yeni ' +
+          'hesap kampanyalardan ve ücretsiz teslimattan yararlanamaz.',
       },
     ],
   },

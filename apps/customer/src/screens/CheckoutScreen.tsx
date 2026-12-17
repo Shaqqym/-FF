@@ -54,11 +54,14 @@ export function cartTotals(
   campaignId: string | null | undefined,
   usePoints: boolean,
   pointsBalance: number,
+  /** Silinmiş hesabın bilgileriyle açılan hesap: kampanya ve ücretsiz teslimat yok */
+  noCampaigns = false,
 ) {
-  const deliveryFee = detail?.deliveryFee ?? cart.restaurant?.deliveryFee ?? 0;
-  const waived = detail?.originalDeliveryFee ?? 0;
+  const shownFee = detail?.deliveryFee ?? cart.restaurant?.deliveryFee ?? 0;
+  const waived = noCampaigns ? 0 : (detail?.originalDeliveryFee ?? 0);
+  const deliveryFee = noCampaigns ? (detail?.originalDeliveryFee ?? shownFee) : shownFee;
   const menuSubtotal = menuSubtotalOf(cart);
-  const campaigns = detail?.campaigns ?? [];
+  const campaigns = noCampaigns ? [] : (detail?.campaigns ?? []);
   const chosen = campaignId ? campaigns.find((c) => c.id === campaignId) : null;
   const campaign =
     campaignId === undefined
@@ -94,6 +97,7 @@ export function CartScreen({
   onContinue: (draft: CheckoutDraft) => void;
 }) {
   const { customer } = useSession();
+  const noCampaigns = !!customer?.campaignsBlocked;
   const { setArea } = useArea();
   const [detail, setDetail] = useState<RestaurantDetail | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -196,12 +200,16 @@ export function CartScreen({
 
   const info = detail ?? restaurant;
   const isOpen = detail?.isOpen ?? restaurant.isOpen;
-  const t = cartTotals(cart, detail, campaignId, usePoints, pointsBalance);
+  const t = cartTotals(cart, detail, campaignId, usePoints, pointsBalance, noCampaigns);
   const belowMin = cart.subtotal < info.minOrderAmount;
   const address = addresses.list?.find((a) => a.id === addressId) ?? null;
   const areaServed = !!address && servesArea(areas, address.area);
-  const campaigns = (detail?.campaigns ?? []).filter((c) => isCampaignLive(c));
-  const selectedCampaignId = campaignId === undefined ? (t.campaign?.campaign.id ?? null) : campaignId;
+  const campaigns = noCampaigns ? [] : (detail?.campaigns ?? []).filter((c) => isCampaignLive(c));
+  const selectedCampaignId = noCampaigns
+    ? null
+    : campaignId === undefined
+      ? (t.campaign?.campaign.id ?? null)
+      : campaignId;
 
   function next() {
     setError(null);
@@ -269,7 +277,14 @@ export function CartScreen({
 
         <View style={{ gap: 8 }}>
           <Text style={ui.h2}>🏷️ Kampanyalar ve indirimler</Text>
-          {t.waived > 0 || (detail && detail.deliveryFee === 0 && detail.originalDeliveryFee !== undefined) ? (
+          {noCampaigns ? (
+            <Text style={[ui.card, ui.muted]}>
+              Bu hesap daha önce silinmiş bir hesabın telefonu ya da e-postasıyla açıldığı için kampanyalar ve
+              ücretsiz teslimat uygulanmıyor.
+            </Text>
+          ) : null}
+          {!noCampaigns &&
+          (t.waived > 0 || (detail && detail.deliveryFee === 0 && detail.originalDeliveryFee !== undefined)) ? (
             <View style={[ui.card, { flexDirection: 'row', alignItems: 'center', gap: 10, borderColor: colors.success }]}>
               <Text style={{ fontSize: 22 }}>🛵</Text>
               <View style={{ flex: 1 }}>
@@ -288,7 +303,7 @@ export function CartScreen({
               onPress={() => setCampaignId(selectedCampaignId === c.id ? null : c.id)}
             />
           ))}
-          {!campaigns.length ? <Text style={ui.muted}>Bu restoranın şu an kampanyası yok.</Text> : null}
+          {!campaigns.length && !noCampaigns ? <Text style={ui.muted}>Bu restoranın şu an kampanyası yok.</Text> : null}
           {pointsBalance > 0 ? (
             <Pressable
               onPress={() => pointsBalance >= MIN_POINTS_TO_SPEND && setUsePoints((v) => !v)}
@@ -462,7 +477,7 @@ export function PaymentScreen({
       </View>
     );
   }
-  const t = cartTotals(cart, detail, draft.campaignId, draft.usePoints, pointsBalance);
+  const t = cartTotals(cart, detail, draft.campaignId, draft.usePoints, pointsBalance, !!customer?.campaignsBlocked);
 
   async function submit() {
     setError(null);

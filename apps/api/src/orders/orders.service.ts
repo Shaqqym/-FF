@@ -29,6 +29,7 @@ import {
   periodRange,
   trDateKey,
 } from '@uff/shared';
+import { wasDeletedBefore } from '../account/deleted-identity.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { PaymentsService } from '../payments/payments.service.js';
 import { PushService } from '../platform/push.service.js';
@@ -40,6 +41,10 @@ import { commissionPercent } from '../auth/restaurant-terms.js';
 import { orderInclude, releaseOrder, toDto, type OrderRow } from './order-dto.js';
 import { VISIBLE_ORDER } from './visibility.js';
 import { generateOrderCode, priceOrder, PricingError } from './pricing.js';
+
+/** Silinmiş hesabın numarası/e-postasıyla açılan hesaplar kampanyasız */
+export const CAMPAIGNS_BLOCKED =
+  'Bu hesap daha önce silinmiş bir hesabın bilgileriyle açıldığı için kampanyalardan yararlanamıyor.';
 
 @Injectable()
 export class OrdersService {
@@ -176,6 +181,27 @@ export class OrdersService {
         'Sepet tutarı restoranın minimum sipariş tutarının altında',
       );
 
+    // Silinmiş bir hesabın numarasıyla yeniden açılan hesap kampanyalardan
+    // (restoran indirimi, ücretsiz teslimat) yararlanamaz.
+    const customer = customerUserId
+      ? await this.prisma.user.findUniqueOrThrow({
+          where: { id: customerUserId },
+          select: { id: true, campaignsBlocked: true },
+        })
+      : await this.prisma.user.upsert({
+          where: { phone: input.customerPhone },
+          create: {
+            phone: input.customerPhone,
+            name: input.customerName,
+            campaignsBlocked: await wasDeletedBefore(this.prisma, {
+              phone: input.customerPhone,
+            }),
+          },
+          update: {},
+          select: { id: true, campaignsBlocked: true },
+        });
+    const noCampaigns = customer.campaignsBlocked;
+
     // Kampanya yalnızca menü ürünlerine uygulanır (paketler zaten indirimli).
     // Müşteri sepette seçtiyse o, seçmediyse (eski sürüm) en iyisi; null: kampanyasız.
     const liveCampaigns = restaurant.campaigns.map((c) => ({
@@ -183,7 +209,10 @@ export class OrdersService {
       endsAt: c.endsAt?.toISOString() ?? null,
     }));
     let campaign: { campaign: (typeof liveCampaigns)[number]; discount: number } | null = null;
-    if (input.campaignId === undefined) {
+    if (noCampaigns) {
+      if (input.campaignId)
+        throw new BadRequestException(CAMPAIGNS_BLOCKED);
+    } else if (input.campaignId === undefined) {
       campaign = bestCampaign(liveCampaigns, priced.subtotal, now.getTime());
     } else if (input.campaignId) {
       const chosen = liveCampaigns.find((c) => c.id === input.campaignId);
@@ -198,17 +227,10 @@ export class OrdersService {
     }
     const campaignDiscount = campaign?.discount ?? 0;
     // Ücretsiz teslimat kampanyası (yönetim panelinden açılır/kapanır)
-    const delivery = await this.settings.deliveryFee(restaurant.deliveryFee);
+    const delivery = noCampaigns
+      ? { deliveryFee: restaurant.deliveryFee, waived: 0 }
+      : await this.settings.deliveryFee(restaurant.deliveryFee);
     const payable = subtotal + delivery.deliveryFee - campaignDiscount;
-
-    const customer = customerUserId
-      ? { id: customerUserId }
-      : await this.prisma.user.upsert({
-          where: { phone: input.customerPhone },
-          create: { phone: input.customerPhone, name: input.customerName },
-          update: {},
-          select: { id: true },
-        });
 
     const blocked = await this.prisma.customerBlock.findUnique({
       where: {

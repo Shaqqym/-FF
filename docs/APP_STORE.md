@@ -14,7 +14,7 @@ incelemesi genelde 1-3 gün. Yani "bugün gönder, yarın mağazada" garanti de�
 
 | Apple şartı | Durum |
 | --- | --- |
-| Uygulama içinden hesap silme (Kural 5.1.1(v)) | Hesabım > Güvenlik > **Hesabı sil** (Hesabım'ın en altında da "Hesabımı sil" satırı var). Şifre + ikinci onay. Sipariş kayıtları kişisel bilgisi çıkarılarak saklanır. |
+| Uygulama içinden hesap silme (Kural 5.1.1(v)) | Hesabım > Kullanıcı bilgileri > **Hesabı sil** (Hesabım'ın en altında da "Hesabımı sil" satırı var). Şifre + ikinci onay. Sipariş kayıtları kişisel bilgisi çıkarılarak saklanır. |
 | Gizlilik politikası bağlantısı | Web sitesinde **/gizlilik** (ve /gizlilik-ve-kvkk), uygulamada Hesabım > Gizlilik politikası |
 | Destek bağlantısı | Web sitesinde **/destek**, hesap silme açıklaması **/hesap-silme** |
 | İnceleme için deneme hesabı | `REVIEW_ACCOUNT_PASSWORD` ile otomatik kurulur (aşağıda 2. adım) |
@@ -163,7 +163,7 @@ only visible to this demo account. Choose any neighbourhood, add items,
 and place an order with "Kapıda nakit" (cash on delivery). No real food is
 prepared or delivered.
 
-Account deletion: Hesabım > Güvenlik > Hesabı sil (also "Hesabımı sil"
+Account deletion: Hesabım > Kullanıcı bilgileri > Hesabı sil (also "Hesabımı sil"
 at the bottom of the Account tab).
 
 The app sells physical goods (restaurant food) only. Online card payment

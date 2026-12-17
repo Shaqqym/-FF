@@ -8,6 +8,7 @@ import {
 import { verifyPassword } from '../auth/password.js';
 import { PaymentsService } from '../payments/payments.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { rememberDeletedIdentity } from './deleted-identity.js';
 
 /** Hesap silindiğinde siparişlerde müşteri adının yerine yazılır */
 export const DELETED_CUSTOMER_NAME = 'Silinmiş hesap';
@@ -28,7 +29,8 @@ const ACTIVE_STATUSES = [
  * - ödeme kuruluşunda saklanan kartlar silinir
  * - sipariş kayıtları (tutar, tarih, restoran) mali mevzuat gereği saklanır ama
  *   müşteri adı, telefonu, adresi ve notu silinir
- * Aynı telefonla daha sonra sıfırdan yeni hesap açılabilir.
+ * Aynı telefonla daha sonra yeni hesap açılabilir, ama telefon ve e-postanın
+ * özeti (DeletedIdentity) saklandığı için yeni hesap kampanyalardan yararlanamaz.
  */
 @Injectable()
 export class AccountService {
@@ -45,7 +47,7 @@ export class AccountService {
   ): Promise<{ ok: true }> {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
-      select: { role: true, passwordHash: true, deletedAt: true },
+      select: { role: true, passwordHash: true, deletedAt: true, phone: true, email: true },
     });
     if (!user || user.deletedAt) return { ok: true };
     if (user.role !== 'CUSTOMER')
@@ -81,6 +83,7 @@ export class AccountService {
     await this.payments.forgetAllCards(userId);
 
     await this.prisma.$transaction([
+      rememberDeletedIdentity(this.prisma, { phone: user.phone, email: user.email }),
       this.prisma.order.updateMany({
         where: { customerId: userId },
         data: {
@@ -104,6 +107,7 @@ export class AccountService {
       this.prisma.passwordReset.deleteMany({ where: { userId } }),
       this.prisma.loginAttempt.deleteMany({ where: { userId } }),
       this.prisma.supportTicket.deleteMany({ where: { userId } }),
+      this.prisma.phoneChange.deleteMany({ where: { userId } }),
       this.prisma.user.update({
         where: { id: userId },
         data: {

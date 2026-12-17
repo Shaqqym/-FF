@@ -12,6 +12,7 @@ import type {
 } from '@uff/shared';
 import request from 'supertest';
 import { AppModule } from '../src/app.module.js';
+import { identityHash } from '../src/account/deleted-identity.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 
 let dbReady = false;
@@ -61,6 +62,9 @@ describe.skipIf(!dbReady)('Hesap silme ve test restoranı (e2e)', () => {
       await prisma.menuItem.deleteMany({ where: { restaurantId: r.id } });
       await prisma.restaurant.delete({ where: { id: r.id } });
     }
+    await prisma?.deletedIdentity.deleteMany({
+      where: { hash: { in: [identityHash('phone', phone)] } },
+    });
     await app?.close();
   });
 
@@ -229,5 +233,44 @@ describe.skipIf(!dbReady)('Hesap silme ve test restoranı (e2e)', () => {
         .expect(200)
     ).body as OrderDto[];
     expect(history).toHaveLength(0);
+
+    // Silinen numara düz değil, özet olarak saklanır; yeni hesap kampanyasız
+    const trace = await prisma.deletedIdentity.findMany({
+      where: { hash: identityHash('phone', phone) },
+    });
+    expect(trace).toHaveLength(1);
+    expect(trace[0]!.hash).not.toContain(phone.slice(1));
+    expect(fresh.customer.campaignsBlocked).toBe(true);
+    const freshOrder = (
+      await request(baseUrl)
+        .post('/api/orders')
+        .set({ Authorization: `Bearer ${fresh.token}` })
+        .send({
+          restaurantId: open.id,
+          items: [
+            {
+              menuItemId: item.id,
+              quantity: Math.max(1, Math.ceil(detail.minOrderAmount / item.price)),
+            },
+          ],
+          paymentMethod: 'CASH_ON_DELIVERY',
+          customerName: 'Yeni Hesap',
+          customerPhone: phone,
+          deliveryAddress: 'Yeni Mh. Deneme Sk. No:1, Merkez / Isparta',
+          deliveryArea: detail.deliveryAreas[0],
+        })
+        .expect(201)
+    ).body as OrderDto;
+    expect(freshOrder.campaignDiscount ?? 0).toBe(0);
+    expect(freshOrder.deliveryFeeWaived ?? 0).toBe(0);
+    await request(baseUrl)
+      .post(`/api/orders/${freshOrder.id}/cancel`)
+      .set({ Authorization: `Bearer ${fresh.token}` })
+      .expect(200);
+
+    // Başka bir numara kampanyalardan yararlanır
+    const other = await signup(testerPhone.replace(/^0553/, '0552'));
+    userIds.push(other.customer.id);
+    expect(other.customer.campaignsBlocked).toBe(false);
   });
 });
