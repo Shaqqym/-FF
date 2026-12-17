@@ -56,6 +56,7 @@ const restaurantSelect = {
 
 const deliveredSelect = {
   restaurantId: true,
+  commissionBps: true,
   total: true,
   pointsDiscount: true,
   subtotal: true,
@@ -306,6 +307,49 @@ export class AdminService {
         where: { user: { restaurantId: id } },
       }),
     ]);
+    return { ok: true };
+  }
+
+  // ---- Restoran bazında işlemler: komisyon, yoğun mod, siparişe aç/kapat ----
+
+  /**
+   * Restoranın ÜFF komisyon oranını değiştirir (yüzde, ör. 8.5). Yalnızca
+   * bundan sonraki siparişlere uygulanır; geçmiş siparişler kendi oranıyla kalır.
+   */
+  async setCommission(id: string, percent: number): Promise<{ ok: true }> {
+    const r = await this.findLive(id);
+    await this.prisma.restaurant.update({
+      where: { id: r.id },
+      data: { commissionBps: Math.round(percent * 100) },
+    });
+    return { ok: true };
+  }
+
+  /** Yoğun mod: 0 kapatır, aksi hâlde hazırlık ve teslim süresine dakika ekler. */
+  async setBusy(id: string, minutes: number): Promise<{ ok: true }> {
+    const r = await this.findLive(id);
+    await this.prisma.restaurant.update({
+      where: { id: r.id },
+      data: { busyExtraMinutes: minutes },
+    });
+    return { ok: true };
+  }
+
+  /**
+   * Siparişe açar/kapatır (restoranın paneldeki "Siparişe aç/kapat" düğmesiyle
+   * aynı). Restoran müşteri uygulamasında görünmeye devam eder. Otomatik saat
+   * açıksa bu değişiklik bir sonraki açılış/kapanış saatine kadar geçerlidir.
+   */
+  async setOpen(id: string, isOpen: boolean): Promise<{ ok: true }> {
+    const r = await this.findLive(id);
+    if (isOpen && r.suspendedAt)
+      throw new BadRequestException(
+        'Restoran ÜFF tarafından kapatılmış (askıda). Önce "Restoranı yeniden aç" deyin.',
+      );
+    await this.prisma.restaurant.update({
+      where: { id: r.id },
+      data: { isOpen },
+    });
     return { ok: true };
   }
 

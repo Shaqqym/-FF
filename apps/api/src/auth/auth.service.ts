@@ -26,6 +26,7 @@ import {
   type RestaurantLoginRequest,
   type RestaurantSessionDto,
   type RestaurantSignupRequest,
+  type EarningsAccessDto,
 } from '@uff/shared';
 import { createHash, randomBytes } from 'node:crypto';
 import { Prisma, UserRole } from '../generated/prisma/client.js';
@@ -34,6 +35,7 @@ import {
   summarySelect,
   toSummary,
 } from '../restaurants/restaurants.service.js';
+import { LoginLimiter } from '../admin/admin-token.js';
 import { hashPassword, verifyPassword } from './password.js';
 import { commissionPercent, TERMS_VERSION } from './restaurant-terms.js';
 import { slugify } from './slug.js';
@@ -48,6 +50,15 @@ export interface RestaurantAuth {
   restaurantId: string;
   /** Panel oturumunun kimliği (restoran değiştirmek için) */
   sessionId: string;
+  /** Kazançlar şifreyle açıldıysa bu zamana kadar açık */
+  earningsUnlockedUntil?: Date | null;
+}
+
+/** Kazançlar şifreyle açıldıktan sonra açık kalma süresi */
+export const EARNINGS_UNLOCK_MS = 15 * 60 * 1000;
+
+export function earningsUnlocked(auth: RestaurantAuth, now = new Date()) {
+  return !!auth.earningsUnlockedUntil && auth.earningsUnlockedUntil > now;
 }
 
 /** Doğrulanmış müşteri isteğinin sahibi */
@@ -198,6 +209,8 @@ const INVALID_LOGIN = 'E-posta/telefon ya da şifre hatalı';
 
 @Injectable()
 export class AuthService {
+  private readonly earningsLimiter = new LoginLimiter();
+
   constructor(private readonly prisma: PrismaService) {}
 
   /**
@@ -302,7 +315,8 @@ export class AuthService {
     );
     await this.prisma.authSession.update({
       where: { id: auth.sessionId },
-      data: { restaurantId },
+      // Restoran değişince kazançlar yeniden kilitlenir
+      data: { restaurantId, earningsUnlockedUntil: null },
     });
     return this.session(auth.userId, restaurantId);
   }
@@ -320,7 +334,8 @@ export class AuthService {
       throw new ForbiddenException('Bu restorana erişim yetkiniz yok');
     await this.prisma.authSession.update({
       where: { id: auth.sessionId },
-      data: { restaurantId },
+      // Restoran değişince kazançlar yeniden kilitlenir
+      data: { restaurantId, earningsUnlockedUntil: null },
     });
     return this.session(auth.userId, restaurantId);
   }
@@ -379,6 +394,55 @@ export class AuthService {
     return { ok: true };
   }
 
+  // ---- Kazançlar kilidi ----
+
+  /**
+   * Kazançlar sayfasını panel şifresiyle açar (yalnızca bu oturum ve açık
+   * restoran için, EARNINGS_UNLOCK_MS boyunca). 5 hatalı denemede 15 dk kilit.
+   */
+  async unlockEarnings(
+    auth: RestaurantAuth,
+    password: string,
+  ): Promise<EarningsAccessDto> {
+    const wait = this.earningsLimiter.blockedMinutes(auth.userId);
+    if (wait)
+      throw new HttpException(
+        `Çok fazla hatalı deneme. ${wait} dakika sonra tekrar deneyin.`,
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    const user = await this.prisma.user.findUnique({
+      where: { id: auth.userId },
+      select: { passwordHash: true },
+    });
+    if (!user?.passwordHash || !(await verifyPassword(password, user.passwordHash))) {
+      this.earningsLimiter.fail(auth.userId);
+      throw new BadRequestException('Şifre hatalı');
+    }
+    this.earningsLimiter.reset(auth.userId);
+    const until = new Date(Date.now() + EARNINGS_UNLOCK_MS);
+    await this.prisma.authSession.update({
+      where: { id: auth.sessionId },
+      data: { earningsUnlockedUntil: until },
+    });
+    return { unlockedUntil: until.toISOString() };
+  }
+
+  async lockEarnings(auth: RestaurantAuth): Promise<EarningsAccessDto> {
+    await this.prisma.authSession.update({
+      where: { id: auth.sessionId },
+      data: { earningsUnlockedUntil: null },
+    });
+    return { unlockedUntil: null };
+  }
+
+  earningsAccess(auth: RestaurantAuth): EarningsAccessDto {
+    return {
+      unlockedUntil: earningsUnlocked(auth)
+        ? auth.earningsUnlockedUntil!.toISOString()
+        : null,
+    };
+  }
+
   async logout(token: string): Promise<void> {
     await this.prisma.authSession.deleteMany({
       where: { tokenHash: hashToken(token) },
@@ -425,6 +489,7 @@ export class AuthService {
         id: true,
         expiresAt: true,
         restaurantId: true,
+        earningsUnlockedUntil: true,
         restaurant: { select: { deletedAt: true } },
         user: {
           select: {
@@ -441,13 +506,18 @@ export class AuthService {
       ? [s.restaurantId, s.restaurant]
       : [s.user.restaurantId, s.user.restaurant];
     if (restaurant && !restaurant.deletedAt)
-      return { userId: s.user.id, restaurantId, sessionId: s.id };
+      return {
+        userId: s.user.id,
+        restaurantId,
+        sessionId: s.id,
+        earningsUnlockedUntil: s.earningsUnlockedUntil,
+      };
     // Açık restoran silindiyse hesabın diğer restoranlarından birine geç
     const fallback = await this.defaultRestaurant(s.user.id);
     if (!fallback) return null;
     await this.prisma.authSession.update({
       where: { id: s.id },
-      data: { restaurantId: fallback },
+      data: { restaurantId: fallback, earningsUnlockedUntil: null },
     });
     return { userId: s.user.id, restaurantId: fallback, sessionId: s.id };
   }

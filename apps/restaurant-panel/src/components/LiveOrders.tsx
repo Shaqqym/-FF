@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { OrderStatus, formatTRY } from "@uff/shared";
+import { OrderStatus } from "@uff/shared";
 import { useNow } from "@/lib/useNow";
 import { OrderCard } from "./OrderCard";
 import { usePanel } from "./PanelProvider";
@@ -15,8 +15,8 @@ const COLUMNS: { title: string; hint: string; statuses: OrderStatus[] }[] = [
 export function LiveOrders() {
   const { active, todayClosed } = usePanel();
   const now = useNow();
+  // Kazanç tutarı burada gösterilmez; yalnızca şifreyle açılan Kazançlar sayfasında
   const delivered = todayClosed.filter((o) => o.status === OrderStatus.DELIVERED);
-  const deliveredTotal = delivered.reduce((s, o) => s + o.total, 0);
 
   return (
     <>
@@ -47,7 +47,7 @@ export function LiveOrders() {
         <div className="section-head">
           <h2>Bugünün geçmiş siparişleri</h2>
           <span className="muted">
-            {delivered.length} teslim edildi · {formatTRY(deliveredTotal)}
+            {delivered.length} teslim edildi
           </span>
           <Link href="/gecmis" className="link">
             Tüm geçmiş siparişler →

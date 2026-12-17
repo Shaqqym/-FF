@@ -91,6 +91,17 @@ export interface ChangePasswordRequest {
 }
 
 /**
+ * Restoran paneli Kazançlar kilidi. Kazançlar sayfası panel şifresi tekrar
+ * girilince kısa süreliğine açılır. unlockedUntil null: kilitli.
+ */
+export interface EarningsAccessDto {
+  unlockedUntil: string | null;
+}
+
+/** Kazançlar kilitliyken API'nin döndüğü hata mesajı (403) */
+export const EARNINGS_LOCKED_MESSAGE = 'Kazançları görmek için şifrenizi girin';
+
+/**
  * Müşteri uygulaması hesabı: telefon + şifre.
  * SMS doğrulaması eklenene kadar telefon numarası doğrulanmaz.
  */

@@ -20,6 +20,7 @@ import {
   loginSchema,
   signupSchema,
   switchRestaurantSchema,
+  unlockEarningsSchema,
 } from './auth.schemas.js';
 import { AuthService, type RestaurantAuth } from './auth.service.js';
 import {
@@ -82,6 +83,33 @@ export class AuthController {
     body: ChangePasswordRequest,
   ) {
     return this.auth.changePassword(auth, body);
+  }
+
+  /** Kazançlar kilidinin durumu */
+  @Get('earnings-access')
+  @UseGuards(RestaurantAuthGuard)
+  earningsAccess(@CurrentRestaurant() auth: RestaurantAuth) {
+    return this.auth.earningsAccess(auth);
+  }
+
+  /** Kazançlar sayfasını panel şifresiyle kısa süreliğine açar. Gövde: { password } */
+  @Post('earnings-access')
+  @HttpCode(200)
+  @UseGuards(RestaurantAuthGuard)
+  unlockEarnings(
+    @CurrentRestaurant() auth: RestaurantAuth,
+    @Body(new ZodValidationPipe(unlockEarningsSchema))
+    body: { password: string },
+  ) {
+    return this.auth.unlockEarnings(auth, body.password);
+  }
+
+  /** Kazançları yeniden kilitler (sayfadan çıkınca) */
+  @Post('earnings-access/lock')
+  @HttpCode(200)
+  @UseGuards(RestaurantAuthGuard)
+  lockEarnings(@CurrentRestaurant() auth: RestaurantAuth) {
+    return this.auth.lockEarnings(auth);
   }
 
   /** Paneldeki açık restoranı değiştirir */

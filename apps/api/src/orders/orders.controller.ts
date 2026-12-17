@@ -2,6 +2,7 @@ import {
   BadRequestException,
   Body,
   Controller,
+  ForbiddenException,
   Get,
   HttpCode,
   Param,
@@ -11,6 +12,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import {
+  EARNINGS_LOCKED_MESSAGE,
   isDateKey,
   trDateKey,
   type CreateOrderRequest,
@@ -18,7 +20,11 @@ import {
   type ReportPeriod,
   type UpdateOrderStatusRequest,
 } from '@uff/shared';
-import type { CustomerAuth, RestaurantAuth } from '../auth/auth.service.js';
+import {
+  earningsUnlocked,
+  type CustomerAuth,
+  type RestaurantAuth,
+} from '../auth/auth.service.js';
 import {
   CurrentCustomer,
   CustomerAuthGuard,
@@ -143,6 +149,8 @@ export class OrdersController {
     @Query('date') date?: string,
   ) {
     assertOwnRestaurant(auth, id);
+    if (!earningsUnlocked(auth))
+      throw new ForbiddenException(EARNINGS_LOCKED_MESSAGE);
     await this.restaurants.ensureExists(id);
     const p: ReportPeriod =
       period === 'week' || period === 'month' ? period : 'day';

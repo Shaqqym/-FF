@@ -1835,3 +1835,22 @@ button.danger {
   justify-self: start;
   margin-top: 4px;
 }
+
+/* Kazançlar şifre ekranı */
+.earnings-lock {
+  max-width: 400px;
+  margin: 24px auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  text-align: center;
+}
+.earnings-lock .lock-icon {
+  font-size: 2rem;
+}
+.earnings-lock input[type="password"] {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px 12px;
+  font: inherit;
+}

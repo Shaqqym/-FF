@@ -24,6 +24,7 @@ import {
   type AdminLoginResponse,
   type ReportPeriod,
 } from '@uff/shared';
+import { z } from 'zod';
 import { AdminAuthGuard, ADMIN_DISABLED_MESSAGE } from './admin-auth.guard.js';
 import {
   adminPassword,
@@ -56,6 +57,29 @@ function parseReason(body: unknown): string | null {
     throw new BadRequestException('Sebep en fazla 300 karakter olabilir');
   return text || null;
 }
+
+const commissionSchema = z.object({
+  percent: z
+    .number({ error: 'Komisyon oranı sayı olmalı' })
+    .min(0, 'Komisyon oranı 0 ile 50 arasında olmalı')
+    .max(50, 'Komisyon oranı 0 ile 50 arasında olmalı')
+    .refine(
+      (n) => Math.abs(n * 100 - Math.round(n * 100)) < 1e-6,
+      'Komisyon oranında en fazla 2 ondalık basamak olabilir',
+    ),
+});
+
+const busySchema = z.object({
+  minutes: z
+    .number({ error: 'Yoğunluk süresi sayı olmalı' })
+    .int()
+    .min(0)
+    .max(90, 'Yoğunlukta en fazla 90 dakika eklenebilir'),
+});
+
+const openSchema = z.object({
+  isOpen: z.boolean({ error: 'isOpen true veya false olmalı' }),
+});
 
 /** ÜFF yönetim paneli uçları (/api/admin/...). */
 @Controller('admin')
@@ -131,6 +155,39 @@ export class AdminController {
   @UseGuards(AdminAuthGuard)
   unsuspend(@Param('id') id: string) {
     return this.admin.unsuspend(id);
+  }
+
+  /** Komisyon oranı (yüzde). Gövde: { percent: 8.5 } — yeni siparişlere uygulanır */
+  @Post('restaurants/:id/commission')
+  @HttpCode(200)
+  @UseGuards(AdminAuthGuard)
+  setCommission(
+    @Param('id') id: string,
+    @Body(new ZodValidationPipe(commissionSchema)) body: { percent: number },
+  ) {
+    return this.admin.setCommission(id, body.percent);
+  }
+
+  /** Yoğun mod. Gövde: { minutes: 0 | 10 | 15 | ... } (0: kapalı) */
+  @Post('restaurants/:id/busy')
+  @HttpCode(200)
+  @UseGuards(AdminAuthGuard)
+  setBusy(
+    @Param('id') id: string,
+    @Body(new ZodValidationPipe(busySchema)) body: { minutes: number },
+  ) {
+    return this.admin.setBusy(id, body.minutes);
+  }
+
+  /** Siparişe aç/kapat. Gövde: { isOpen: boolean } */
+  @Post('restaurants/:id/open')
+  @HttpCode(200)
+  @UseGuards(AdminAuthGuard)
+  setOpen(
+    @Param('id') id: string,
+    @Body(new ZodValidationPipe(openSchema)) body: { isOpen: boolean },
+  ) {
+    return this.admin.setOpen(id, body.isOpen);
   }
 
   /** Restoranı siler (soft delete). Gövde: { confirmName: "<restoran adı>" } */

@@ -2,6 +2,8 @@ import type { AdminRestaurantStats, PaymentMethod } from '@uff/shared';
 
 export interface AdminDeliveredRow {
   restaurantId: string;
+  /** Sipariş anındaki komisyon (baz puan); null: restoranın oranı */
+  commissionBps?: number | null;
   total: number;
   pointsDiscount: number;
   subtotal: number;
@@ -61,7 +63,12 @@ export function buildStats(
     revenue += total;
     subtotal += o.subtotal;
     deliveryFee += o.deliveryFee;
-    commission += commissionOf(o.subtotal, percentOf(o.restaurantId));
+    commission += commissionOf(
+      o.subtotal,
+      o.commissionBps != null
+        ? o.commissionBps / 100
+        : percentOf(o.restaurantId),
+    );
     const bucket =
       o.paymentMethod === 'ONLINE_CARD'
         ? payments.online
