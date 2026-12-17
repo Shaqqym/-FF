@@ -14,6 +14,7 @@ import {
   type CustomerPhoneVerifyRequest,
 } from '@uff/shared';
 import { createHash, randomInt } from 'node:crypto';
+import { wasDeletedBefore } from '../account/deleted-identity.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { SmsService } from '../platform/sms.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -199,7 +200,11 @@ export class PhoneChangeService {
             });
           await tx.user.delete({ where: { id: guestId } });
         }
-        await tx.user.update({ where: { id: userId }, data: { phone } });
+        const returning = await wasDeletedBefore(tx, { phone });
+        await tx.user.update({
+          where: { id: userId },
+          data: { phone, ...(returning ? { campaignsBlocked: true } : {}) },
+        });
         await tx.order.updateMany({
           where: { customerId: userId, status: { in: [...ACTIVE_ORDER] } },
           data: { customerPhone: phone },

@@ -16,6 +16,7 @@ import {
 import { api, photoUrl } from '../api';
 import { AreaPicker, useArea } from '../area';
 import { Chip, ErrorView, Loading, useTicker } from '../components';
+import { useSession } from '../session';
 import { usePlatformSettings } from '../settings';
 import { colors, shadow, ui } from '../theme';
 import { useAsync } from '../useAsync';
@@ -47,7 +48,9 @@ export function RestaurantListScreen({
   onOpenCart: () => void;
   onOpenDeals: () => void;
 }) {
-  const { data, error, loading, reload } = useAsync(() => api.restaurants(LAUNCH_CITY.slug), []);
+  // Giriş/çıkışta liste yenilenir (test hesapları test restoranını görür)
+  const customerId = useSession().customer?.id ?? null;
+  const { data, error, loading, reload } = useAsync(() => api.restaurants(LAUNCH_CITY.slug), [customerId]);
   // Sürpriz paketler ve kampanyalar ana sayfada en üstte
   const deals = useAsync(
     () =>
@@ -159,7 +162,7 @@ export function RestaurantListScreen({
                   width: 40,
                   height: 40,
                   borderRadius: 20,
-                  backgroundColor: 'rgba(255,255,255,0.15)',
+                  backgroundColor: colors.gold,
                   alignItems: 'center',
                   justifyContent: 'center',
                 }}
@@ -174,9 +177,9 @@ export function RestaurantListScreen({
                       width: 9,
                       height: 9,
                       borderRadius: 5,
-                      backgroundColor: colors.warning,
+                      backgroundColor: colors.danger,
                       borderWidth: 1.5,
-                      borderColor: colors.header,
+                      borderColor: colors.gold,
                     }}
                   />
                 ) : null}
@@ -470,8 +473,8 @@ function CarouselSlide({ r, width, onPress }: { r: RestaurantSummary; width: num
         {r.topCampaign ? (
           <Text
             style={{
-              backgroundColor: colors.brand,
-              color: '#fff',
+              backgroundColor: colors.gold,
+              color: colors.onGold,
               fontWeight: '800',
               fontSize: 11,
               borderRadius: 999,
@@ -485,7 +488,7 @@ function CarouselSlide({ r, width, onPress }: { r: RestaurantSummary; width: num
         ) : null}
       </View>
       <View style={{ position: 'absolute', left: 16, right: 16, bottom: 14, gap: 3 }}>
-        <Text style={{ color: '#fff', fontSize: 22, fontWeight: '900' }} numberOfLines={1}>
+        <Text style={{ color: colors.gold, fontSize: 22, fontWeight: '900' }} numberOfLines={1}>
           {r.name}
         </Text>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
@@ -542,7 +545,8 @@ function RestaurantCard({
           {rank && rank <= 3 ? <Ribbon color={colors.warning} label={`🏆 #${rank}`} /> : null}
           {item.topCampaign ? (
             <Ribbon
-              color={colors.brand}
+              color={colors.gold}
+              textColor={colors.onGold}
               label={`🏷️ ${
                 item.topCampaign.type === 'PERCENT'
                   ? `%${item.topCampaign.value} indirim`
@@ -619,12 +623,12 @@ function Meta({ text, color }: { text: string; color?: string }) {
   );
 }
 
-function Ribbon({ label, color }: { label: string; color: string }) {
+function Ribbon({ label, color, textColor = '#fff' }: { label: string; color: string; textColor?: string }) {
   return (
     <Text
       style={{
         backgroundColor: color,
-        color: '#fff',
+        color: textColor,
         fontWeight: '800',
         fontSize: 12,
         borderRadius: 8,

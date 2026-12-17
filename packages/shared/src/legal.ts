@@ -215,8 +215,94 @@ export const LEGAL_PAGES: LegalPage[] = [
           'Online ödemede kart bilgileriniz doğrudan lisanslı ödeme kuruluşuna iletilir; ÜFF kart ' +
           'numaranızı, son kullanma tarihini veya güvenlik kodunu görmez ve saklamaz.',
       },
+      {
+        heading: 'Mobil uygulama izinleri',
+        body:
+          'ÜFF mobil uygulaması yalnızca, izin verirseniz, sipariş durumu bildirimleri göndermek için ' +
+          'bildirim iznini kullanır. Konumunuza, kameranıza, fotoğraflarınıza veya rehberinize erişmez. ' +
+          'Uygulamada reklam veya üçüncü taraf takip aracı bulunmaz; verileriniz reklam amacıyla ' +
+          'kullanılmaz ve satılmaz.',
+      },
+      {
+        heading: 'Hesabınızı silme',
+        body:
+          'Hesabınızı istediğiniz zaman uygulamada Hesabım > Kullanıcı bilgileri > Hesabı sil adımından kalıcı ' +
+          'olarak silebilirsiniz. Ayrıntılar: /hesap-silme',
+      },
+    ],
+  },
+  {
+    slug: 'destek',
+    linkLabel: 'Destek',
+    title: 'ÜFF Destek',
+    draftNotice: null,
+    sections: [
+      {
+        heading: 'Bize ulaşın',
+        body:
+          `E-posta: ${c.email}\nTelefon: ${c.phone}\n` +
+          'Talepleriniz en geç 3 iş günü içinde yanıtlanır.',
+      },
+      {
+        heading: 'Uygulama içinden destek',
+        body:
+          'Uygulamada Hesabım > Yardım ve şikayet merkezi bölümünden siparişinizle ilgili sorun ' +
+          'bildirebilir, sık sorulan sorulara bakabilirsiniz. Süren bir sipariş için sipariş takip ' +
+          'ekranındaki “Restoranı ara” ve “Kuryeyi ara” butonlarını kullanabilirsiniz.',
+      },
+      {
+        heading: 'Sık sorulanlar',
+        body:
+          'Siparişimi nasıl iptal ederim? Restoran siparişi onaylamadan önce Siparişlerim ekranından ' +
+          'iptal edebilirsiniz.\n\n' +
+          'Ödeme yöntemleri nelerdir? Kapıda nakit, kapıda kart ve (açık olduğunda) online kart.\n\n' +
+          'İade ne zaman yapılır? Ayrıntılar İptal ve İade Koşulları sayfasındadır: /iptal-ve-iade\n\n' +
+          'Şifremi unuttum: Giriş ekranındaki “Şifremi unuttum” bağlantısını kullanın.\n\n' +
+          'Hesabımı nasıl silerim? Hesabım > Kullanıcı bilgileri > Hesabı sil. Ayrıntılar: /hesap-silme',
+      },
+    ],
+  },
+  {
+    slug: 'hesap-silme',
+    linkLabel: 'Hesap silme',
+    title: 'Hesabınızı silme',
+    draftNotice: null,
+    sections: [
+      {
+        heading: 'Uygulamadan silme',
+        body:
+          'ÜFF uygulamasında Hesabım > Kullanıcı bilgileri > Hesabı sil adımına gidin, şifrenizi yazın ve ' +
+          'onaylayın. Hesabınız hemen silinir ve tüm cihazlardaki oturumlarınız kapanır.',
+      },
+      {
+        heading: 'Uygulamaya erişemiyorsanız',
+        body:
+          `Kayıtlı telefon numaranızla ${c.email} adresine “Hesabımı silin” konulu bir e-posta ` +
+          'gönderin. Kimliğinizi doğruladıktan sonra hesabınız en geç 30 gün içinde silinir.',
+      },
+      {
+        heading: 'Silinen ve saklanan bilgiler',
+        body:
+          'Silinenler: adınız, telefonunuz, e-postanız, şifreniz, kayıtlı adresleriniz, ödeme ' +
+          'kuruluşunda saklanan kartlarınız, bildirim kayıtlarınız, giriş geçmişiniz, destek ' +
+          'talepleriniz ve ÜFF Cüzdan bakiyeniz.\n\n' +
+          'Saklananlar: geçmiş siparişlerin tutar, tarih ve restoran bilgileri, vergi ve ticaret ' +
+          'mevzuatının öngördüğü süre (en fazla 10 yıl) boyunca, sizinle ilişkilendirilebilecek ' +
+          'kişisel bilgiler (ad, telefon, adres, not) çıkarılarak saklanır.\n\n' +
+          'Kampanyaların kötüye kullanılmasını önlemek için telefon numaranızın ve e-postanızın ' +
+          'geri çevrilemez bir özeti (şifrelenmiş iz) saklanır; numaranız ya da e-postanız düz ' +
+          'olarak saklanmaz. Aynı telefon veya e-postayla yeniden hesap açabilirsiniz, ancak yeni ' +
+          'hesap kampanyalardan ve ücretsiz teslimattan yararlanamaz.',
+      },
     ],
   },
 ];
+
+/** Kısa adresler: /gizlilik → gizlilik-ve-kvkk (App Store gizlilik politikası bağlantısı) */
+export const LEGAL_ALIASES: Record<string, string> = {
+  gizlilik: 'gizlilik-ve-kvkk',
+  'gizlilik-politikasi': 'gizlilik-ve-kvkk',
+  kvkk: 'gizlilik-ve-kvkk',
+};
 
 export const legalPage = (slug: string) => LEGAL_PAGES.find((p) => p.slug === slug);

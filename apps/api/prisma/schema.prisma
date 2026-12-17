@@ -110,6 +110,33 @@ model User {
   iyzicoCardUserKey   String?
   loginAttempts       LoginAttempt[]
   phoneChanges        PhoneChange[]
+  // Test hesabı (ör. App Store / Google Play inceleme hesabı): testOnly
+  // restoranları görür ve onlara sipariş verebilir.
+  isTester            Boolean   @default(false)
+  // Müşteri hesabını uygulamadan sildi: kişisel bilgiler anonimleştirildi,
+  // giriş kapandı. Sipariş kayıtları yasal saklama için (kişisel bilgisi
+  // silinmiş olarak) korunur.
+  deletedAt           DateTime?
+  // Daha önce silinmiş bir hesabın telefonu ya da e-postasıyla yeniden üye
+  // oldu: kampanyalardan (restoran indirimleri, ücretsiz teslimat) yararlanamaz.
+  campaignsBlocked    Boolean   @default(false)
+}
+
+/**
+ * Silinen müşteri hesaplarının telefon / e-posta izi. KVKK gereği düz değer
+ * değil, gizli anahtarlı özet (HMAC-SHA256) saklanır: numaraya geri
+ * çevrilemez, yalnızca "bu numara daha önce silinmiş bir hesapta mıydı?"
+ * sorusunu yanıtlar. Amaç: hesabı silip yeniden açarak kampanyaları tekrar
+ * kullanmayı engellemek.
+ */
+model DeletedIdentity {
+  id        String   @id @default(cuid())
+  // "phone" | "email"
+  kind      String
+  hash      String
+  deletedAt DateTime @default(now())
+
+  @@unique([kind, hash])
 }
 
 /**
@@ -199,6 +226,9 @@ model Restaurant {
   // Yönetimden silindi (soft delete): hiçbir yerde görünmez, panel girişi
   // kapanır; geçmiş siparişler ve komisyon raporları için kayıt korunur.
   deletedAt        DateTime?
+  // Test restoranı: yalnızca test hesapları (User.isTester) görür ve sipariş
+  // verebilir; normal müşterilere, vitrine ve fırsatlara çıkmaz.
+  testOnly         Boolean           @default(false)
   createdAt        DateTime          @default(now())
   blockedCustomers CustomerBlock[]
   staff            User[]            @relation("RestaurantStaff")

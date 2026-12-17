@@ -4,6 +4,7 @@ import { Text } from '../Text';
 import { MenuGroup, MenuRow, SectionLabel } from '../components';
 import { usePrefs } from '../prefs';
 import { useSession } from '../session';
+import { hasSitePages, openSitePage } from '../site';
 import { colors, shadow, ui } from '../theme';
 import { WebFooter } from '../WebFooter';
 import type { AccountSection } from './AccountSections';
@@ -51,7 +52,10 @@ export function AccountScreen({
         </View>
         <MenuGroup>
           {settingsRow}
-          <MenuRow icon="💬" title="Yardım ve sık sorulanlar" onPress={onHelp} last />
+          <MenuRow icon="💬" title="Yardım ve sık sorulanlar" onPress={onHelp} last={!hasSitePages} />
+          {hasSitePages ? (
+            <MenuRow icon="🔒" title="Gizlilik politikası" onPress={() => openSitePage('gizlilik')} last />
+          ) : null}
         </MenuGroup>
         <WebFooter />
       </ScrollView>
@@ -140,7 +144,7 @@ export function AccountScreen({
 
         <SectionLabel>Hesap</SectionLabel>
         <MenuGroup>
-          <MenuRow icon="👤" title="Kullanıcı bilgileri" subtitle="Ad soyad, telefon, üyelik" onPress={() => onOpen('profile')} />
+          <MenuRow icon="👤" title="Kullanıcı bilgileri" subtitle="Ad soyad, telefon, üyelik, hesabı sil" onPress={() => onOpen('profile')} />
           <MenuRow icon="📍" title="Adreslerim" subtitle="Ev, iş ve diğer teslimat adreslerin" onPress={() => onOpen('addresses')} />
           <MenuRow icon="💳" title="Kayıtlı kartlarım" subtitle="iyzico'da güvenle saklanan kartların" onPress={() => onOpen('cards')} />
           <MenuRow
@@ -161,7 +165,12 @@ export function AccountScreen({
         <SectionLabel>Tercihler ve güvenlik</SectionLabel>
         <MenuGroup>
           <MenuRow icon="📣" title="Duyuru tercihleri" subtitle={prefSummary} onPress={() => onOpen('preferences')} />
-          <MenuRow icon="🔐" title="Güvenlik" subtitle="Şifre değişikliği, giriş geçmişi" onPress={() => onOpen('security')} />
+          <MenuRow
+            icon="🔐"
+            title="Güvenlik"
+            subtitle="Şifre değişikliği, giriş geçmişi, hesabı silme"
+            onPress={() => onOpen('security')}
+          />
           {settingsRow}
         </MenuGroup>
 
@@ -182,13 +191,20 @@ export function AccountScreen({
                 : 'Kişisel verilerinin nasıl işlendiği'
             }
             onPress={() => setShowKvkk(true)}
-            last
+            last={!hasSitePages}
           />
+          {hasSitePages ? (
+            <>
+              <MenuRow icon="🔒" title="Gizlilik politikası" onPress={() => openSitePage('gizlilik')} />
+              <MenuRow icon="🌐" title="Destek sayfası" subtitle="İletişim bilgileri" onPress={() => openSitePage('destek')} last />
+            </>
+          ) : null}
         </MenuGroup>
         <KvkkModal visible={showKvkk} onClose={() => setShowKvkk(false)} />
 
         <MenuGroup>
-          <MenuRow icon="🚪" title="Çıkış yap" danger onPress={() => void signOut()} right={<View />} last />
+          <MenuRow icon="🚪" title="Çıkış yap" danger onPress={() => void signOut()} right={<View />} />
+          <MenuRow icon="🗑️" title="Hesabımı sil" danger onPress={() => onOpen('profile')} last />
         </MenuGroup>
       </View>
       <WebFooter />

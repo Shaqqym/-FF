@@ -125,6 +125,7 @@ function ProfileSection() {
   }
 
   return (
+    <>
     <View style={[ui.card, shadow(1), { gap: 14 }]}>
       <Field label="Ad soyad">
         <TextInput style={ui.input} value={name} onChangeText={setName} autoComplete="name" />
@@ -152,6 +153,9 @@ function ProfileSection() {
         disabled={name.trim() === (customer.name ?? '')}
       />
     </View>
+
+    <DeleteAccount />
+    </>
   );
 }
 
@@ -647,6 +651,89 @@ function SecuritySection() {
         </MenuGroup>
       ) : null}
       <Text style={[ui.muted, { fontSize: 12 }]}>Son 30 giriş denemesi gösterilir.</Text>
+    </>
+  );
+}
+
+/** Hesabımı sil: şifre + ikinci onayla, kalıcı (App Store / Google Play şartı) */
+function DeleteAccount() {
+  const { signOut } = useSession();
+  const [open, setOpen] = useState(false);
+  const [password, setPassword] = useState('');
+  const [confirm, setConfirm] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function remove() {
+    setError(null);
+    if (!password) return setError('Silmek için şifreni yaz');
+    if (!confirm) return setConfirm(true);
+    setBusy(true);
+    try {
+      await api.deleteAccount(password);
+      await unregisterPush().catch(() => undefined);
+      await signOut();
+    } catch (e) {
+      setError((e as Error).message);
+      setConfirm(false);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <>
+      <SectionLabel>Hesabı sil</SectionLabel>
+      <View style={[ui.card, shadow(1), { gap: 10 }]}>
+        {!open ? (
+          <>
+            <Text style={ui.muted}>Hesabını ve kişisel bilgilerini kalıcı olarak silebilirsin.</Text>
+            <SecondaryButton label="Hesabımı sil" danger onPress={() => setOpen(true)} />
+          </>
+        ) : (
+          <>
+            <Text style={{ fontWeight: '700' }}>Hesabını silersen:</Text>
+            <Text style={{ fontSize: 13, lineHeight: 20 }}>
+              {'• Adın, telefonun, e-postan, kayıtlı adreslerin ve kartların silinir.\n' +
+                '• ÜFF Cüzdan’daki ÜFFpara ve puanların silinir, geri alınamaz.\n' +
+                '• Geçmiş siparişlerin, mali mevzuat gereği kişisel bilgilerin çıkarılarak saklanır.\n' +
+                '• Aynı telefon ya da e-postayla daha sonra yeni hesap açabilirsin, ama o hesap kampanyalardan ve ücretsiz teslimattan yararlanamaz.\n' +
+                '• Devam eden bir siparişin varsa önce tamamlanmasını beklemelisin.'}
+            </Text>
+            <Field label="Şifren">
+              <TextInput
+                style={ui.input}
+                value={password}
+                onChangeText={(v) => {
+                  setPassword(v);
+                  setConfirm(false);
+                }}
+                secureTextEntry
+                autoComplete="current-password"
+              />
+            </Field>
+            {error ? <Notice text={error} tone="danger" /> : null}
+            {confirm ? (
+              <Notice text="Emin misin? Bu işlem geri alınamaz. Onaylamak için tekrar dokun." tone="danger" />
+            ) : null}
+            <SecondaryButton
+              label={confirm ? 'Evet, hesabımı kalıcı olarak sil' : 'Hesabımı kalıcı olarak sil'}
+              danger
+              loading={busy}
+              onPress={() => void remove()}
+            />
+            <SecondaryButton
+              label="Vazgeç"
+              onPress={() => {
+                setOpen(false);
+                setPassword('');
+                setConfirm(false);
+                setError(null);
+              }}
+            />
+          </>
+        )}
+      </View>
     </>
   );
 }

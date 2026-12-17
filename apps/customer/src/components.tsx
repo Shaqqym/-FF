@@ -148,12 +148,15 @@ export function Button({
   disabled,
   loading,
   right,
+  gold,
 }: {
   label: string;
   onPress: () => void;
   disabled?: boolean;
   loading?: boolean;
   right?: ReactNode;
+  /** Ana eylem (sepete ekle, sipariş ver): altın buton */
+  gold?: boolean;
 }) {
   return (
     <Pressable
@@ -161,11 +164,16 @@ export function Button({
       disabled={disabled || loading}
       style={[
         ui.button,
+        gold && ui.buttonGold,
         (disabled || loading) && ui.buttonDisabled,
         right ? { flexDirection: 'row', justifyContent: 'space-between' } : null,
       ]}
     >
-      {loading ? <ActivityIndicator color="#fff" /> : <Text style={ui.buttonText}>{label}</Text>}
+      {loading ? (
+        <ActivityIndicator color={gold ? colors.onGold : colors.onBrand} />
+      ) : (
+        <Text style={gold ? ui.buttonGoldText : ui.buttonText}>{label}</Text>
+      )}
       {right && !loading ? right : null}
     </Pressable>
   );

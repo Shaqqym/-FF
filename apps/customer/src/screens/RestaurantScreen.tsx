@@ -151,7 +151,7 @@ export function RestaurantScreen({
 
           {data?.campaigns.map((c) => (
             <View key={c.id} style={[ui.card, { backgroundColor: colors.brand, borderColor: colors.brand, gap: 4 }]}>
-              <Text style={{ fontWeight: '900', color: '#fff', fontSize: 22 }}>
+              <Text style={{ fontWeight: '900', color: colors.gold, fontSize: 22 }}>
                 🏷️ {c.type === 'PERCENT' ? `%${c.value} indirim` : `${formatTRY(c.value)} indirim`}
               </Text>
               <Text style={{ color: '#fff', fontWeight: '700' }}>{c.title}</Text>
@@ -269,7 +269,8 @@ export function RestaurantScreen({
             label={`Sepete git (${cart.count})`}
             onPress={onCheckout}
             disabled={belowMin || !info.isOpen}
-            right={<Text style={ui.buttonText}>{formatTRY(cart.subtotal)}</Text>}
+            gold
+            right={<Text style={ui.buttonGoldText}>{formatTRY(cart.subtotal)}</Text>}
           />
         </View>
       ) : null}
@@ -295,6 +296,7 @@ export function RestaurantScreen({
               alınabilir. {info.name} için yeni sepet başlatılsın mı?
             </Text>
             <Button
+              gold
               label="Yeni sepet başlat"
               onPress={() => {
                 if (confirmItem) cart.increment(info, { ...confirmItem, quantity: 1 });
@@ -376,13 +378,17 @@ function Stepper({
         width: 34,
         height: 34,
         borderRadius: 17,
-        backgroundColor: disabled ? colors.border : colors.brandSoft,
+        backgroundColor: disabled ? colors.border : label === '+' ? colors.gold : colors.brandSoft,
         alignItems: 'center',
         justifyContent: 'center',
       }}
     >
       <Text
-        style={{ fontSize: 20, fontWeight: '700', color: disabled ? colors.muted : colors.brand }}
+        style={{
+          fontSize: 20,
+          fontWeight: '700',
+          color: disabled ? colors.muted : label === '+' ? colors.onGold : colors.brand,
+        }}
       >
         {label}
       </Text>

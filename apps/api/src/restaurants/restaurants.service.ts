@@ -90,10 +90,18 @@ export class RestaurantsService {
   }
 
   /** Bir şehrin restoranları; açık olanlar önce. Puan, kampanya ve paket sayısıyla. */
-  async list(citySlug: string): Promise<RestaurantSummary[]> {
+  /**
+   * Müşteri uygulamasının restoran listesi. Test restoranları (testOnly)
+   * yalnızca test hesaplarına (ör. App Store inceleme hesabı) görünür.
+   */
+  async list(citySlug: string, tester = false): Promise<RestaurantSummary[]> {
     const now = new Date();
     const rows = await this.prisma.restaurant.findMany({
-      where: { city: { slug: citySlug }, ...visibleRestaurant },
+      where: {
+        city: { slug: citySlug },
+        ...visibleRestaurant,
+        ...(tester ? {} : { testOnly: false }),
+      },
       select: {
         ...summarySelect,
         campaigns: {

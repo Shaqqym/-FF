@@ -2,7 +2,12 @@ import { Platform, StyleSheet } from 'react-native';
 
 export type ThemeMode = 'light' | 'dark';
 
-/** ÜFF marka renkleri: bordo (#7A1C2C) ana renk */
+/**
+ * ÜFF marka renkleri: bordo (#7A1C2C) ana renk, altın (#E0A526) vurgu.
+ * Altın yalnızca vurgu içindir: puan yıldızı, indirim/kampanya etiketi,
+ * ana sayfa zili, ana eylem butonları (sepete ekle, sipariş ver) ve vitrin.
+ * Altın zeminde yazı her zaman koyu bordo (onGold).
+ */
 const palettes = {
   light: {
     brand: '#7a1c2c',
@@ -12,10 +17,15 @@ const palettes = {
     header: '#7a1c2c',
     onBrand: '#ffffff',
     onBrandMuted: '#f3d9dd',
+    gold: '#e0a526',
+    goldDark: '#c48c14',
+    goldSoft: '#fbf0d6',
+    onGold: '#4a1019',
     text: '#16120f',
     muted: '#6f6965',
     border: '#ebe5e2',
-    bg: '#f6f3f1',
+    /** Hafif krem zemin */
+    bg: '#fffbf3',
     card: '#ffffff',
     input: '#ffffff',
     danger: '#d92d20',
@@ -24,7 +34,7 @@ const palettes = {
     successSoft: '#e7f8ef',
     warning: '#f79009',
     warningText: '#b54708',
-    star: '#f79009',
+    star: '#e0a526',
     shadow: '#2b0a10',
   },
   dark: {
@@ -34,6 +44,10 @@ const palettes = {
     header: '#5a1420',
     onBrand: '#ffffff',
     onBrandMuted: '#f0cbd2',
+    gold: '#e0a526',
+    goldDark: '#c48c14',
+    goldSoft: '#3a2c12',
+    onGold: '#4a1019',
     text: '#f3efed',
     muted: '#a8a19d',
     border: '#2f2a28',
@@ -46,7 +60,7 @@ const palettes = {
     successSoft: '#143323',
     warning: '#fdb022',
     warningText: '#fdb022',
-    star: '#fdb022',
+    star: '#e8b23c',
     shadow: '#000000',
   },
 };
@@ -97,6 +111,9 @@ function makeUi() {
     },
     buttonDisabled: { opacity: 0.5 },
     buttonText: { color: colors.onBrand, fontWeight: '700', fontSize: 16 },
+    /** Ana eylem butonu (sepete ekle, sipariş ver): altın zemin, koyu bordo yazı */
+    buttonGold: { backgroundColor: colors.gold },
+    buttonGoldText: { color: colors.onGold, fontWeight: '800', fontSize: 16 },
     input: {
       backgroundColor: colors.input,
       borderWidth: 1,

@@ -29,6 +29,7 @@ import {
   type EarningsAccessDto,
 } from '@uff/shared';
 import { createHash, randomBytes } from 'node:crypto';
+import { wasDeletedBefore } from '../account/deleted-identity.js';
 import { Prisma, UserRole } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import {
@@ -182,6 +183,7 @@ const customerSelect = {
   notifyCampaignPush: true,
   notifyCampaignEmail: true,
   notifyCampaignSms: true,
+  campaignsBlocked: true,
 } as const;
 
 function toCustomer(
@@ -195,6 +197,7 @@ function toCustomer(
     kvkkVersion: u.kvkkVersion,
     kvkkAcceptedAt: u.kvkkAcceptedAt?.toISOString() ?? null,
     createdAt: u.createdAt.toISOString(),
+    campaignsBlocked: u.campaignsBlocked,
     preferences: {
       campaignPush: u.notifyCampaignPush,
       campaignEmail: u.notifyCampaignEmail,
@@ -602,10 +605,14 @@ export class AuthService {
     const email = input.email || undefined;
     if (email) await this.assertEmailFree(email, existing?.id);
     const passwordHash = await hashPassword(input.password);
+    // Silinmiş bir hesabın numarası / e-postası: kampanyalar kapalı
+    const returning = (await wasDeletedBefore(this.prisma, { phone: input.phone, email }))
+      ? { campaignsBlocked: true }
+      : {};
     const user = existing
       ? await this.prisma.user.update({
           where: { id: existing.id },
-          data: { name: input.name, passwordHash, email, ...kvkk },
+          data: { name: input.name, passwordHash, email, ...kvkk, ...returning },
           select: { id: true },
         })
       : await this.prisma.user.create({
@@ -615,6 +622,7 @@ export class AuthService {
             email,
             passwordHash,
             ...kvkk,
+            ...returning,
           },
           select: { id: true },
         });
@@ -723,7 +731,12 @@ export class AuthService {
       return toCustomer(
         await this.prisma.user.update({
           where: { id: userId },
-          data: { email: input.email },
+          data: {
+            email: input.email,
+            ...((await wasDeletedBefore(this.prisma, { email: input.email }))
+              ? { campaignsBlocked: true }
+              : {}),
+          },
           select: customerSelect,
         }),
       );
@@ -820,6 +833,20 @@ export class AuthService {
         select: customerSelect,
       }),
     );
+  }
+
+  /**
+   * Token bir test hesabına mı ait (testOnly restoranları görür)? Geçersiz
+   * ya da eski token hata vermez, normal müşteri sayılır.
+   */
+  async isTester(token: string | undefined | null): Promise<boolean> {
+    const auth = await this.verifyCustomer(token);
+    if (!auth) return false;
+    const user = await this.prisma.user.findUnique({
+      where: { id: auth.userId },
+      select: { isTester: true },
+    });
+    return !!user?.isTester;
   }
 
   /** Müşteri token'ını doğrular; geçersizse null. */

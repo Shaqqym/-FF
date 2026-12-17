@@ -85,6 +85,11 @@ export interface RestaurantAuthResponse extends RestaurantSessionDto {
 export const PASSWORD_MIN_LENGTH = 8;
 
 /** Panelden şifre değiştirme (giriş yapmışken) */
+/** Müşteri hesabını siler (Hesabım > Kullanıcı bilgileri); güvenlik için şifre istenir */
+export interface DeleteAccountRequest {
+  password: string;
+}
+
 export interface ChangePasswordRequest {
   currentPassword: string;
   newPassword: string;
@@ -132,6 +137,11 @@ export interface CustomerDto {
   kvkkAcceptedAt: string | null;
   /** Hesap açılış tarihi */
   createdAt?: string;
+  /**
+   * Daha önce silinmiş bir hesabın telefonu / e-postasıyla açıldı:
+   * kampanya indirimleri ve ücretsiz teslimat uygulanmaz.
+   */
+  campaignsBlocked?: boolean;
   /** Duyuru tercihleri (eski sunucularda gelmeyebilir) */
   preferences?: CustomerPreferences;
 }
