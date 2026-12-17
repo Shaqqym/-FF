@@ -109,6 +109,7 @@ model User {
   // iyzico kart saklama anahtarı (kart bilgisi iyzico'da saklanır, ÜFF'te değil)
   iyzicoCardUserKey   String?
   loginAttempts       LoginAttempt[]
+  phoneChanges        PhoneChange[]
 }
 
 /**
@@ -538,6 +539,24 @@ model PasswordReset {
   expiresAt   DateTime
   usedAt      DateTime?
   createdAt   DateTime  @default(now())
+
+  @@index([userId, createdAt])
+}
+
+/**
+ * Müşterinin telefon numarası değişikliği: SMS açıksa yeni numaraya giden
+ * 6 haneli kod burada (özetlenmiş) bekler; kod doğrulanınca numara değişir.
+ */
+model PhoneChange {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  phone     String
+  codeHash  String
+  attempts  Int       @default(0)
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
 
   @@index([userId, createdAt])
 }

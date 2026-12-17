@@ -4,6 +4,9 @@ import { imageSrc } from '@uff/shared';
 import type {
   ChangePasswordRequest,
   CustomerEmailChangeRequest,
+  CustomerPhoneChangeRequest,
+  CustomerPhoneChangeResponse,
+  CustomerPhoneVerifyRequest,
   CustomerPreferences,
   LoginAttemptDto,
   SavedCardsResponse,
@@ -166,6 +169,10 @@ export const api = {
     call<{ ok: true }>('/me/push-token', { method: 'DELETE', body: JSON.stringify({ token }) }),
 
   changeEmail: (body: CustomerEmailChangeRequest) => post<CustomerDto>('/auth/customer/email', body),
+  changePhone: (body: CustomerPhoneChangeRequest) =>
+    post<CustomerPhoneChangeResponse>('/auth/customer/phone', body),
+  verifyPhone: (body: CustomerPhoneVerifyRequest) =>
+    post<CustomerPhoneChangeResponse>('/auth/customer/phone/verify', body),
   changePassword: (body: ChangePasswordRequest) => post<{ ok: true }>('/auth/customer/password', body),
   loginHistory: () => call<LoginAttemptDto[]>('/auth/customer/login-history'),
   updatePreferences: (body: Partial<CustomerPreferences>) =>
