@@ -244,6 +244,8 @@ model Restaurant {
   reviews          Review[]
   campaigns        Campaign[]
   surprisePackages SurprisePackage[]
+  integrationKeys  IntegrationKey[]
+  apiEvents        IntegrationEvent[]
 
   @@index([cityId])
   @@index([ownerId])
@@ -624,4 +626,48 @@ model SupportTicket {
 
   @@index([status, createdAt])
   @@index([userId, createdAt])
+}
+
+/**
+ * Dış program (sipariş birleştirici / adisyon / POS) için restoranın API
+ * anahtarı. Anahtarın kendisi saklanmaz, SHA-256 özeti saklanır.
+ */
+model IntegrationKey {
+  id               String     @id @default(cuid())
+  restaurantId     String
+  restaurant       Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  // Programın adı, ör. "API Merkezi"
+  name             String
+  // Anahtarın ilk karakterleri (panelde tanımak için)
+  keyPreview       String
+  keyHash          String     @unique
+  // Yeni sipariş ve durum değişikliklerinin POST edileceği adres
+  webhookUrl       String?
+  // Webhook imzası (HMAC-SHA256) için gizli anahtar
+  webhookSecret    String
+  // Müşteri telefonu programla paylaşılsın mı (KVKK: restoranın kararı)
+  sharePhone       Boolean    @default(false)
+  createdAt        DateTime   @default(now())
+  lastUsedAt       DateTime?
+  lastWebhookAt    DateTime?
+  lastWebhookError String?
+  revokedAt        DateTime?
+
+  @@index([restaurantId])
+}
+
+/**
+ * Programlara giden sipariş olayları (webhook + GET /events). Kişisel veri
+ * tutmaz; sipariş bilgisi okunurken güncel hâliyle eklenir. 30 gün saklanır.
+ */
+model IntegrationEvent {
+  id           Int        @id @default(autoincrement())
+  restaurantId String
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  orderId      String
+  type         String
+  createdAt    DateTime   @default(now())
+
+  @@index([restaurantId, id])
+  @@index([createdAt])
 }

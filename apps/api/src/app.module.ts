@@ -6,6 +6,7 @@ import { AuthModule } from './auth/auth.module.js';
 import { OrdersModule } from './orders/orders.module.js';
 import { GrowthModule } from './growth/growth.module.js';
 import { RestaurantsModule } from './restaurants/restaurants.module.js';
+import { IntegrationsModule } from './integrations/integrations.module.js';
 import { ImagesModule } from './images/images.module.js';
 import { HealthModule } from './health/health.module.js';
 import { PaymentsModule } from './payments/payments.module.js';
@@ -28,6 +29,7 @@ import { RealtimeModule } from './realtime/realtime.module.js';
     GrowthModule,
     AdminModule,
     AccountModule,
+    IntegrationsModule,
   ],
 })
 export class AppModule {}
