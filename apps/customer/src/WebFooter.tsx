@@ -1,6 +1,9 @@
-import { Platform, View } from 'react-native';
+import { Image, Platform, View } from 'react-native';
 import { Text } from './Text';
 import { COMPANY_INFO, LEGAL_PAGES } from '@uff/shared';
+
+/** iyzico'nun resmi logo paketi (footer bandı: iyzico ile Öde, Mastercard, Visa, Amex, Troy) */
+const IYZICO_BAND = require('../assets/payment/iyzico-logo-band.png');
 import { colors, ui } from './theme';
 
 /** react-native-web <Text href> ile gerçek <a> bağlantısı üretir (tipi RN'de yok) */
@@ -31,43 +34,27 @@ export function WebFooter() {
       </View>
       <PaymentBadges />
       <Text style={[ui.muted, { fontSize: 12 }]}>
-        © {new Date().getFullYear()} {COMPANY_INFO.brand} · {COMPANY_INFO.title} · {COMPANY_INFO.address}
+        © {new Date().getFullYear()} {COMPANY_INFO.brand} · {COMPANY_INFO.title} ({COMPANY_INFO.kind}) ·{' '}
+        {COMPANY_INFO.address} · {COMPANY_INFO.taxOffice} VKN {COMPANY_INFO.taxNumber} · {COMPANY_INFO.phone} ·{' '}
+        {COMPANY_INFO.email}
       </Text>
     </View>
   );
 }
 
-/** Ödeme yöntemleri ve kart logoları alanı */
+/** Ödeme yöntemleri ve kart logoları alanı (iyzico'nun resmi logo bandı) */
 export function PaymentBadges() {
-  const badge = (label: string, bg: string, fg = '#fff') => (
-    <Text
-      key={label}
-      style={{
-        backgroundColor: bg,
-        color: fg,
-        fontWeight: '800',
-        fontSize: 12,
-        paddingHorizontal: 8,
-        paddingVertical: 3,
-        borderRadius: 4,
-        overflow: 'hidden',
-      }}
-    >
-      {label}
-    </Text>
-  );
   return (
     <View style={{ gap: 6 }}>
       <Text style={[ui.muted, { fontSize: 12 }]}>
-        Güvenli ödeme: kapıda nakit, kapıda kart ve iyzico ile online kart
+        Güvenli ödeme: kapıda nakit, kapıda kart ve iyzico ile online kart · SSL ile korunur
       </Text>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-        {badge('iyzico ile Öde', '#1E64FF')}
-        {badge('VISA', '#1A1F71')}
-        {badge('Mastercard', '#EB001B')}
-        {badge('TROY', '#00A5A8')}
-        {badge('American Express', '#2E77BC')}
-      </View>
+      <Image
+        source={IYZICO_BAND}
+        accessibilityLabel="iyzico ile Öde, Mastercard, Visa, American Express, Troy"
+        style={{ width: 322, height: 24, maxWidth: '100%' }}
+        resizeMode="contain"
+      />
     </View>
   );
 }
@@ -85,7 +72,7 @@ export function CheckoutLegalNotice() {
   return (
     <Text style={[ui.muted, { fontSize: 12 }]}>
       Siparişi onaylayarak {a('mesafeli-satis-sozlesmesi', 'Mesafeli Satış Sözleşmesi')}’ni,{' '}
-      {a('iptal-ve-iade', 'İptal ve İade Koşulları')}’nı ve{' '}
+      {a('iptal-ve-iade', 'Teslimat ve İade Şartları')}’nı ve{' '}
       {a('gizlilik-ve-kvkk', 'KVKK Aydınlatma Metni')}’ni okuduğunu kabul edersin.
     </Text>
   );
