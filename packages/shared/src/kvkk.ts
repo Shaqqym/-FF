@@ -1,3 +1,5 @@
+import { companyLine, contactLine } from './company.js';
+
 /**
  * Müşteri uygulaması KVKK aydınlatma metni.
  *
@@ -21,14 +23,14 @@ export interface KvkkText {
 export const KVKK_TEXT: KvkkText = {
   version: KVKK_VERSION,
   title: 'Kişisel Verilerin Korunması Aydınlatma Metni',
-  draftNotice: 'Taslak metindir, hukuki kontrolden sonra güncellenecektir.',
+  draftNotice: null,
   sections: [
     {
       heading: '1. Veri sorumlusu',
       body:
         '6698 sayılı Kişisel Verilerin Korunması Kanunu ("KVKK") kapsamında kişisel verileriniz, ' +
         'veri sorumlusu sıfatıyla ÜFF (bundan sonra "ÜFF") tarafından aşağıda açıklanan şekilde işlenir. ' +
-        '[Şirket unvanı, MERSİS no, adres ve KEP adresi buraya yazılacak.]',
+        `Veri sorumlusu: ${companyLine()}.`,
     },
     {
       heading: '2. İşlenen kişisel veriler',
@@ -82,7 +84,8 @@ export const KVKK_TEXT: KvkkText = {
         'veya yanlış işlenmişse düzeltilmesini, şartları oluşmuşsa silinmesini isteme, bu işlemlerin ' +
         'aktarılan üçüncü kişilere bildirilmesini isteme, otomatik sistemlerle analiz sonucu aleyhinize ' +
         'bir sonuca itiraz etme ve kanuna aykırı işleme nedeniyle zararın giderilmesini talep etme ' +
-        'haklarına sahipsiniz. Başvurularınızı [e-posta / KEP adresi] üzerinden iletebilirsiniz.',
+        'haklarına sahipsiniz. Başvurularınızı ' +
+        `${contactLine()} üzerinden iletebilirsiniz.`,
     },
   ],
   consentLabel: 'KVKK Aydınlatma Metni\'ni okudum, kişisel verilerimin bu metinde açıklandığı şekilde işlenmesini onaylıyorum.',

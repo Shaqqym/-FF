@@ -4,7 +4,7 @@
 import { copyFileSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { COMPANY_INFO, LEGAL_ALIASES, LEGAL_PAGES } from '@uff/shared';
+import { COMPANY_INFO, LEGAL_ALIASES, LEGAL_PAGES, companyFields } from '@uff/shared';
 
 const appDir = join(dirname(fileURLToPath(import.meta.url)), '..');
 const dist = join(appDir, process.argv[2] ?? 'dist');
@@ -25,6 +25,8 @@ const linkify = (html) =>
   html.replace(/(^|\s)\/([a-z-]+)/g, (m, pre, slug) => (slugs.has(slug) ? `${pre}<a href="/${slug}">/${slug}</a>` : m));
 
 copyFileSync(join(appDir, 'assets/logo.png'), join(dist, 'logo.png'));
+// iyzico'nun resmi logo bandı (iyzico ile Öde, Mastercard, Visa, Amex, Troy)
+copyFileSync(join(appDir, 'assets/payment/iyzico-logo-band.png'), join(dist, 'iyzico-logo-band.png'));
 
 // 1) Uygulama sayfası (index.html): dil, başlık, açıklama
 let index = readFileSync(join(dist, 'index.html'), 'utf8');
@@ -41,9 +43,9 @@ writeFileSync(join(dist, 'index.html'), index);
 const footer = `
 <footer>
   <nav>${LEGAL_PAGES.map((p) => `<a href="/${p.slug}">${esc(p.linkLabel)}</a>`).join('')}</nav>
-  <p class="muted">Güvenli ödeme: kapıda nakit, kapıda kart ve iyzico ile online kart</p>
-  <div class="badges"><span style="background:#1E64FF">iyzico ile Öde</span><span style="background:#1A1F71">VISA</span><span style="background:#EB001B">Mastercard</span><span style="background:#00A5A8">TROY</span><span style="background:#2E77BC">American Express</span></div>
-  <p class="muted">© ${new Date().getFullYear()} ${esc(COMPANY_INFO.brand)} · ${esc(COMPANY_INFO.title)} · ${esc(COMPANY_INFO.address)}</p>
+  <p class="muted">Güvenli ödeme: kapıda nakit, kapıda kart ve iyzico ile online kart · SSL ile korunur</p>
+  <img class="band" src="/iyzico-logo-band.png" width="429" height="32" alt="iyzico ile Öde, Mastercard, Visa, American Express, Troy" />
+  <p class="muted">© ${new Date().getFullYear()} ${esc(COMPANY_INFO.brand)} · ${companyFields().filter(([k]) => k !== 'Marka' && k !== 'Web sitesi').map(([k, v]) => `${esc(k)}: ${esc(v)}`).join(' · ')}</p>
 </footer>`;
 
 const css = `
@@ -59,8 +61,7 @@ p{margin:0 0 8px;white-space:pre-line}.muted{color:#6b6b6b;font-size:13px}
 footer{margin-top:24px;padding-top:16px;border-top:1px solid #ececec}
 footer nav{display:flex;flex-wrap:wrap;gap:6px 16px;margin-bottom:12px}
 footer nav a{color:#7a1c2c;font-weight:600;text-decoration:none}
-.badges{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 12px}
-.badges span{color:#fff;font-weight:800;font-size:12px;padding:3px 8px;border-radius:4px}`;
+.band{display:block;max-width:100%;height:auto;margin:6px 0 12px}`;
 
 for (const page of LEGAL_PAGES) {
   const html = `<!DOCTYPE html>

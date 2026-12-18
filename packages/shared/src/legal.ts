@@ -1,26 +1,14 @@
 import { KVKK_TEXT } from './kvkk.js';
+import { COMPANY_INFO, companyFields, companyLine, contactLine } from './company.js';
+
+export { COMPANY_INFO, companyFields, companyLine, contactLine };
 
 /**
  * Web sitesindeki yasal sayfalar (ödeme kuruluşu başvurusu ve mevzuat için).
  *
- * TASLAK: Bu metinler hukuki danışmanlık değildir. Yayından önce bir avukata
- * kontrol ettirilmeli ve köşeli parantezli [ ... ] yerler gerçek şirket
- * bilgileriyle doldurulmalıdır. Şirket bilgileri tek yerde: COMPANY_INFO.
+ * Not: Bu metinler hukuki danışmanlık değildir; bir avukata kontrol ettirilmesi
+ * önerilir. Şirket bilgileri tek yerde: company.ts COMPANY_INFO.
  */
-export const COMPANY_INFO = {
-  /** Marka */
-  brand: 'ÜFF',
-  /** Ticari unvan (ör. "ÜFF Teknoloji Ltd. Şti." ya da şahıs şirketi sahibinin adı) */
-  title: '[Şirket unvanı]',
-  address: '[Açık adres], Isparta',
-  taxOffice: '[Vergi dairesi]',
-  taxNumber: '[Vergi no / TC kimlik no]',
-  mersis: '[MERSİS no]',
-  phone: '[Telefon]',
-  email: '[E-posta adresi]',
-  kep: '[KEP adresi]',
-} as const;
-
 export interface LegalPage {
   /** Adres: https://site/<slug> */
   slug: string;
@@ -32,12 +20,8 @@ export interface LegalPage {
   sections: { heading: string; body: string }[];
 }
 
-const DRAFT = 'Taslak metindir, hukuki kontrolden ve şirket bilgileri girildikten sonra güncellenecektir.';
-
 const c = COMPANY_INFO;
-const companyLine =
-  `${c.title} (“${c.brand}”), Adres: ${c.address}, Vergi Dairesi/No: ${c.taxOffice} / ${c.taxNumber}, ` +
-  `MERSİS: ${c.mersis}, Telefon: ${c.phone}, E-posta: ${c.email}`;
+const companyBlock = () => companyFields().map(([k, v]) => `${k}: ${v}`).join('\n');
 
 export const LEGAL_PAGES: LegalPage[] = [
   {
@@ -60,7 +44,7 @@ export const LEGAL_PAGES: LegalPage[] = [
           'adresinize teslim eder. Ödemeyi kapıda nakit ya da kartla, online ödeme açıldığında ise ' +
           'kartınızla güvenli ödeme altyapısı üzerinden yapabilirsiniz.',
       },
-      { heading: 'Şirket bilgileri', body: companyLine },
+      { heading: 'İşletme bilgileri', body: companyBlock() },
     ],
   },
   {
@@ -72,8 +56,7 @@ export const LEGAL_PAGES: LegalPage[] = [
       {
         heading: 'Bize ulaşın',
         body:
-          `Ticari unvan: ${c.title}\nAdres: ${c.address}\nTelefon: ${c.phone}\nE-posta: ${c.email}\n` +
-          `KEP: ${c.kep}\nVergi dairesi / no: ${c.taxOffice} / ${c.taxNumber}\nMERSİS no: ${c.mersis}`,
+          companyBlock(),
       },
       {
         heading: 'Sipariş ile ilgili sorunlar',
@@ -88,14 +71,14 @@ export const LEGAL_PAGES: LegalPage[] = [
     slug: 'mesafeli-satis-sozlesmesi',
     linkLabel: 'Mesafeli Satış Sözleşmesi',
     title: 'Mesafeli Satış Sözleşmesi',
-    draftNotice: DRAFT,
+    draftNotice: null,
     sections: [
       {
         heading: '1. Taraflar',
         body:
           'SATICI: Siparişin verildiği restoran. Restoranın unvanı, adresi ve iletişim bilgileri sipariş ' +
           'ekranında ve sipariş özetinde gösterilir.\n' +
-          `ARACI HİZMET SAĞLAYICI: ${companyLine}.\n` +
+          `ARACI HİZMET SAĞLAYICI: ${companyLine()}.\n` +
           'ALICI: Siparişi veren ve sipariş sırasında adı, telefonu ve teslimat adresini bildiren kişi.',
       },
       {
@@ -128,7 +111,7 @@ export const LEGAL_PAGES: LegalPage[] = [
           'Mesafeli Sözleşmeler Yönetmeliği’nin 15. maddesinin (c) ve (ç) bentleri uyarınca, çabuk bozulabilen ' +
           'veya son kullanma tarihi geçebilecek mallar ile ALICI’nın istekleri doğrultusunda hazırlanan ' +
           'mallarda cayma hakkı kullanılamaz. Hazır yemek siparişleri bu kapsamdadır. ALICI’nın iptal ' +
-          've iade hakları “İptal ve İade Koşulları” sayfasında açıklanmıştır.',
+          've iade hakları “Teslimat ve İade Şartları” sayfasında açıklanmıştır.',
       },
       {
         heading: '6. Ayıplı ürün',
@@ -154,10 +137,46 @@ export const LEGAL_PAGES: LegalPage[] = [
   },
   {
     slug: 'iptal-ve-iade',
-    linkLabel: 'İptal ve İade Koşulları',
-    title: 'İptal ve İade Koşulları',
-    draftNotice: DRAFT,
+    linkLabel: 'Teslimat ve İade Şartları',
+    title: 'Teslimat, İptal ve İade Şartları',
+    draftNotice: null,
     sections: [
+      {
+        heading: 'Teslimat bölgesi',
+        body:
+          'ÜFF üzerinden verilen siparişler Isparta’da, siparişin verildiği restoranın hizmet verdiği ' +
+          'mahallelere teslim edilir. Restoranın teslimat yaptığı mahalleler restoran sayfasında gösterilir; ' +
+          'adresiniz bu mahallelerin dışındaysa sipariş verilemez.',
+      },
+      {
+        heading: 'Teslimat süresi',
+        body:
+          'Yemekler sıcak tüketilmek üzere hazırlandığı için siparişler aynı gün, restoran sayfasında ve ' +
+          'sepet ekranında gösterilen tahmini süre içinde (genellikle 20-60 dakika) teslim edilir. ' +
+          'Hava, trafik veya yoğunluk nedeniyle gecikme olabilir. Siparişinizin hazırlanma ve yola çıkış ' +
+          'durumunu sipariş takip ekranından anlık izleyebilirsiniz.',
+      },
+      {
+        heading: 'Teslimatı kim yapar?',
+        body:
+          'Ürünler, siparişin verildiği restoranın kendi kuryesi tarafından, sipariş sırasında bildirdiğiniz ' +
+          'adrese elden teslim edilir. Kargo ile gönderim yapılmaz.',
+      },
+      {
+        heading: 'Teslimat ücreti ve en az sipariş tutarı',
+        body:
+          'Teslimat ücreti ve en az sipariş tutarı restorana göre değişir; siparişi onaylamadan önce ' +
+          'restoran sayfasında ve sepet özetinde KDV dahil olarak gösterilir. Gösterilen tutarın dışında ' +
+          'ek bir ücret alınmaz.',
+      },
+      {
+        heading: 'Teslim edilemeyen siparişler',
+        body:
+          'Kurye adreste size ulaşamazsa sipariş ekranındaki telefon numaranızdan aranırsınız. Size ' +
+          'ulaşılamaması veya adresin hatalı olması nedeniyle teslim edilemeyen siparişlerde, hazırlanan ' +
+          'yemekler çabuk bozulabilen ürünler olduğundan iade yapılamayabilir. Restorandan veya ÜFF’ten ' +
+          'kaynaklanan nedenlerle teslim edilemeyen siparişlerde ödediğiniz tutarın tamamı iade edilir.',
+      },
       {
         heading: 'Siparişi iptal etme',
         body:
@@ -182,7 +201,7 @@ export const LEGAL_PAGES: LegalPage[] = [
         heading: 'Eksik, hatalı veya bozuk ürün',
         body:
           'Siparişinizde eksik, yanlış ya da bozuk ürün varsa teslimattan sonra en geç 24 saat içinde ' +
-          `restorana veya bize (${c.phone}, ${c.email}) fotoğrafla birlikte bildirin. İnceleme sonucunda ` +
+          `restorana veya bize (${contactLine()}) fotoğrafla birlikte bildirin. İnceleme sonucunda ` +
           'haklı bulunan durumlarda eksik ürün yeniden gönderilir ya da ilgili tutar iade edilir.',
       },
       {
@@ -198,9 +217,9 @@ export const LEGAL_PAGES: LegalPage[] = [
   },
   {
     slug: 'gizlilik-ve-kvkk',
-    linkLabel: 'Gizlilik ve KVKK',
+    linkLabel: 'Gizlilik Sözleşmesi ve KVKK',
     title: KVKK_TEXT.title,
-    draftNotice: KVKK_TEXT.draftNotice,
+    draftNotice: null,
     sections: [
       ...KVKK_TEXT.sections,
       {
@@ -240,8 +259,8 @@ export const LEGAL_PAGES: LegalPage[] = [
       {
         heading: 'Bize ulaşın',
         body:
-          `E-posta: ${c.email}\nTelefon: ${c.phone}\n` +
-          'Talepleriniz en geç 3 iş günü içinde yanıtlanır.',
+          [c.email && `E-posta: ${c.email}`, c.phone && `Telefon: ${c.phone}`].filter(Boolean).join('\n') +
+          '\nTalepleriniz en geç 3 iş günü içinde yanıtlanır.',
       },
       {
         heading: 'Uygulama içinden destek',
@@ -256,7 +275,7 @@ export const LEGAL_PAGES: LegalPage[] = [
           'Siparişimi nasıl iptal ederim? Restoran siparişi onaylamadan önce Siparişlerim ekranından ' +
           'iptal edebilirsiniz.\n\n' +
           'Ödeme yöntemleri nelerdir? Kapıda nakit, kapıda kart ve (açık olduğunda) online kart.\n\n' +
-          'İade ne zaman yapılır? Ayrıntılar İptal ve İade Koşulları sayfasındadır: /iptal-ve-iade\n\n' +
+          'İade ne zaman yapılır? Ayrıntılar Teslimat ve İade Şartları sayfasındadır: /iptal-ve-iade\n\n' +
           'Şifremi unuttum: Giriş ekranındaki “Şifremi unuttum” bağlantısını kullanın.\n\n' +
           'Hesabımı nasıl silerim? Hesabım > Kullanıcı bilgileri > Hesabı sil. Ayrıntılar: /hesap-silme',
       },
@@ -303,6 +322,9 @@ export const LEGAL_ALIASES: Record<string, string> = {
   gizlilik: 'gizlilik-ve-kvkk',
   'gizlilik-politikasi': 'gizlilik-ve-kvkk',
   kvkk: 'gizlilik-ve-kvkk',
+  'gizlilik-sozlesmesi': 'gizlilik-ve-kvkk',
+  'teslimat-ve-iade': 'iptal-ve-iade',
+  teslimat: 'iptal-ve-iade',
 };
 
 export const legalPage = (slug: string) => LEGAL_PAGES.find((p) => p.slug === slug);
