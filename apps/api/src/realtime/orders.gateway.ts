@@ -5,9 +5,15 @@ import {
   WebSocketGateway,
   WebSocketServer,
 } from '@nestjs/websockets';
-import { SocketEvents, type OrderDto, type OrderStatus } from '@uff/shared';
+import {
+  IntegrationEventType,
+  SocketEvents,
+  type OrderDto,
+  type OrderStatus,
+} from '@uff/shared';
 import type { Server, Socket } from 'socket.io';
 import { AuthService } from '../auth/auth.service.js';
+import { IntegrationEventsService } from '../integrations/integration-events.service.js';
 
 /**
  * Canlı sipariş bildirimleri. Restoran paneli oturum token'ıyla kendi
@@ -18,7 +24,10 @@ export class OrdersGateway {
   @WebSocketServer()
   server!: Server;
 
-  constructor(private readonly auth: AuthService) {}
+  constructor(
+    private readonly auth: AuthService,
+    private readonly integrations: IntegrationEventsService,
+  ) {}
 
   /** Gövde: { token } (panel oturumu). Restoran token'dan bulunur. */
   @SubscribeMessage('join:restaurant')
@@ -43,6 +52,8 @@ export class OrdersGateway {
     this.server
       .to(`restaurant:${order.restaurant.id}`)
       .emit(SocketEvents.ORDER_CREATED, order);
+    // Restoranın bağladığı sipariş birleştirici / POS programlarına
+    this.integrations.record(IntegrationEventType.ORDER_CREATED, order.id);
   }
 
   emitStatusChanged(
@@ -53,5 +64,13 @@ export class OrdersGateway {
     this.server
       .to([`order:${orderId}`, `restaurant:${restaurantId}`])
       .emit(SocketEvents.ORDER_STATUS_CHANGED, { orderId, status });
+    // Ödeme alınınca "oluştu" ile birlikte PENDING de yayınlanır: programa bir kez gitsin
+    if (status !== 'PENDING')
+      this.integrations.record(IntegrationEventType.ORDER_STATUS_CHANGED, orderId);
+  }
+
+  /** Online ödemenin iade durumu değişti (yalnızca entegrasyonlara gider) */
+  emitRefundUpdated(orderId: string) {
+    this.integrations.record(IntegrationEventType.ORDER_REFUND_UPDATED, orderId);
   }
 }

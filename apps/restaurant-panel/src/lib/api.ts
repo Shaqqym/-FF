@@ -15,6 +15,9 @@ import type {
   SurprisePackageDto,
   SurprisePackageInput,
   EarningsAccessDto,
+  CreatedIntegrationKey,
+  IntegrationKeyDto,
+  IntegrationKeyInput,
   EarningsReport,
   MenuCategoryInput,
   MenuItemInput,
@@ -174,4 +177,15 @@ export const api = {
   assistantStatus: (restaurantId: string) => call<AssistantStatus>(`/restaurants/${restaurantId}/assistant`),
   assistant: (restaurantId: string, input: AssistantRequest) =>
     call<AssistantResponse>(`/restaurants/${restaurantId}/assistant`, json("POST", input)),
+
+  integrations: () => call<IntegrationKeyDto[]>("/restaurant/integrations"),
+  createIntegration: (input: IntegrationKeyInput) =>
+    call<CreatedIntegrationKey>("/restaurant/integrations", json("POST", input)),
+  updateIntegration: (id: string, input: Partial<IntegrationKeyInput>) =>
+    call<IntegrationKeyDto>(`/restaurant/integrations/${id}`, json("PATCH", input)),
+  deleteIntegration: (id: string) => call<{ ok: true }>(`/restaurant/integrations/${id}`, { method: "DELETE" }),
+  testIntegration: (id: string) =>
+    call<{ ok: boolean; status: number | null; error: string | null }>(`/restaurant/integrations/${id}/test`, {
+      method: "POST",
+    }),
 };

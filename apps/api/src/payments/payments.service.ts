@@ -375,6 +375,7 @@ export class PaymentsService implements OnModuleInit, OnModuleDestroy {
         where: { id: orderId },
         data: { paymentStatus: 'REFUND_FAILED', paymentError: 'Ödeme numarası yok' },
       });
+      this.gateway.emitRefundUpdated(orderId);
       return this.reload(orderId);
     }
     try {
@@ -400,6 +401,7 @@ export class PaymentsService implements OnModuleInit, OnModuleDestroy {
         data: { paymentStatus: 'REFUND_FAILED', paymentError: msg.slice(0, 300) },
       });
     }
+    this.gateway.emitRefundUpdated(orderId);
     return this.reload(orderId);
   }
 
@@ -409,13 +411,14 @@ export class PaymentsService implements OnModuleInit, OnModuleDestroy {
    * zamanlayıcı kartına iade eder.
    */
   async askRefundChoice(orderId: string): Promise<OrderDto> {
-    await this.prisma.order.updateMany({
+    const { count } = await this.prisma.order.updateMany({
       where: { id: orderId, paymentStatus: 'PAID', status: { in: ['CANCELLED', 'REJECTED'] } },
       data: {
         paymentStatus: 'REFUND_PENDING',
         refundChoiceUntil: new Date(Date.now() + REFUND_CHOICE_HOURS * 60 * 60_000),
       },
     });
+    if (count) this.gateway.emitRefundUpdated(orderId);
     return this.reload(orderId);
   }
 
@@ -461,6 +464,7 @@ export class PaymentsService implements OnModuleInit, OnModuleDestroy {
       throw new BadRequestException('Bu siparişin iadesi cüzdana aktarılamadı');
     }
     this.logger.log(`İade cüzdana aktarıldı: sipariş ${orderId}`);
+    this.gateway.emitRefundUpdated(orderId);
     return this.reload(orderId);
   }
 

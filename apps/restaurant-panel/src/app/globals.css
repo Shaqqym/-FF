@@ -1940,3 +1940,11 @@ button.link.danger {
     min-width: 0;
   }
 }
+
+/* Entegrasyonlar: onay kutusu yazının solunda */
+.settings-form label.check {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-top: 0;
+}

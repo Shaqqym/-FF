@@ -76,6 +76,7 @@ const NAV = [
   { href: "/kampanyalar", label: "Kampanyalar", icon: "🏷️" },
   { href: "/yorumlar", label: "Yorumlar", icon: "⭐" },
   { href: "/asistan", label: "Yapay zeka asistanı", icon: "✨" },
+  { href: "/entegrasyonlar", label: "Entegrasyonlar", icon: "🔌" },
   { href: "/ayarlar", label: "Ayarlar", icon: "⚙️" },
 ] as const;
 
