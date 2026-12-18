@@ -239,19 +239,6 @@ textarea:focus {
   min-width: 0;
 }
 
-@media (max-width: 900px) {
-  .shell {
-    grid-template-columns: 1fr;
-  }
-  .sidebar {
-    position: static;
-    height: auto;
-  }
-  .sidebar nav {
-    grid-auto-flow: column;
-    overflow-x: auto;
-  }
-}
 
 .page-head {
   margin-bottom: 18px;
@@ -1678,6 +1665,15 @@ button.danger {
   font-weight: 700;
 }
 
+/* "Sil" gibi bağlantı görünümlü butonlar: kırmızı zeminde kırmızı yazı olup kaybolmasın */
+button.link.danger {
+  background: none;
+  color: var(--danger);
+  padding: 0;
+  border-radius: 0;
+  font-weight: 600;
+}
+
 .block-box .secondary {
   background: #fff;
   border: 1px solid var(--border);
@@ -1853,4 +1849,94 @@ button.danger {
   border-radius: 10px;
   padding: 10px 12px;
   font: inherit;
+}
+
+/* --- Telefon ve tablet (900px ve altı): kenar çubuğu üstte kompakt bir bant olur ---
+   Logo + restoran bilgisi tek satırda, menü yatay kayar, Yoğun / Kapat butonları yan yana.
+   minmax(0, 1fr): uzun menü satırı sayfayı ekrandan taşırmasın. */
+@media (max-width: 900px) {
+  .shell {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .sidebar {
+    position: static;
+    height: auto;
+    min-width: 0;
+    padding: 12px 14px;
+    gap: 10px;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas:
+      "logo info"
+      "nav nav"
+      "busy open";
+    align-items: center;
+  }
+  .sidebar .logo {
+    grid-area: logo;
+    font-size: 1.2rem;
+    padding: 0;
+  }
+  .sidebar-restaurant {
+    grid-area: info;
+    justify-items: end;
+    text-align: right;
+    padding: 0;
+    min-width: 0;
+  }
+  .sidebar-restaurant strong {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 100%;
+  }
+  .sidebar .add-restaurant,
+  .sidebar .logout {
+    justify-self: end;
+    margin-top: 0;
+  }
+  .sidebar nav {
+    grid-area: nav;
+    display: flex;
+    gap: 4px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    margin: 0 -14px;
+    padding: 0 14px;
+  }
+  .sidebar nav::-webkit-scrollbar {
+    display: none;
+  }
+  .sidebar nav a {
+    flex: 0 0 auto;
+    white-space: nowrap;
+    padding: 8px 12px;
+  }
+  .busy-box {
+    grid-area: busy;
+    margin-top: 0;
+    align-self: start;
+  }
+  .sidebar > .toggle {
+    grid-area: open;
+    align-self: start;
+  }
+  .sidebar .toggle {
+    padding: 10px 12px;
+    font-size: 0.9rem;
+  }
+  .content {
+    padding: 16px 14px 40px;
+  }
+}
+
+/* Dar telefon ekranı: satır içi formlar (ör. kurye ekleme) alt alta dizilir */
+@media (max-width: 600px) {
+  .inline-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .inline-form input {
+    width: 100%;
+    min-width: 0;
+  }
 }

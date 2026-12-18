@@ -683,3 +683,29 @@ select.mini {
   font: inherit;
   font-size: 0.8rem;
 }
+
+/* Telefon: üst çubukta logo + Çıkış ilk satırda, menü alt satırda yatay kayar
+   (önceden menü sayfayı ekrandan taşırıyordu) */
+@media (max-width: 760px) {
+  .topbar {
+    flex-wrap: wrap;
+    padding: 10px 14px;
+    row-gap: 8px;
+  }
+  .topnav {
+    order: 3;
+    width: 100%;
+    margin: 0 -14px;
+    padding: 0 14px;
+    box-sizing: content-box;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .topnav::-webkit-scrollbar {
+    display: none;
+  }
+  .topnav a {
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+}

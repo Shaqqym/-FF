@@ -31,6 +31,7 @@ import {
 import { formatOrderTime } from '../format';
 import { colors, ui } from '../theme';
 import { useAsync } from '../useAsync';
+import { chunk, useLayout } from '../layout';
 
 export function RestaurantScreen({
   restaurant,
@@ -62,6 +63,9 @@ export function RestaurantScreen({
   const areas = info.deliveryAreas ?? [];
   const packages = data?.surprisePackages ?? [];
   const now = useTicker(packages.length > 0);
+  // Web'de geniş ekranda içerik ortada durur, menü 2 sütun olur
+  const { pad, wide, columns } = useLayout();
+  const menuColumns = Math.min(columns, 2);
 
   useEffect(() => {
     api
@@ -89,13 +93,13 @@ export function RestaurantScreen({
       ) : error && !data ? (
         <ErrorView message={error} onRetry={reload} />
       ) : (
-        <ScrollView contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: 120 }}>
+        <ScrollView contentContainerStyle={{ padding: 16, paddingHorizontal: pad, gap: 16, paddingBottom: 120 }}>
           {cover ? (
             <Image
               source={{ uri: cover }}
               style={{
                 width: '100%',
-                aspectRatio: 2,
+                aspectRatio: wide ? 3.6 : columns > 1 ? 2.8 : 2,
                 borderRadius: 14,
                 backgroundColor: colors.brandSoft,
               }}
@@ -210,15 +214,24 @@ export function RestaurantScreen({
           {data?.categories.filter((c) => c.items.length > 0).map((cat) => (
             <View key={cat.id} style={{ gap: 8 }}>
               <Text style={ui.h2}>{cat.name}</Text>
-              {cat.items.map((item) => (
-                <MenuRow
-                  key={item.id}
-                  item={item}
-                  quantity={cart.quantityOf(item.id)}
-                  canAdd={info.isOpen && item.available}
-                  onAdd={() => add(item)}
-                  onRemove={() => cart.remove(item.id)}
-                />
+              {chunk(cat.items, menuColumns).map((row, r) => (
+                <View key={r} style={{ flexDirection: 'row', gap: 12 }}>
+                  {row.map((item, i) =>
+                    item ? (
+                      <View key={item.id} style={{ flex: 1 }}>
+                        <MenuRow
+                          item={item}
+                          quantity={cart.quantityOf(item.id)}
+                          canAdd={info.isOpen && item.available}
+                          onAdd={() => add(item)}
+                          onRemove={() => cart.remove(item.id)}
+                        />
+                      </View>
+                    ) : (
+                      <View key={`bos-${i}`} style={{ flex: 1 }} />
+                    ),
+                  )}
+                </View>
               ))}
             </View>
           ))}
@@ -254,7 +267,13 @@ export function RestaurantScreen({
       )}
 
       {cartHere ? (
-        <View style={{ position: 'absolute', left: 16, right: 16, bottom: 24, gap: 6 }}>
+        <View
+          style={[
+            { position: 'absolute', left: 16, right: 16, bottom: 24, gap: 6 },
+            // Bilgisayarda sağ altta, makul genişlikte
+            wide && { left: undefined, right: pad, width: 420 },
+          ]}
+        >
           {belowMin ? (
             <Text
               style={[
@@ -329,7 +348,8 @@ function MenuRow({
     <View
       style={[
         ui.card,
-        { flexDirection: 'row', alignItems: 'center', gap: 12 },
+        // flexGrow: 2 sütunlu menüde yan yana kartlar aynı boyda olsun
+        { flexDirection: 'row', alignItems: 'center', gap: 12, flexGrow: 1 },
         !item.available && { opacity: 0.5 },
       ]}
     >

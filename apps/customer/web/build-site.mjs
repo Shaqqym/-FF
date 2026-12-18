@@ -50,7 +50,7 @@ const footer = `
 
 const css = `
 *{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#f7f7f7;color:#171717;line-height:1.6}
-.wrap{max-width:760px;margin:0 auto;padding:16px}
+.wrap{max-width:900px;margin:0 auto;padding:16px}
 header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0 16px}
 header img{height:48px}
 .cta{background:#7a1c2c;color:#fff;text-decoration:none;font-weight:700;padding:10px 16px;border-radius:12px}
