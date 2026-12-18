@@ -1,11 +1,14 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { ActivityIndicator, Pressable, Switch, View } from 'react-native';
+import { ActivityIndicator, Image, Pressable, Switch, View } from 'react-native';
 import { Text } from './Text';
+import { useLayout } from './layout';
 import { colors, shadow, ui } from './theme';
 
 export function Header({ title, onBack }: { title: string; onBack?: () => void }) {
+  // Geniş web ekranında başlık, sayfa içeriğiyle aynı hizada durur
+  const { pad } = useLayout();
   return (
-    <View style={ui.header}>
+    <View style={[ui.header, { paddingHorizontal: pad }]}>
       {onBack ? (
         <Pressable
           onPress={onBack}
@@ -347,6 +350,90 @@ export function TabBar({
             >
               {t.label}
             </Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+const LOGO = require('../assets/logo.png');
+
+/**
+ * Web sitesinde geniş ekranda (bilgisayar) alttaki sekme çubuğunun yerine
+ * üstte duran menü: solda logo, sağda sekmeler.
+ */
+export function TopNav({
+  tab,
+  onChange,
+  badge,
+  active = true,
+}: {
+  tab: Tab;
+  onChange: (t: Tab) => void;
+  badge?: number;
+  /** Sekmenin üstünde bir ekran (restoran, sepet...) açıkken hiçbir sekme seçili görünmez */
+  active?: boolean;
+}) {
+  const { pad } = useLayout();
+  return (
+    <View
+      accessibilityRole="header"
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 16,
+        backgroundColor: colors.header,
+        paddingHorizontal: pad,
+        paddingVertical: 10,
+      }}
+    >
+      <Pressable onPress={() => onChange('home')} accessibilityLabel="ÜFF ana sayfa" style={{ marginRight: 'auto' }}>
+        <Image source={LOGO} style={{ width: 66, height: 44, tintColor: '#ffffff' }} resizeMode="contain" />
+      </Pressable>
+      {TABS.map((t) => {
+        const selected = active && t.key === tab;
+        return (
+          <Pressable
+            key={t.key}
+            onPress={() => onChange(t.key)}
+            accessibilityRole="tab"
+            accessibilityState={{ selected }}
+            style={(state) => ({
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 7,
+              paddingHorizontal: 14,
+              paddingVertical: 9,
+              borderRadius: 999,
+              backgroundColor: selected
+                ? colors.gold
+                : (state as { hovered?: boolean }).hovered // react-native-web: fare üstündeyken
+                  ? 'rgba(255,255,255,0.12)'
+                  : 'transparent',
+            })}
+          >
+            <Text style={{ fontSize: 16 }}>{t.icon}</Text>
+            <Text style={{ fontWeight: '700', fontSize: 15, color: selected ? colors.onGold : colors.onBrand }}>
+              {t.label}
+            </Text>
+            {t.key === 'orders' && badge ? (
+              <View
+                style={{
+                  minWidth: 18,
+                  height: 18,
+                  borderRadius: 9,
+                  backgroundColor: selected ? colors.brand : colors.gold,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  paddingHorizontal: 4,
+                }}
+              >
+                <Text style={{ color: selected ? colors.onBrand : colors.onGold, fontSize: 11, fontWeight: '800' }}>
+                  {badge}
+                </Text>
+              </View>
+            ) : null}
           </Pressable>
         );
       })}

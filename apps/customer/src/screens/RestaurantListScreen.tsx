@@ -21,6 +21,7 @@ import { usePlatformSettings } from '../settings';
 import { colors, shadow, ui } from '../theme';
 import { useAsync } from '../useAsync';
 import { WebFooter } from '../WebFooter';
+import { chunk, useLayout } from '../layout';
 
 /** Türkçe büyük/küçük harf ve aksan farkını yok sayan arama anahtarı */
 const fold = (s: string) =>
@@ -66,6 +67,8 @@ export function RestaurantListScreen({
   const [cuisine, setCuisine] = useState<string | null>(null);
   const { area, setArea } = useArea();
   const [picking, setPicking] = useState(false);
+  // Web'de geniş ekranda: kenar boşluğu büyür (içerik ortada), kartlar 2-3 sütun olur
+  const { pad, columns, wide } = useLayout();
 
   const cuisines = useMemo(() => {
     const counts = new Map<string, number>();
@@ -85,6 +88,9 @@ export function RestaurantListScreen({
     );
   }, [byRating, query, cuisine]);
 
+  // Kartlar satır satır (telefonda 1, bilgisayarda 2-3 sütun); sıra numarası için konum saklanır
+  const rows = useMemo(() => chunk(filtered.map((item, index) => ({ item, index })), columns), [filtered, columns]);
+
   if (loading && !data) return <Loading />;
   if (error && !data) return <ErrorView message={error} onRetry={reload} />;
 
@@ -98,9 +104,9 @@ export function RestaurantListScreen({
   return (
     <FlatList
       style={ui.screen}
-      contentContainerStyle={{ padding: 16, gap: 12 }}
-      data={filtered}
-      keyExtractor={(r) => r.id}
+      contentContainerStyle={{ padding: 16, paddingHorizontal: pad, gap: wide ? 16 : 12 }}
+      data={rows}
+      keyExtractor={(row) => row.map((c) => c?.item.id ?? '-').join()}
       keyboardShouldPersistTaps="handled"
       refreshControl={
         <RefreshControl
@@ -117,9 +123,9 @@ export function RestaurantListScreen({
           <View
             style={{
               backgroundColor: colors.header,
-              marginHorizontal: -16,
+              marginHorizontal: -pad,
               marginTop: -16,
-              paddingHorizontal: 16,
+              paddingHorizontal: pad,
               paddingTop: 12,
               paddingBottom: 18,
               borderBottomLeftRadius: 28,
@@ -237,7 +243,7 @@ export function RestaurantListScreen({
 
           {/* Bütün restoranlar 2 saniyede bir değişen vitrin */}
           {!query && !cuisine && byRating.length ? (
-            <RestaurantCarousel restaurants={byRating} onOpen={onOpen} />
+            <RestaurantCarousel restaurants={byRating} onOpen={onOpen} aspect={wide ? 3.2 : columns > 1 ? 2.6 : 1.9} />
           ) : null}
 
           {settings.freeDelivery || livePackages.length || campaigns.length ? (
@@ -296,14 +302,24 @@ export function RestaurantListScreen({
             : `${LAUNCH_CITY.name}'da henüz restoran yok.`}
         </Text>
       }
-      renderItem={({ item, index }) => (
-        <RestaurantCard
-          item={item}
-          rank={!query && !cuisine && item.rating?.count ? index + 1 : null}
-          dim={!item.isOpen || !servesHere(item)}
-          servesHere={servesHere(item)}
-          onPress={() => onOpen(item)}
-        />
+      renderItem={({ item: row }) => (
+        <View style={{ flexDirection: 'row', gap: 16 }}>
+          {row.map((cell, i) =>
+            cell ? (
+              <View key={cell.item.id} style={{ flex: 1 }}>
+                <RestaurantCard
+                  item={cell.item}
+                  rank={!query && !cuisine && cell.item.rating?.count ? cell.index + 1 : null}
+                  dim={!cell.item.isOpen || !servesHere(cell.item)}
+                  servesHere={servesHere(cell.item)}
+                  onPress={() => onOpen(cell.item)}
+                />
+              </View>
+            ) : (
+              <View key={`bos-${i}`} style={{ flex: 1 }} />
+            ),
+          )}
+        </View>
       )}
     />
   );
@@ -357,9 +373,12 @@ const SHADE_STEPS = [80, 70, 60, 52, 45, 38, 31, 24];
 function RestaurantCarousel({
   restaurants,
   onOpen,
+  aspect,
 }: {
   restaurants: RestaurantSummary[];
   onOpen: (r: RestaurantSummary) => void;
+  /** Genişlik / yükseklik (bilgisayarda daha basık) */
+  aspect: number;
 }) {
   const ref = useRef<{ scrollTo: (o: { x: number; animated?: boolean }) => void } | null>(null);
   const [width, setWidth] = useState(0);
@@ -404,11 +423,11 @@ function RestaurantCarousel({
             scrollEventThrottle={100}
           >
             {restaurants.map((r) => (
-              <CarouselSlide key={r.id} r={r} width={width} onPress={() => onOpen(r)} />
+              <CarouselSlide key={r.id} r={r} width={width} aspect={aspect} onPress={() => onOpen(r)} />
             ))}
           </ScrollView>
         ) : (
-          <View style={{ aspectRatio: 1.9 }} />
+          <View style={{ aspectRatio: aspect }} />
         )}
       </View>
       {count > 1 ? (
@@ -436,11 +455,21 @@ function RestaurantCarousel({
   );
 }
 
-function CarouselSlide({ r, width, onPress }: { r: RestaurantSummary; width: number; onPress: () => void }) {
+function CarouselSlide({
+  r,
+  width,
+  aspect,
+  onPress,
+}: {
+  r: RestaurantSummary;
+  width: number;
+  aspect: number;
+  onPress: () => void;
+}) {
   const cover = photoUrl(r.imageUrl);
   const times = effectiveTimes(r);
   return (
-    <Pressable onPress={onPress} style={{ width, aspectRatio: 1.9 }}>
+    <Pressable onPress={onPress} style={{ width, aspectRatio: aspect }}>
       {cover ? (
         <Image source={{ uri: cover }} style={{ position: 'absolute', width: '100%', height: '100%' }} resizeMode="cover" />
       ) : (
@@ -523,7 +552,8 @@ function RestaurantCard({
       style={({ pressed }) => [
         ui.card,
         shadow(1),
-        { padding: 0, overflow: 'hidden', borderColor: colors.card },
+        // flexGrow: yan yana kartlar aynı boyda olsun
+        { padding: 0, overflow: 'hidden', borderColor: colors.card, flexGrow: 1 },
         dim && { opacity: 0.6 },
         pressed && { transform: [{ scale: 0.99 }] },
       ]}

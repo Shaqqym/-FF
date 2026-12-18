@@ -2,17 +2,13 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { BackHandler, Platform, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import {
-  ACTIVE_ORDER_STATUSES,
-  KVKK_VERSION,
-  type OrderDto,
-  type RestaurantSummary,
-} from '@uff/shared';
+import { ACTIVE_ORDER_STATUSES, KVKK_VERSION, type OrderDto, type RestaurantSummary } from '@uff/shared';
 import { api } from './src/api';
 import { AreaProvider } from './src/area';
 import { KvkkGate } from './src/screens/Kvkk';
 import { useCart } from './src/cart';
-import { Loading, TabBar, type Tab } from './src/components';
+import { Loading, TabBar, TopNav, type Tab } from './src/components';
+import { Column, useLayout } from './src/layout';
 import { AccountScreen } from './src/screens/AccountScreen';
 import { DealsScreen } from './src/screens/DealsScreen';
 import { WalletScreen } from './src/screens/WalletScreen';
@@ -57,33 +53,21 @@ function Root() {
       <AreaProvider>
         {/* Üst boşluğu (durum çubuğu) Main çizer: ana sayfada bordo olur */}
         <SafeAreaView edges={['left', 'right', 'bottom']} style={{ flex: 1, backgroundColor: colors.bg }}>
-          {/* Web'de geniş ekranda uygulama ortada, telefon genişliğinde durur */}
-          <View style={Platform.OS === 'web' ? webFrame() : { flex: 1 }}>
-            <Main />
-          </View>
+          {/* Web'de ekranın tamamını kullanır; düzeni her ekran kendi genişliğine göre kurar (src/layout) */}
+          <Main />
         </SafeAreaView>
       </AreaProvider>
     </SessionProvider>
   );
 }
 
-const webFrame = () =>
-  ({
-    flex: 1,
-    width: '100%',
-    maxWidth: 640,
-    alignSelf: 'center',
-    backgroundColor: colors.bg,
-    borderLeftWidth: 1,
-    borderRightWidth: 1,
-    borderColor: colors.border,
-  }) as const;
-
 function Main() {
   const cart = useCart();
   const session = useSession();
   const prefs = usePrefs();
   const insets = useSafeAreaInsets();
+  // Bilgisayarda (geniş web ekranı) sekmeler üstte menü çubuğunda durur
+  const { wide } = useLayout();
   const [tab, setTab] = useState<Tab>('home');
   // Basit ekran yığını; uygulama büyüdükçe expo-router'a geçilebilir.
   const [stack, setStack] = useState<Route[]>([]);
@@ -182,54 +166,72 @@ function Main() {
   const frame = (content: React.ReactNode, brandTop = false) => (
     <View style={{ flex: 1 }}>
       <View style={{ height: insets.top, backgroundColor: brandTop ? colors.header : colors.card }} />
+      {wide ? (
+        <TopNav
+          tab={tab}
+          active={!route}
+          badge={activeOrders.length}
+          onChange={(t) => {
+            setStack([]);
+            setTab(t);
+          }}
+        />
+      ) : null}
       {content}
       <StatusBar style={brandTop || prefs.mode === 'dark' ? 'light' : 'dark'} />
     </View>
   );
 
+  const activeOrders = (orders ?? []).filter((o) => ACTIVE_ORDER_STATUSES.includes(o.status));
+
   if (!session.ready) return frame(<Loading />);
   // Güncel KVKK metnini onaylamamış girişli müşteri önce onaylar
   if (session.customer && session.customer.kvkkVersion !== KVKK_VERSION) return frame(<KvkkGate />);
 
-  const activeOrders = (orders ?? []).filter((o) => ACTIVE_ORDER_STATUSES.includes(o.status));
-
   if (route) {
-    return frame(route.name === 'restaurant' ? (
-      <RestaurantScreen
-        restaurant={route.restaurant}
-        cart={cart}
-        onBack={back}
-        onCheckout={() => push({ name: 'checkout' })}
-      />
-    ) : route.name === 'checkout' ? (
-      <CartScreen cart={cart} onBack={back} onContinue={(draft) => push({ name: 'payment', draft })} />
-    ) : route.name === 'payment' ? (
-      <PaymentScreen
-        cart={cart}
-        draft={route.draft}
-        onBack={back}
-        onPlaced={(order) => {
-          cart.clear();
-          void saveLastOrderId(order.id);
-          setOrders((list) => [order, ...(list ?? []).filter((o) => o.id !== order.id)]);
-          // Sipariş verildikten sonra geri tuşu Siparişlerim'e dönsün
-          setTab('orders');
-          setStack([{ name: 'order', orderId: order.id }]);
-        }}
-      />
-    ) : route.name === 'help' ? (
-      <HelpCenterScreen onBack={back} orders={orders ?? []} orderId={route.orderId} />
-    ) : route.name === 'account' ? (
-      <AccountSectionScreen section={route.section} onBack={back} />
-    ) : (
-      <OrderTrackingScreen
-        orderId={route.orderId}
-        onBack={back}
-        onReorder={reorder}
-        onChanged={reloadOrders}
-        onHelp={(orderId) => push({ name: 'help', orderId })}
-      />
-    ));
+    return frame(
+      route.name === 'restaurant' ? (
+        <RestaurantScreen
+          restaurant={route.restaurant}
+          cart={cart}
+          onBack={back}
+          onCheckout={() => push({ name: 'checkout' })}
+        />
+      ) : (
+        // Sepet, ödeme, hesap ve sipariş ekranları bilgisayarda okunur genişlikte, ortada
+        <Column>
+          {route.name === 'checkout' ? (
+            <CartScreen cart={cart} onBack={back} onContinue={(draft) => push({ name: 'payment', draft })} />
+          ) : route.name === 'payment' ? (
+            <PaymentScreen
+              cart={cart}
+              draft={route.draft}
+              onBack={back}
+              onPlaced={(order) => {
+                cart.clear();
+                void saveLastOrderId(order.id);
+                setOrders((list) => [order, ...(list ?? []).filter((o) => o.id !== order.id)]);
+                // Sipariş verildikten sonra geri tuşu Siparişlerim'e dönsün
+                setTab('orders');
+                setStack([{ name: 'order', orderId: order.id }]);
+              }}
+            />
+          ) : route.name === 'help' ? (
+            <HelpCenterScreen onBack={back} orders={orders ?? []} orderId={route.orderId} />
+          ) : route.name === 'account' ? (
+            <AccountSectionScreen section={route.section} onBack={back} />
+          ) : (
+            <OrderTrackingScreen
+              orderId={route.orderId}
+              onBack={back}
+              onReorder={reorder}
+              onChanged={reloadOrders}
+              onHelp={(orderId) => push({ name: 'help', orderId })}
+            />
+          )}
+        </Column>
+      ),
+    );
   }
 
   return frame(
@@ -248,29 +250,33 @@ function Main() {
             }
             onOpenDeals={() => setTab('deals')}
           />
-        ) : tab === 'deals' ? (
-          <DealsScreen
-            cart={cart}
-            onOpenRestaurant={(restaurant) => push({ name: 'restaurant', restaurant })}
-          />
-        ) : tab === 'wallet' ? (
-          <WalletScreen onOpenOrders={() => setTab('orders')} />
-        ) : tab === 'orders' ? (
-          <OrdersScreen
-            orders={orders}
-            loading={ordersLoading}
-            error={ordersError}
-            reload={reloadOrders}
-            onOpen={(orderId) => push({ name: 'order', orderId })}
-          />
         ) : (
-          <AccountScreen
-            onHelp={() => push({ name: 'help' })}
-            onOpen={(section) => push({ name: 'account', section })}
-          />
+          <Column>
+            {tab === 'deals' ? (
+              <DealsScreen
+                cart={cart}
+                onOpenRestaurant={(restaurant) => push({ name: 'restaurant', restaurant })}
+              />
+            ) : tab === 'wallet' ? (
+              <WalletScreen onOpenOrders={() => setTab('orders')} />
+            ) : tab === 'orders' ? (
+              <OrdersScreen
+                orders={orders}
+                loading={ordersLoading}
+                error={ordersError}
+                reload={reloadOrders}
+                onOpen={(orderId) => push({ name: 'order', orderId })}
+              />
+            ) : (
+              <AccountScreen
+                onHelp={() => push({ name: 'help' })}
+                onOpen={(section) => push({ name: 'account', section })}
+              />
+            )}
+          </Column>
         )}
       </View>
-      <TabBar tab={tab} onChange={setTab} badge={activeOrders.length} />
+      {wide ? null : <TabBar tab={tab} onChange={setTab} badge={activeOrders.length} />}
     </View>,
     tab === 'home' || (tab === 'account' && !!session.customer),
   );
