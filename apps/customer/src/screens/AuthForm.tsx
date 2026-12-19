@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import { Text, TextInput } from '../Text';
-import { KVKK_VERSION, PASSWORD_MIN_LENGTH, normalizeTrPhone } from '@uff/shared';
+import { KVKK_VERSION, PASSWORD_MIN_LENGTH, normalizeReferralCode, normalizeTrPhone } from '@uff/shared';
 import { api } from '../api';
 import { Button, LinkButton } from '../components';
 import { useSession } from '../session';
@@ -19,6 +19,7 @@ export function AuthForm({ intro, onDone }: { intro?: string; onDone?: () => voi
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [referralCode, setReferralCode] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [kvkk, setKvkk] = useState(false);
@@ -49,6 +50,7 @@ export function AuthForm({ intro, onDone }: { intro?: string; onDone?: () => voi
               password,
               acceptKvkk: true,
               kvkkVersion: KVKK_VERSION,
+              ...(normalizeReferralCode(referralCode) ? { referralCode: normalizeReferralCode(referralCode) } : {}),
             });
       await session.signIn(res);
       onDone?.();
@@ -113,6 +115,16 @@ export function AuthForm({ intro, onDone }: { intro?: string; onDone?: () => voi
         autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
         onSubmitEditing={() => void submit()}
       />
+      {mode === 'signup' ? (
+        <TextInput
+          style={ui.input}
+          placeholder="Davet kodu (varsa)"
+          value={referralCode}
+          onChangeText={(t) => setReferralCode(t.toLocaleUpperCase('en-US').slice(0, 10))}
+          autoCapitalize="characters"
+          autoCorrect={false}
+        />
+      ) : null}
       {mode === 'signup' ? (
         <CheckRow checked={kvkk} onToggle={() => setKvkk((v) => !v)}>
           <Text>

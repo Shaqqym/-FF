@@ -185,13 +185,19 @@ export function maskName(name: string | null | undefined): string {
   return rest.length ? `${first} ${rest[rest.length - 1]!.charAt(0).toLocaleUpperCase('tr-TR')}.` : first!;
 }
 
-export type PointReason = 'GAME_WIN' | 'ORDER_PAYMENT' | 'ORDER_REFUND' | 'REFUND_TO_WALLET';
+export type PointReason =
+  | 'GAME_WIN'
+  | 'ORDER_PAYMENT'
+  | 'ORDER_REFUND'
+  | 'REFUND_TO_WALLET'
+  | 'REFERRAL_REWARD';
 
 export const POINT_REASON_LABELS_TR: Record<PointReason, string> = {
   GAME_WIN: 'Oyun ödülü',
   ORDER_PAYMENT: 'Siparişte kullanıldı',
   ORDER_REFUND: 'Sipariş iptali, iade',
   REFUND_TO_WALLET: 'Sipariş iadesi (karttan cüzdana)',
+  REFERRAL_REWARD: 'Arkadaş daveti ödülü',
 };
 
 /** Karttan cüzdana iade: ödenen tutar kadar ÜFFpara (küsurat müşteri lehine yukarı yuvarlanır) */

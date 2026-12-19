@@ -3,7 +3,13 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { ORDER_STATUS_LABELS_TR, paymentLabelTR, type AdminCustomerDetail } from "@uff/shared";
+import {
+  ORDER_STATUS_LABELS_TR,
+  REFERRAL_REWARD_POINTS,
+  paymentLabelTR,
+  type AdminCustomerDetail,
+  type AdminCustomerReferral,
+} from "@uff/shared";
 import { api } from "@/lib/api";
 import { ago, formatDateTime, tl } from "@/lib/format";
 
@@ -133,6 +139,8 @@ export function CustomerDetail() {
             </section>
           </div>
 
+          {data.referral ? <ReferralCard r={data.referral} /> : null}
+
           <section className="card">
             <h2>Siparişler{data.orders.length >= 100 ? " (son 100)" : ""}</h2>
             <div className="table-wrap">
@@ -195,5 +203,52 @@ export function CustomerDetail() {
         </>
       ) : null}
     </>
+  );
+}
+
+/** Arkadaş daveti: kodu, kimin davetiyle geldiği, davet ettikleri */
+function ReferralCard({ r }: { r: AdminCustomerReferral }) {
+  return (
+    <section className="card">
+      <h2>Arkadaş daveti</h2>
+      <dl className="facts">
+        <dt>Davet kodu</dt>
+        <dd>{r.code ? <strong>{r.code}</strong> : <span className="muted">Henüz üretilmedi (Hesabım’da açınca oluşur)</span>}</dd>
+        <dt>Davet eden</dt>
+        <dd>
+          {r.referredBy ? (
+            <>
+              <Link href={`/musteri?id=${encodeURIComponent(r.referredBy.id)}`}>
+                {r.referredBy.name || "İsimsiz"}
+              </Link>{" "}
+              <span className="muted small">{r.referredBy.phone}</span>
+              {" · "}
+              {r.rewardedAt
+                ? `ödül verildi (${formatDateTime(r.rewardedAt)})`
+                : "ödül bekliyor (ilk 500 TL+ teslim edilmiş sipariş)"}
+            </>
+          ) : (
+            "–"
+          )}
+        </dd>
+        <dt>Davet ettikleri</dt>
+        <dd>
+          {r.invited.length} kişi · {r.invited.filter((i) => i.rewardedAt).length * REFERRAL_REWARD_POINTS} ÜFFpara kazandı
+        </dd>
+      </dl>
+      {r.invited.length ? (
+        <ul className="addresses">
+          {r.invited.map((i) => (
+            <li key={i.id}>
+              <Link href={`/musteri?id=${encodeURIComponent(i.id)}`}>{i.name || "İsimsiz"}</Link>{" "}
+              <span className="muted small">
+                {i.phone} · üyelik {formatDateTime(i.joinedAt)} ·{" "}
+                {i.rewardedAt ? `ödül verildi ${formatDateTime(i.rewardedAt)}` : "ödül bekliyor"}
+              </span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </section>
   );
 }

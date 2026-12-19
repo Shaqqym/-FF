@@ -54,7 +54,8 @@ export interface PushTokenRequest {
 export type PushData =
   | { type: 'order'; orderId: string }
   | { type: 'package'; restaurantId: string }
-  | { type: 'support'; ticketId: string };
+  | { type: 'support'; ticketId: string }
+  | { type: 'wallet' };
 
 // ---------- Şifre sıfırlama ----------
 

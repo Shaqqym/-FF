@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
+import { POINTS_NAME, REFERRAL_REWARD_POINTS } from '@uff/shared';
 import { Text } from '../Text';
 import { MenuGroup, MenuRow, SectionLabel } from '../components';
 import { usePrefs } from '../prefs';
@@ -131,6 +132,19 @@ export function AccountScreen({
             </Text>
           </View>
         </View>
+
+        <Pressable
+          onPress={() => onOpen('referral')}
+          style={[ui.card, shadow(1), { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.brandSoft, borderColor: colors.brand }]}
+        >
+          <Text style={{ fontSize: 26 }}>🎁</Text>
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontWeight: '800', color: colors.brand }}>
+              Arkadaşını davet et, {REFERRAL_REWARD_POINTS} {POINTS_NAME} kazan ›
+            </Text>
+            <Text style={[ui.muted, { fontSize: 13 }]}>Davet kodunu paylaş, arkadaşın ilk siparişini verince kazan.</Text>
+          </View>
+        </Pressable>
 
         {!customer.email ? (
           <Pressable

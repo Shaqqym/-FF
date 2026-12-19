@@ -12,6 +12,7 @@ import { PaymentsModule } from './payments/payments.module.js';
 import { PlatformModule } from './platform/platform.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { RealtimeModule } from './realtime/realtime.module.js';
+import { ReferralModule } from './referral/referral.module.js';
 
 @Module({
   imports: [
@@ -19,6 +20,7 @@ import { RealtimeModule } from './realtime/realtime.module.js';
     PrismaModule,
     AuthModule,
     PlatformModule,
+    ReferralModule,
     HealthModule,
     RealtimeModule,
     PaymentsModule,
