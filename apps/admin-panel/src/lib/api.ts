@@ -6,6 +6,10 @@ import type {
   AdminOverview,
   AdminPasswordResetDto,
   AdminRestaurantDetail,
+  MenuImportCommitRequest,
+  MenuImportCommitResponse,
+  MenuImportDraft,
+  MenuImportRecord,
   PlatformSettingsDto,
   PlatformSettingsInput,
   ReportPeriod,
@@ -106,4 +110,29 @@ export const api = {
   closeTicket: (id: string) =>
     call<SupportTicketDto>(`/admin/support/${encodeURIComponent(id)}/close`, { method: "POST" }),
   passwordResets: () => call<AdminPasswordResetDto[]>("/admin/password-resets"),
+  menuImportStatus: (id: string) =>
+    call<{ aiEnabled: boolean; history: MenuImportRecord[] }>(
+      `/admin/restaurants/${encodeURIComponent(id)}/menu-import`,
+    ),
+  menuImportUrl: (id: string, url: string) =>
+    call<MenuImportDraft>(`/admin/restaurants/${encodeURIComponent(id)}/menu-import/url`, {
+      method: "POST",
+      body: JSON.stringify({ url }),
+    }),
+  menuImportHtml: (id: string, html: string) =>
+    call<MenuImportDraft>(`/admin/restaurants/${encodeURIComponent(id)}/menu-import/html`, {
+      method: "POST",
+      body: html,
+      headers: { "Content-Type": "text/html; charset=utf-8" },
+    }),
+  menuImportText: (id: string, text: string, sourceUrl: string | null) =>
+    call<MenuImportDraft>(`/admin/restaurants/${encodeURIComponent(id)}/menu-import/text`, {
+      method: "POST",
+      body: JSON.stringify({ text, sourceUrl }),
+    }),
+  menuImportCommit: (id: string, input: MenuImportCommitRequest) =>
+    call<MenuImportCommitResponse>(`/admin/restaurants/${encodeURIComponent(id)}/menu-import/commit`, {
+      method: "POST",
+      body: JSON.stringify(input),
+    }),
 };

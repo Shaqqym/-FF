@@ -66,7 +66,14 @@ export function RestaurantDetail() {
               {r.city} · {r.address}
             </p>
           </div>
-          <OpenBadge r={r} />
+          <div className="head-actions">
+            {r.status !== "deleted" ? (
+              <Link href={`/menu-ice-aktar?id=${encodeURIComponent(r.id)}`} className="button-link">
+                Menü içe aktar
+              </Link>
+            ) : null}
+            <OpenBadge r={r} />
+          </div>
         </div>
       ) : null}
 

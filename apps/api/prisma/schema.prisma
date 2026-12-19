@@ -244,6 +244,7 @@ model Restaurant {
   reviews          Review[]
   campaigns        Campaign[]
   surprisePackages SurprisePackage[]
+  menuImports      MenuImport[]
 
   @@index([cityId])
   @@index([ownerId])
@@ -624,4 +625,38 @@ model SupportTicket {
 
   @@index([status, createdAt])
   @@index([userId, createdAt])
+}
+
+/**
+ * Yönetim panelinden yapılan menü içe aktarımları ve restoranın izni.
+ * Restoranın Yemeksepeti / Uber Eats sayfasındaki kendi menüsü, restoranın
+ * izniyle ve tek seferlik kurulum için aktarılır; kim, ne zaman, nasıl izin
+ * verdi burada saklanır.
+ */
+model MenuImport {
+  id            String     @id @default(cuid())
+  restaurantId  String
+  restaurant    Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  // url | html | text
+  source        String
+  // yemeksepeti | ubereats | trendyol | other
+  platform      String
+  sourceUrl     String?
+  // append | replace
+  mode          String
+  consentBy     String
+  // sozlesme | yazili | eposta | whatsapp | sozlu
+  consentMethod String
+  consentAt     DateTime
+  consentNote   String?
+  categoryCount Int        @default(0)
+  itemCount     Int        @default(0)
+  skippedCount  Int        @default(0)
+  // none | pending | done | failed
+  imageStatus   String     @default("none")
+  imageCount    Int        @default(0)
+  imageFailed   Int        @default(0)
+  createdAt     DateTime   @default(now())
+
+  @@index([restaurantId])
 }
