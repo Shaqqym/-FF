@@ -10,6 +10,8 @@ export function Shell({ children }: { children: ReactNode }) {
   const path = usePathname();
   const section = path.startsWith("/musteri")
     ? "customers"
+    : path.startsWith("/davetler")
+      ? "referrals"
     : path.startsWith("/destek")
       ? "support"
       : path.startsWith("/ayarlar")
@@ -30,6 +32,9 @@ export function Shell({ children }: { children: ReactNode }) {
           </Link>
           <Link href="/musteriler" className={cls("customers")}>
             Müşteriler
+          </Link>
+          <Link href="/davetler" className={cls("referrals")}>
+            Davetler
           </Link>
           <Link href="/destek" className={cls("support")}>
             Destek

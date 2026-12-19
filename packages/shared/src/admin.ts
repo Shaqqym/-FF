@@ -1,6 +1,7 @@
 import type { EarningsReport, OrderDto } from './api.js';
 import type { Kurus } from './money.js';
 import type { OrderStatus } from './orders.js';
+import type { AdminCustomerReferral } from './referral.js';
 import type { OpeningHours } from './service.js';
 import type { ReportPeriod } from './time.js';
 
@@ -214,6 +215,8 @@ export interface AdminCustomerDetail {
   blocks: { restaurantName: string; reason: string | null; createdAt: string }[];
   /** En çok sipariş verdiği restoranlar */
   favoriteRestaurants: { restaurantId: string; name: string; orderCount: number }[];
+  /** Arkadaş daveti (eski sunucularda gelmeyebilir) */
+  referral?: AdminCustomerReferral;
 }
 
 export interface AdminRecentOrder {

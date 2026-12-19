@@ -120,6 +120,8 @@ export interface CustomerSignupRequest {
   /** KVKK aydınlatma metni onayı (yeni sürümlerde zorunlu) */
   acceptKvkk?: boolean;
   kvkkVersion?: string;
+  /** Davet eden arkadaşın referans kodu (isteğe bağlı) */
+  referralCode?: string;
 }
 
 export interface CustomerLoginRequest {

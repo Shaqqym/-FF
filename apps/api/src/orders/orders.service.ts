@@ -35,6 +35,7 @@ import { PaymentsService } from '../payments/payments.service.js';
 import { PushService } from '../platform/push.service.js';
 import { SettingsService } from '../platform/settings.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { ReferralService } from '../referral/referral.service.js';
 import { OrdersGateway } from '../realtime/orders.gateway.js';
 import { buildEarningsReport } from './earnings.js';
 import { commissionPercent } from '../auth/restaurant-terms.js';
@@ -54,6 +55,7 @@ export class OrdersService {
     private readonly payments: PaymentsService,
     private readonly settings: SettingsService,
     private readonly push: PushService,
+    private readonly referral: ReferralService,
   ) {}
 
   /**
@@ -591,6 +593,8 @@ export class OrdersService {
       dto.paymentStatus === 'PAID'
     )
       dto = await this.payments.askRefundChoice(id);
+    // Davetle gelen müşterinin ilk uygun siparişi: davet edene ödül (bir kez)
+    if (status === 'DELIVERED') await this.referral.rewardIfEligible(id);
     this.notifyStatus(dto, current.customerId);
     return dto;
   }

@@ -37,6 +37,7 @@ import type {
   RestaurantDetail,
   StartPaymentResponse,
   RestaurantSummary,
+  ReferralSummaryDto,
 } from '@uff/shared';
 
 /**
@@ -139,6 +140,7 @@ export const api = {
   reviews: (restaurantId: string) => call<ReviewsPage>(`/restaurants/${restaurantId}/reviews`),
 
   wallet: () => call<WalletDto>('/me/wallet'),
+  referral: () => call<ReferralSummaryDto>('/me/referral'),
   game: (orderId: string) => call<GameStateDto>(`/me/orders/${orderId}/game`),
   /** random: sunucu oyunu rastgele seçer (eski sürümler yalnızca kelime bulmacası bilir) */
   startGame: (orderId: string) =>

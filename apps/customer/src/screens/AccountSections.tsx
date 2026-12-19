@@ -32,8 +32,18 @@ import { Text, TextInput } from '../Text';
 import { colors, shadow, ui } from '../theme';
 import { AddressBook } from './Addresses';
 import { isEmail } from './AuthForm';
+import { ReferralSection } from './Referral';
 
-export type AccountSection = 'profile' | 'addresses' | 'cards' | 'email' | 'phone' | 'preferences' | 'security' | 'settings';
+export type AccountSection =
+  | 'profile'
+  | 'addresses'
+  | 'cards'
+  | 'email'
+  | 'phone'
+  | 'preferences'
+  | 'security'
+  | 'settings'
+  | 'referral';
 
 const TITLES: Record<AccountSection, string> = {
   profile: 'Kullanıcı bilgileri',
@@ -44,6 +54,7 @@ const TITLES: Record<AccountSection, string> = {
   preferences: 'Duyuru tercihleri',
   security: 'Güvenlik',
   settings: 'Ayarlar',
+  referral: 'Arkadaşını davet et',
 };
 
 export function AccountSectionScreen({ section, onBack }: { section: AccountSection; onBack: () => void }) {
@@ -66,6 +77,8 @@ export function AccountSectionScreen({ section, onBack }: { section: AccountSect
         <PhoneSection onDone={onBack} />
       ) : section === 'preferences' ? (
         <PreferencesSection />
+      ) : section === 'referral' ? (
+        <ReferralSection />
       ) : (
         <SecuritySection />
       );

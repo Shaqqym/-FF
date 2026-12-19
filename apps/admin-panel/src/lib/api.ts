@@ -5,6 +5,7 @@ import type {
   AdminLoginResponse,
   AdminOverview,
   AdminPasswordResetDto,
+  AdminReferralList,
   AdminRestaurantDetail,
   MenuImportCommitRequest,
   MenuImportCommitResponse,
@@ -96,6 +97,7 @@ export const api = {
   customers: (q: string, sort: AdminCustomerSort, page: number) =>
     call<AdminCustomerList>(`/admin/customers?q=${encodeURIComponent(q)}&sort=${sort}&page=${page}`),
   customer: (id: string) => call<AdminCustomerDetail>(`/admin/customers/${encodeURIComponent(id)}`),
+  referrals: () => call<AdminReferralList>("/admin/referrals"),
   retryRefund: (orderId: string) =>
     call<{ ok: boolean; message: string }>(`/admin/orders/${encodeURIComponent(orderId)}/refund`, { method: "POST" }),
   settings: () => call<PlatformSettingsDto>("/admin/settings"),
