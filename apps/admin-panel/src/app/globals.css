@@ -709,3 +709,141 @@ select.mini {
     white-space: nowrap;
   }
 }
+
+/* Menü içe aktar */
+.head-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+a.button-link {
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 7px 12px;
+  font-weight: 600;
+  text-decoration: none;
+  font-size: 0.9rem;
+}
+.import-note {
+  background: var(--warn-soft);
+  border-color: #fedf89;
+  color: var(--warn);
+}
+.import-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 14px 0;
+}
+.import-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+.import-form label.check,
+.import-hours label.check {
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 8px;
+  font-weight: 400;
+}
+.import-form input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+.import-form select,
+.import-form textarea,
+.import-cat input:not([type="checkbox"]) {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 8px 10px;
+  font: inherit;
+  font-weight: 400;
+  width: 100%;
+  background: #fff;
+}
+.import-form .steps {
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.consent-grid {
+  display: grid;
+  grid-template-columns: 2fr 1.5fr 1fr;
+  gap: 10px;
+}
+.import-hours {
+  margin: 12px 0;
+}
+.import-cat {
+  border-top: 1px solid var(--border);
+  padding-top: 12px;
+  margin-top: 12px;
+}
+.import-cat.dim {
+  opacity: 0.55;
+}
+.import-cat-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+.import-cat-head .cat-name {
+  font-weight: 700;
+  max-width: 360px;
+}
+.import-cat-head span {
+  white-space: nowrap;
+}
+table.import-items td {
+  vertical-align: top;
+  padding: 6px;
+}
+table.import-items .thumb {
+  width: 56px;
+}
+table.import-items .thumb img {
+  width: 48px;
+  height: 48px;
+  object-fit: cover;
+  border-radius: 8px;
+  display: block;
+}
+table.import-items .desc {
+  margin-top: 4px;
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+table.import-items .price {
+  width: 130px;
+}
+table.import-items .price input {
+  text-align: right;
+}
+.import-cat input.bad-input {
+  border-color: var(--danger);
+}
+@media (max-width: 640px) {
+  .consent-grid {
+    grid-template-columns: 1fr;
+  }
+}
+table.import-items {
+  width: 100%;
+  table-layout: fixed;
+}
+table.import-items td:first-child {
+  width: 32px;
+}
+table.import-items input:not([type="checkbox"]) {
+  display: block;
+  white-space: normal;
+}
+table.import-items .price span {
+  display: block;
+  text-align: right;
+  margin-top: 4px;
+}
