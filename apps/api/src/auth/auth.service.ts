@@ -32,6 +32,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { wasDeletedBefore } from '../account/deleted-identity.js';
 import { Prisma, UserRole } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { ReferralService } from '../referral/referral.service.js';
 import {
   summarySelect,
   toSummary,
@@ -214,7 +215,10 @@ const INVALID_LOGIN = 'E-posta/telefon ya da şifre hatalı';
 export class AuthService {
   private readonly earningsLimiter = new LoginLimiter();
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly referral: ReferralService,
+  ) {}
 
   /**
    * Restoran kendi hesabını açar. Restoran hemen müşteri uygulamasında
@@ -606,13 +610,18 @@ export class AuthService {
     if (email) await this.assertEmailFree(email, existing?.id);
     const passwordHash = await hashPassword(input.password);
     // Silinmiş bir hesabın numarası / e-postası: kampanyalar kapalı
-    const returning = (await wasDeletedBefore(this.prisma, { phone: input.phone, email }))
-      ? { campaignsBlocked: true }
-      : {};
+    const wasDeleted = await wasDeletedBefore(this.prisma, { phone: input.phone, email });
+    const returning = wasDeleted ? { campaignsBlocked: true } : {};
+    // Davet kodu (isteğe bağlı): geçersizse kayıt olmadan hata verilir
+    const referredById = await this.referral.resolveForSignup(input.referralCode, {
+      existingUserId: existing?.id,
+      returning: wasDeleted,
+    });
+    const referred = referredById ? { referredById } : {};
     const user = existing
       ? await this.prisma.user.update({
           where: { id: existing.id },
-          data: { name: input.name, passwordHash, email, ...kvkk, ...returning },
+          data: { name: input.name, passwordHash, email, ...kvkk, ...returning, ...referred },
           select: { id: true },
         })
       : await this.prisma.user.create({
@@ -623,6 +632,7 @@ export class AuthService {
             passwordHash,
             ...kvkk,
             ...returning,
+            ...referred,
           },
           select: { id: true },
         });

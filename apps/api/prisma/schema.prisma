@@ -120,6 +120,17 @@ model User {
   // Daha önce silinmiş bir hesabın telefonu ya da e-postasıyla yeniden üye
   // oldu: kampanyalardan (restoran indirimleri, ücretsiz teslimat) yararlanamaz.
   campaignsBlocked    Boolean   @default(false)
+  // Arkadaşını davet et: müşterinin kendi referans kodu (ilk istendiğinde üretilir)
+  referralCode        String?   @unique
+  // Bu müşteriyi davet eden (kayıtta referans kodu girildi)
+  referredById        String?
+  referredBy          User?     @relation("Referrals", fields: [referredById], references: [id], onDelete: SetNull)
+  referrals           User[]    @relation("Referrals")
+  // Davet ödülü (davet edene) verildi: bir kez; hangi siparişle
+  referralRewardedAt  DateTime?
+  referralRewardOrderId String?
+
+  @@index([referredById])
 }
 
 /**
@@ -389,6 +400,8 @@ enum PointReason {
   ORDER_REFUND
   // Online ödenmiş siparişin iadesi kart yerine cüzdana
   REFUND_TO_WALLET
+  // Davet ettiği arkadaşı ilk uygun siparişini teslim aldı
+  REFERRAL_REWARD
 }
 
 /**

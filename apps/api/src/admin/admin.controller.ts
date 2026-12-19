@@ -33,6 +33,7 @@ import {
   signAdminToken,
 } from './admin-token.js';
 import { AdminCustomersService } from './admin-customers.service.js';
+import { ReferralService } from '../referral/referral.service.js';
 import { AdminService } from './admin.service.js';
 import { ZodValidationPipe } from '../common/zod-validation.pipe.js';
 import { CustomerPlatformService } from '../platform/customer-platform.service.js';
@@ -92,6 +93,7 @@ export class AdminController {
     private readonly settings: SettingsService,
     private readonly platform: CustomerPlatformService,
     private readonly resets: PasswordResetService,
+    private readonly referral: ReferralService,
   ) {}
 
   @Post('login')
@@ -222,8 +224,16 @@ export class AdminController {
 
   @Get('customers/:id')
   @UseGuards(AdminAuthGuard)
-  customer(@Param('id') id: string) {
-    return this.customers.detail(id);
+  async customer(@Param('id') id: string) {
+    const detail = await this.customers.detail(id);
+    return { ...detail, referral: await this.referral.adminForCustomer(id) };
+  }
+
+  /** Arkadaş davetleri: kim kimi davet etti, ödül verildi mi */
+  @Get('referrals')
+  @UseGuards(AdminAuthGuard)
+  referrals() {
+    return this.referral.adminList();
   }
 
   /** Platform ayarları: ücretsiz teslimat, sürpriz paket fiyat tavanları */

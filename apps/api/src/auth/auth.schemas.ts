@@ -157,6 +157,7 @@ export const customerSignupSchema = z.object({
   password,
   acceptKvkk: z.boolean().optional(),
   kvkkVersion: z.string().max(50).optional(),
+  referralCode: z.string().trim().max(20).optional(),
 }) as unknown as z.ZodType<CustomerSignupRequest>;
 
 export const kvkkAcceptSchema = z.object({

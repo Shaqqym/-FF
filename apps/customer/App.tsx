@@ -117,6 +117,10 @@ function Main() {
   useNotificationTaps((data) => {
     if (data.type === 'order') setStack([{ name: 'order', orderId: data.orderId }]);
     else if (data.type === 'support') setStack([{ name: 'help' }]);
+    else if (data.type === 'wallet') {
+      setStack([]);
+      setTab('wallet');
+    }
     else if (data.type === 'package')
       void api
         .restaurant(data.restaurantId)
