@@ -332,6 +332,16 @@ export function OrderTrackingScreen({
                 🏷️ {order.campaignTitle ?? 'Kampanya'} −{formatTRY(order.campaignDiscount)}
               </Text>
             ) : null}
+            {order.platformDiscount ? (
+              <Text style={{ color: colors.success }}>
+                🎁 {order.platformCampaignTitle ?? 'ÜFF kampanyası'} −{formatTRY(order.platformDiscount)}
+              </Text>
+            ) : null}
+            {order.platformCashback ? (
+              <Text style={{ color: colors.success }}>
+                🎁 {order.platformCampaignTitle ?? 'ÜFF kampanyası'}: teslimde +{order.platformCashback} {POINTS_NAME}
+              </Text>
+            ) : null}
             {order.pointsDiscount ? (
               <Text style={{ color: colors.success }}>
                 👛 {order.pointsUsed} {POINTS_NAME} −{formatTRY(order.pointsDiscount)}
@@ -342,7 +352,7 @@ export function OrderTrackingScreen({
                 ? 'Kartla ödendi'
                 : order.paymentMethod === 'ONLINE_CARD'
                   ? 'Kartla ödenecek'
-                  : order.campaignDiscount || order.pointsDiscount
+                  : order.campaignDiscount || order.pointsDiscount || order.platformDiscount
                     ? 'Kapıda ödenecek'
                     : 'Toplam'}{' '}
               {formatTRY(order.total)}

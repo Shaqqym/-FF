@@ -21,6 +21,7 @@ import type {
   SupportTicketDto,
   SupportTicketInput,
   CampaignDto,
+  PlatformCampaignDto,
   GameStateDto,
   ReviewDto,
   ReviewInput,
@@ -135,6 +136,13 @@ export const api = {
   acceptKvkk: (version: string) => post<CustomerDto>('/auth/customer/kvkk', { version }),
 
   campaigns: (city: string) => call<CampaignDto[]>(`/campaigns?city=${encodeURIComponent(city)}`),
+  /** ÜFF kampanyaları (yönetim panelinden); restoran verilirse ona uygun olanlar */
+  platformCampaigns: (restaurantId?: string) =>
+    call<PlatformCampaignDto[]>(
+      `/platform-campaigns${restaurantId ? `?restaurantId=${encodeURIComponent(restaurantId)}` : ''}`,
+    ),
+  checkCoupon: (code: string, restaurantId: string) =>
+    post<PlatformCampaignDto>('/platform-campaigns/coupon', { code, restaurantId }),
   surprisePackages: (city: string) =>
     call<SurprisePackageDto[]>(`/surprise-packages?city=${encodeURIComponent(city)}`),
   reviews: (restaurantId: string) => call<ReviewsPage>(`/restaurants/${restaurantId}/reviews`),

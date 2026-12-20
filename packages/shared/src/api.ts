@@ -95,6 +95,12 @@ export interface CreateOrderRequest {
    * null: kampanya kullanma.
    */
   campaignId?: string | null;
+  /**
+   * ÜFF kampanyası (yönetim panelinden). Verilmezse en faydalı kodsuz
+   * kampanya uygulanır; null: kullanma. couponCode doluysa o kodun kampanyası.
+   */
+  platformCampaignId?: string | null;
+  couponCode?: string;
   paymentMethod: PaymentMethod;
   customerName: string;
   /** 05XXXXXXXXX biçiminde */
@@ -132,6 +138,11 @@ export interface OrderDto {
   campaignTitle: string | null;
   pointsUsed: number;
   pointsDiscount: Kurus;
+  /** ÜFF kampanyası indirimi (ÜFF karşılar, restoran kazancına dahil) */
+  platformDiscount?: Kurus;
+  platformCampaignTitle?: string | null;
+  /** Teslimde verilecek ÜFFpara (iade kampanyası) */
+  platformCashback?: number;
   /** Ödenecek tutar (kapıda ya da online; indirimler düşülmüş) */
   total: Kurus;
   prepMinutes: number;

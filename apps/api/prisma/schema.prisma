@@ -346,6 +346,14 @@ model Order {
   // Puanla ödenen kısım: kullanılan puan ve TL karşılığı (platform karşılar)
   pointsUsed        Int             @default(0)
   pointsDiscount    Int             @default(0)
+  // ÜFF kampanyası (yönetim panelinden; ÜFF karşılar, restoran kazancına dahil)
+  platformCampaignId    String?
+  platformCampaign      PlatformCampaign? @relation(fields: [platformCampaignId], references: [id], onDelete: SetNull)
+  platformCampaignTitle String?
+  platformDiscount      Int             @default(0)
+  // Teslimde verilecek ÜFFpara (ÜFFpara iadesi kampanyası) ve verildiği an
+  platformCashback      Int             @default(0)
+  platformCashbackAt    DateTime?
   // Müşterinin ödeyeceği tutar (kapıda ya da online) = subtotal + deliveryFee - indirimler
   total             Int
   // Sipariş anındaki tahmini süreler (dakika; yoğun mod dahil)
@@ -377,6 +385,7 @@ model Order {
   @@index([restaurantId, createdAt])
   @@index([restaurantId, deliveredAt])
   @@index([customerId])
+  @@index([platformCampaignId])
 }
 
 model OrderItem {
@@ -402,6 +411,8 @@ enum PointReason {
   REFUND_TO_WALLET
   // Davet ettiği arkadaşı ilk uygun siparişini teslim aldı
   REFERRAL_REWARD
+  // ÜFF kampanyası: teslimde ÜFFpara iadesi
+  CAMPAIGN_CASHBACK
 }
 
 /**
@@ -537,6 +548,44 @@ model CustomerBlock {
  * Yönetim panelinden değiştirilen platform ayarları (anahtar → JSON değer),
  * ör. freeDelivery, packageMaxPrices.
  */
+enum PlatformCampaignKind {
+  // Sepette indirim
+  DISCOUNT
+  // Teslimde ÜFFpara iadesi
+  CASHBACK
+}
+
+/**
+ * ÜFF kampanyası: yönetim panelinden açılır, maliyetini ÜFF karşılar
+ * (restoranın kazancı ve komisyon hesabı değişmez). Restoran kampanyasıyla
+ * birlikte kullanılabilir; siparişte en fazla bir ÜFF kampanyası.
+ */
+model PlatformCampaign {
+  id               String               @id @default(cuid())
+  title            String
+  description      String?
+  kind             PlatformCampaignKind
+  type             CampaignType
+  // PERCENT: yüzde, AMOUNT: kuruş (ÜFFpara iadesinde kuruş / 100 = ÜFFpara)
+  value            Int
+  // Yüzdelik kampanyada en fazla (kuruş); null: sınırsız
+  maxAmount        Int?
+  minOrderAmount   Int                  @default(0)
+  // Doluysa yalnızca bu kodu yazan müşteri yararlanır (büyük harf, benzersiz)
+  code             String?              @unique
+  firstOrderOnly   Boolean              @default(false)
+  // Müşteri başına kullanım; null: sınırsız
+  perCustomerLimit Int?                 @default(1)
+  // Boşsa tüm restoranlar
+  restaurantIds    String[]             @default([])
+  startsAt         DateTime?
+  endsAt           DateTime?
+  active           Boolean              @default(true)
+  createdAt        DateTime             @default(now())
+  updatedAt        DateTime             @updatedAt
+  orders           Order[]
+}
+
 model PlatformSetting {
   key       String   @id
   value     Json

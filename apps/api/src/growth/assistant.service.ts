@@ -485,6 +485,7 @@ export class AssistantService {
         select: {
           total: true,
           pointsDiscount: true,
+          platformDiscount: true,
           deliveredAt: true,
           items: { select: { name: true, quantity: true, unitPrice: true } },
         },
@@ -504,7 +505,7 @@ export class AssistantService {
     const hours = new Map<number, number>();
     let revenue = 0;
     for (const o of orders) {
-      revenue += o.total + o.pointsDiscount;
+      revenue += o.total + o.pointsDiscount + o.platformDiscount;
       if (o.deliveredAt) {
         const h = trHour(o.deliveredAt);
         hours.set(h, (hours.get(h) ?? 0) + 1);

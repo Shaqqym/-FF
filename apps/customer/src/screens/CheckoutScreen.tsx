@@ -12,6 +12,10 @@ import {
   isCampaignLive,
   normalizeTrPhone,
   bestCampaign,
+  bestPlatformCampaign,
+  platformCampaignLabel,
+  platformCashbackPoints,
+  platformDiscount,
   pointsToKurus,
   usablePoints,
   MIN_POINTS_TO_SPEND,
@@ -20,6 +24,7 @@ import {
   type CampaignDto,
   type MenuItemDto,
   type OrderDto,
+  type PlatformCampaignDto,
   type PaymentMethod,
   type RestaurantDetail,
 } from '@uff/shared';
@@ -39,6 +44,10 @@ import { CheckoutLegalNotice } from '../WebFooter';
 export interface CheckoutDraft {
   /** null: kampanya kullanma */
   campaignId: string | null;
+  /** Seçilen ÜFF kampanyası (kuponla gelen dahil); null: kullanma */
+  platformCampaign: PlatformCampaignDto | null;
+  /** Kuponla geldiyse yazılan kod */
+  couponCode?: string;
   usePoints: boolean;
   address: AddressDto;
 }
@@ -56,6 +65,8 @@ export function cartTotals(
   pointsBalance: number,
   /** Silinmiş hesabın bilgileriyle açılan hesap: kampanya ve ücretsiz teslimat yok */
   noCampaigns = false,
+  /** Seçilen ÜFF kampanyası (ÜFF karşılar; restoran kampanyasından sonra uygulanır) */
+  platformCampaign: PlatformCampaignDto | null = null,
 ) {
   const shownFee = detail?.deliveryFee ?? cart.restaurant?.deliveryFee ?? 0;
   const waived = noCampaigns ? 0 : (detail?.originalDeliveryFee ?? 0);
@@ -70,13 +81,20 @@ export function cartTotals(
         ? { campaign: chosen, discount: campaignDiscount(chosen, menuSubtotal) }
         : null;
   const discount = campaign?.discount ?? 0;
-  const payable = cart.subtotal + deliveryFee - discount;
+  // ÜFF kampanyası restoran indirimi düşülmüş sepet tutarı üzerinden
+  const platformBase = cart.subtotal - discount;
+  const platform = noCampaigns ? null : platformCampaign;
+  const pDiscount = platform ? platformDiscount(platform, platformBase) : 0;
+  const pCashback = platform ? platformCashbackPoints(platform, platformBase) : 0;
+  const payable = cart.subtotal + deliveryFee - discount - pDiscount;
   const points = usePoints ? usablePoints(pointsBalance, payable) : 0;
   return {
     deliveryFee,
     waived,
     menuSubtotal,
     campaign: campaign && campaign.discount > 0 ? campaign : null,
+    platformBase,
+    platform: platform && (pDiscount > 0 || pCashback > 0) ? { campaign: platform, discount: pDiscount, cashback: pCashback } : null,
     payable,
     points,
     total: payable - pointsToKurus(points),
@@ -109,8 +127,23 @@ export function CartScreen({
   const addresses = useAddresses();
   const [addressId, setAddressId] = useState<string | null>(null);
   const [addingAddress, setAddingAddress] = useState(false);
+  // ÜFF kampanyaları: liste, seçim (undefined: en faydalısı) ve kupon
+  const [platformList, setPlatformList] = useState<PlatformCampaignDto[]>([]);
+  const [platformId, setPlatformId] = useState<string | null | undefined>(undefined);
+  const [coupon, setCoupon] = useState<{ code: string; campaign: PlatformCampaignDto } | null>(null);
+  const [couponText, setCouponText] = useState('');
+  const [couponError, setCouponError] = useState<string | null>(null);
+  const [couponBusy, setCouponBusy] = useState(false);
 
   const restaurantId = cart.restaurant?.id;
+
+  useEffect(() => {
+    if (!restaurantId || !customer || noCampaigns) return;
+    api
+      .platformCampaigns(restaurantId)
+      .then(setPlatformList)
+      .catch(() => undefined);
+  }, [restaurantId, customer, noCampaigns]);
 
   // Sepet eski olabilir (uygulama kapanıp açıldı): güncel menü ve fiyatlarla eşitle
   useEffect(() => {
@@ -200,7 +233,14 @@ export function CartScreen({
 
   const info = detail ?? restaurant;
   const isOpen = detail?.isOpen ?? restaurant.isOpen;
-  const t = cartTotals(cart, detail, campaignId, usePoints, pointsBalance, noCampaigns);
+  // ÜFF kampanyası: kupon > seçilen > en faydalısı (restoran indirimi düşülmüş tutara göre)
+  const base = cartTotals(cart, detail, campaignId, false, 0, noCampaigns).platformBase;
+  const platformChosen = coupon
+    ? coupon.campaign
+    : platformId === undefined
+      ? (bestPlatformCampaign(platformList, base)?.campaign ?? null)
+      : (platformList.find((c) => c.id === platformId) ?? null);
+  const t = cartTotals(cart, detail, campaignId, usePoints, pointsBalance, noCampaigns, platformChosen);
   const belowMin = cart.subtotal < info.minOrderAmount;
   const address = addresses.list?.find((a) => a.id === addressId) ?? null;
   const areaServed = !!address && servesArea(areas, address.area);
@@ -216,7 +256,29 @@ export function CartScreen({
     if (!address) return setError('Teslimat adresini seç ya da yeni adres ekle');
     if (!areaServed) return setError(`${restaurant!.name} ${address.area} bölgesine teslimat yapmıyor`);
     setArea(address.area);
-    onContinue({ campaignId: selectedCampaignId, usePoints: t.points > 0, address });
+    onContinue({
+      campaignId: selectedCampaignId,
+      platformCampaign: t.platform?.campaign ?? null,
+      couponCode: coupon && t.platform ? coupon.code : undefined,
+      usePoints: t.points > 0,
+      address,
+    });
+  }
+
+  async function applyCoupon() {
+    const code = couponText.trim();
+    if (!code || !restaurantId) return;
+    setCouponError(null);
+    setCouponBusy(true);
+    try {
+      const c = await api.checkCoupon(code, restaurantId);
+      setCoupon({ code, campaign: c });
+      setCouponText('');
+    } catch (e) {
+      setCouponError((e as Error).message);
+    } finally {
+      setCouponBusy(false);
+    }
   }
 
   return (
@@ -303,7 +365,53 @@ export function CartScreen({
               onPress={() => setCampaignId(selectedCampaignId === c.id ? null : c.id)}
             />
           ))}
-          {!campaigns.length && !noCampaigns ? <Text style={ui.muted}>Bu restoranın şu an kampanyası yok.</Text> : null}
+          {!campaigns.length && !noCampaigns && !platformList.length && !coupon ? (
+            <Text style={ui.muted}>Bu restoranın şu an kampanyası yok.</Text>
+          ) : null}
+          {!noCampaigns && (platformList.length || coupon) ? (
+            <Text style={[ui.muted, { fontWeight: '700', marginTop: 4 }]}>ÜFF'ten (restoran kampanyasıyla birlikte geçerli)</Text>
+          ) : null}
+          {coupon ? (
+            <PlatformOption
+              campaign={coupon.campaign}
+              base={t.platformBase}
+              selected={!!t.platform}
+              badge={`Kupon: ${coupon.code.toLocaleUpperCase('tr-TR')}`}
+              onPress={() => setCoupon(null)}
+              actionLabel="Kaldır"
+            />
+          ) : (
+            platformList.map((c) => (
+              <PlatformOption
+                key={c.id}
+                campaign={c}
+                base={t.platformBase}
+                selected={platformChosen?.id === c.id && !!t.platform}
+                onPress={() => setPlatformId(platformChosen?.id === c.id ? null : c.id)}
+              />
+            ))
+          )}
+          {!noCampaigns ? (
+            <View style={{ gap: 6 }}>
+              <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
+                <TextInput
+                  style={[ui.input, { flex: 1 }]}
+                  placeholder="Kupon kodun var mı?"
+                  value={couponText}
+                  onChangeText={(v) => {
+                    setCouponText(v);
+                    setCouponError(null);
+                  }}
+                  autoCapitalize="characters"
+                  autoCorrect={false}
+                  maxLength={20}
+                  onSubmitEditing={() => void applyCoupon()}
+                />
+                <Button label="Uygula" onPress={() => void applyCoupon()} loading={couponBusy} disabled={!couponText.trim()} />
+              </View>
+              {couponError ? <Text style={ui.error}>{couponError}</Text> : null}
+            </View>
+          ) : null}
           {pointsBalance > 0 ? (
             <Pressable
               onPress={() => pointsBalance >= MIN_POINTS_TO_SPEND && setUsePoints((v) => !v)}
@@ -369,6 +477,7 @@ export function CartScreen({
             <Row label="Teslimat" value={t.deliveryFee ? formatTRY(t.deliveryFee) : 'Ücretsiz'} />
           )}
           {t.campaign ? <Row label={`🏷️ ${t.campaign.campaign.title}`} value={`−${formatTRY(t.campaign.discount)}`} green /> : null}
+          <PlatformRows t={t} />
           {t.points ? <Row label={`👛 ${t.points} ${POINTS_NAME}`} value={`−${formatTRY(pointsToKurus(t.points))}`} green /> : null}
           <Row label="Toplam" value={formatTRY(t.total)} bold />
         </View>
@@ -419,6 +528,64 @@ function CampaignOption({
         ) : null}
       </View>
       {discount ? <Text style={{ fontWeight: '800', color: colors.success }}>−{formatTRY(discount)}</Text> : null}
+    </Pressable>
+  );
+}
+
+/** ÜFF kampanyası satırı: indirim ya da teslimde kazanılacak ÜFFpara */
+function PlatformRows({ t }: { t: ReturnType<typeof cartTotals> }) {
+  if (!t.platform) return null;
+  return t.platform.discount ? (
+    <Row label={`🎁 ${t.platform.campaign.title}`} value={`−${formatTRY(t.platform.discount)}`} green />
+  ) : (
+    <Row label={`🎁 ${t.platform.campaign.title} (teslimde)`} value={`+${t.platform.cashback} ${POINTS_NAME}`} green />
+  );
+}
+
+function PlatformOption({
+  campaign,
+  base,
+  selected,
+  onPress,
+  badge,
+  actionLabel,
+}: {
+  campaign: PlatformCampaignDto;
+  base: number;
+  selected: boolean;
+  onPress: () => void;
+  badge?: string;
+  actionLabel?: string;
+}) {
+  const discount = platformDiscount(campaign, base);
+  const cashback = platformCashbackPoints(campaign, base);
+  const usable = discount > 0 || cashback > 0;
+  const missing = campaign.minOrderAmount - base;
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={!usable && !actionLabel}
+      style={[
+        ui.card,
+        { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.brandSoft },
+        selected && { borderColor: colors.brand, borderWidth: 2 },
+        !usable && { opacity: 0.7 },
+      ]}
+    >
+      {actionLabel ? null : <Radio checked={selected} />}
+      <View style={{ flex: 1 }}>
+        <Text style={{ fontWeight: '800', color: colors.brand }}>🎁 {campaign.title}</Text>
+        <Text>{platformCampaignLabel(campaign, formatTRY)}</Text>
+        {badge ? <Text style={ui.muted}>{badge}</Text> : null}
+        {campaign.description ? <Text style={ui.muted}>{campaign.description}</Text> : null}
+        {!usable && missing > 0 ? <Text style={ui.muted}>Kullanmak için {formatTRY(missing)} daha ekle</Text> : null}
+      </View>
+      {usable ? (
+        <Text style={{ fontWeight: '800', color: colors.success }}>
+          {discount ? `−${formatTRY(discount)}` : `+${cashback} ${POINTS_NAME}`}
+        </Text>
+      ) : null}
+      {actionLabel ? <Text style={{ fontWeight: '700', color: colors.brand }}>{actionLabel}</Text> : null}
     </Pressable>
   );
 }
@@ -477,7 +644,15 @@ export function PaymentScreen({
       </View>
     );
   }
-  const t = cartTotals(cart, detail, draft.campaignId, draft.usePoints, pointsBalance, !!customer?.campaignsBlocked);
+  const t = cartTotals(
+    cart,
+    detail,
+    draft.campaignId,
+    draft.usePoints,
+    pointsBalance,
+    !!customer?.campaignsBlocked,
+    draft.platformCampaign,
+  );
 
   async function submit() {
     setError(null);
@@ -494,6 +669,9 @@ export function PaymentScreen({
           .map((l) => ({ packageId: l.item.id, quantity: l.quantity })),
         usePoints: draft.usePoints,
         campaignId: draft.campaignId,
+        ...(draft.couponCode
+          ? { couponCode: draft.couponCode }
+          : { platformCampaignId: t.platform?.campaign.id ?? null }),
         paymentMethod: payment,
         customerName: name.trim(),
         customerPhone: normalizedPhone,
@@ -532,6 +710,7 @@ export function PaymentScreen({
           </Text>
           {t.waived ? <Row label={`🛵 ${FREE_DELIVERY_CAMPAIGN_TITLE}`} value={`−${formatTRY(t.waived)}`} green /> : null}
           {t.campaign ? <Row label={`🏷️ ${t.campaign.campaign.title}`} value={`−${formatTRY(t.campaign.discount)}`} green /> : null}
+          <PlatformRows t={t} />
           {t.points ? <Row label={`👛 ${t.points} ${POINTS_NAME}`} value={`−${formatTRY(pointsToKurus(t.points))}`} green /> : null}
           <Row label={online ? 'Kartla ödenecek' : 'Kapıda ödenecek'} value={formatTRY(t.total)} bold />
           <LinkButton label="Sepeti düzenle" onPress={onBack} />

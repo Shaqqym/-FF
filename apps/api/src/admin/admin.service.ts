@@ -59,6 +59,7 @@ const deliveredSelect = {
   commissionBps: true,
   total: true,
   pointsDiscount: true,
+  platformDiscount: true,
   subtotal: true,
   deliveryFee: true,
   paymentMethod: true,
@@ -205,6 +206,7 @@ export class AdminService {
           paymentStatus: true,
           total: true,
           pointsDiscount: true,
+          platformDiscount: true,
           customerName: true,
           deliveryArea: true,
           createdAt: true,
@@ -227,9 +229,9 @@ export class AdminService {
     return {
       restaurant: overview.restaurants[0]!,
       earnings,
-      recentOrders: recent.map(({ pointsDiscount, ...o }) => ({
+      recentOrders: recent.map(({ pointsDiscount, platformDiscount, ...o }) => ({
         ...o,
-        total: o.total + pointsDiscount,
+        total: o.total + pointsDiscount + platformDiscount,
         createdAt: o.createdAt.toISOString(),
         deliveredAt: o.deliveredAt?.toISOString() ?? null,
       })),

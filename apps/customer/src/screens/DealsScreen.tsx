@@ -7,6 +7,7 @@ import {
   PACKAGE_SIZE_INFO,
   POINTS_NAME,
   campaignLabel,
+  platformCampaignLabel,
   formatCountdown,
   formatTRY,
   isPackageLive,
@@ -18,7 +19,7 @@ import { ErrorView, Loading, useTicker } from '../components';
 import { colors, ui } from '../theme';
 import { useAsync } from '../useAsync';
 
-/** Fırsatlar: sürpriz paketler (rafta kalmasın) ve restoran kampanyaları */
+/** Fırsatlar: sürpriz paketler (rafta kalmasın), ÜFF ve restoran kampanyaları */
 export function DealsScreen({
   cart,
   onOpenRestaurant,
@@ -31,7 +32,8 @@ export function DealsScreen({
       Promise.all([
         api.surprisePackages(LAUNCH_CITY.slug),
         api.campaigns(LAUNCH_CITY.slug),
-      ]).then(([packages, campaigns]) => ({ packages, campaigns })),
+        api.platformCampaigns().catch(() => []),
+      ]).then(([packages, campaigns, platform]) => ({ packages, campaigns, platform })),
     [],
   );
   const now = useTicker();
@@ -57,6 +59,7 @@ export function DealsScreen({
 
   const packages = (data?.packages ?? []).filter((p) => isPackageLive(p, now));
   const campaigns = data?.campaigns ?? [];
+  const platform = data?.platform ?? [];
 
   return (
     <ScrollView
@@ -142,6 +145,35 @@ export function DealsScreen({
           );
         })
       )}
+
+      {platform.length ? (
+        <>
+          <View style={{ gap: 4, marginTop: 12 }}>
+            <Text style={ui.h2}>🎁 ÜFF kampanyaları</Text>
+            <Text style={ui.muted}>
+              ÜFF'ten, restoran kampanyalarıyla birlikte geçerli. Koşulu sağlayan sepette kendiliğinden uygulanır.
+            </Text>
+          </View>
+          {platform.map((c) => (
+            <View key={c.id} style={[ui.card, { gap: 2, backgroundColor: colors.brandSoft, borderColor: colors.gold }]}>
+              <Text style={{ fontWeight: '800', color: colors.brand }}>🎁 {c.title}</Text>
+              <Text>{platformCampaignLabel(c, formatTRY)}</Text>
+              {c.restaurantIds.length ? <Text style={ui.muted}>Seçili restoranlarda</Text> : null}
+              {c.description ? <Text style={ui.muted}>{c.description}</Text> : null}
+              {c.endsAt ? (
+                <Text style={ui.muted}>
+                  Son gün:{' '}
+                  {new Date(c.endsAt).toLocaleDateString('tr-TR', {
+                    day: 'numeric',
+                    month: 'long',
+                    timeZone: 'Europe/Istanbul',
+                  })}
+                </Text>
+              ) : null}
+            </View>
+          ))}
+        </>
+      ) : null}
 
       <View style={{ gap: 4, marginTop: 12 }}>
         <Text style={ui.h2}>🏷️ Kampanyalar</Text>

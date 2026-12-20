@@ -38,6 +38,8 @@ export const createOrderSchema: z.ZodType<CreateOrderRequest> = z.object({
     .optional(),
   usePoints: z.boolean().optional(),
   campaignId: z.string().max(40).nullable().optional(),
+  platformCampaignId: z.string().max(40).nullable().optional(),
+  couponCode: z.string().trim().max(30).optional(),
   deliveryArea: z
     .string()
     .refine(isDeliveryArea, 'Teslimat mahallesi listede yok')
