@@ -23,6 +23,7 @@ interface Form {
   maxAmount: string;
   minOrderAmount: string;
   code: string;
+  hidden: boolean;
   firstOrderOnly: boolean;
   perCustomerLimit: string;
   allRestaurants: boolean;
@@ -41,6 +42,7 @@ const EMPTY: Form = {
   maxAmount: "",
   minOrderAmount: "",
   code: "",
+  hidden: false,
   firstOrderOnly: false,
   perCustomerLimit: "1",
   allRestaurants: true,
@@ -74,6 +76,7 @@ function fromDto(c: AdminPlatformCampaignDto): Form {
     maxAmount: toTL(c.maxAmount),
     minOrderAmount: c.minOrderAmount ? toTL(c.minOrderAmount) : "",
     code: c.code ?? "",
+    hidden: c.hidden,
     firstOrderOnly: c.firstOrderOnly,
     perCustomerLimit: c.perCustomerLimit == null ? "" : String(c.perCustomerLimit),
     allRestaurants: !c.restaurantIds.length,
@@ -153,6 +156,7 @@ export function PlatformCampaigns() {
       maxAmount: form.type === "PERCENT" ? kurusOrNull(form.maxAmount) : null,
       minOrderAmount: kurusOrNull(form.minOrderAmount) ?? 0,
       code: form.code.trim() || null,
+      hidden: !!form.code.trim() && form.hidden,
       firstOrderOnly: form.firstOrderOnly,
       perCustomerLimit: limit,
       restaurantIds: form.allRestaurants ? [] : form.restaurantIds,
@@ -302,9 +306,15 @@ export function PlatformCampaigns() {
               </label>
             </div>
             <p className="muted small" style={{ marginTop: -4 }}>
-              Kupon kodu yazarsanız kampanya listede görünmez; yalnızca kodu sepette yazan müşteri yararlanır. Boş
-              bırakırsanız uygun sepetlerde kendiliğinden önerilir.
+              Kodsuz kampanya uygun sepetlerde kendiliğinden uygulanır. Kupon kodu yazarsanız müşteri kuponu restoran
+              kapaklarında ve sepette kodu ile görür; dokununca ya da kodu yazınca uygulanır.
             </p>
+            {form.code.trim() ? (
+              <label className="check">
+                <input type="checkbox" checked={form.hidden} onChange={(e) => set("hidden", e.target.checked)} />
+                <span>Gizli kupon: hiçbir yerde gösterme, yalnızca kodu bilen kullansın (ör. Instagram, broşür)</span>
+              </label>
+            ) : null}
             <label className="check">
               <input
                 type="checkbox"
@@ -400,7 +410,7 @@ export function PlatformCampaigns() {
                       <div className="strong">{c.title}</div>
                       <div className="muted small">
                         {PLATFORM_CAMPAIGN_KIND_LABELS[c.kind]}
-                        {c.code ? ` · kod: ${c.code}` : ""}
+                        {c.code ? ` · kod: ${c.code}${c.hidden ? " (gizli)" : ""}` : ""}
                       </div>
                     </td>
                     <td style={{ whiteSpace: "normal", minWidth: 200 }}>

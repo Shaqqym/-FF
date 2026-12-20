@@ -37,7 +37,7 @@ export interface AppliedPlatformCampaign {
   cashback: number;
 }
 
-function toDto(c: PlatformCampaign, viaCode = false): PlatformCampaignDto {
+function toDto(c: PlatformCampaign, viaCode = false, showCode = false): PlatformCampaignDto {
   return {
     id: c.id,
     title: c.title,
@@ -52,6 +52,7 @@ function toDto(c: PlatformCampaign, viaCode = false): PlatformCampaignDto {
     startsAt: c.startsAt?.toISOString() ?? null,
     endsAt: c.endsAt?.toISOString() ?? null,
     ...(viaCode ? { viaCode: true } : {}),
+    ...(showCode && c.code && !c.hidden ? { code: c.code } : {}),
   };
 }
 
@@ -93,6 +94,7 @@ export class PlatformCampaignsService {
       return {
         ...toDto(c),
         code: c.code,
+        hidden: c.hidden,
         perCustomerLimit: c.perCustomerLimit,
         active: c.active,
         createdAt: c.createdAt.toISOString(),
@@ -123,6 +125,7 @@ export class PlatformCampaignsService {
       maxAmount: input.type === 'PERCENT' ? (input.maxAmount ?? null) : null,
       minOrderAmount: input.minOrderAmount ?? 0,
       code,
+      hidden: code ? (input.hidden ?? false) : false,
       firstOrderOnly: input.firstOrderOnly ?? false,
       perCustomerLimit: input.perCustomerLimit === undefined ? 1 : input.perCustomerLimit,
       restaurantIds: ids,
@@ -177,8 +180,8 @@ export class PlatformCampaignsService {
   // ---------- Müşteri ----------
 
   /**
-   * Müşterinin şu an yararlanabileceği kodsuz kampanyalar (restoran verilirse
-   * o restorana uygun olanlar). customerId yoksa (misafir) ilk sipariş ve
+   * Müşterinin şu an yararlanabileceği kampanyalar: kodsuzlar ve herkese açık
+   * kuponlar (kodu ile; gizli kuponlar hariç). Restoran verilirse ona uygunlar. customerId yoksa (misafir) ilk sipariş ve
    * kullanım sınırı siparişte kontrol edilir.
    */
   async listForCustomer(
@@ -191,11 +194,11 @@ export class PlatformCampaignsService {
     }
     const now = Date.now();
     const rows = (await this.liveRows(now)).filter(
-      (c) => !c.code && (!restaurantId || platformCampaignAppliesTo(c, restaurantId)),
+      (c) => (!c.code || !c.hidden) && (!restaurantId || platformCampaignAppliesTo(c, restaurantId)),
     );
-    if (!customerId) return rows.map((c) => toDto(c));
+    if (!customerId) return rows.map((c) => toDto(c, false, true));
     const eligible = await this.eligibleFilter(customerId, rows);
-    return eligible.map((c) => toDto(c));
+    return eligible.map((c) => toDto(c, false, true));
   }
 
   /** Kupon kodunu doğrular; geçerliyse kampanyayı döner */
@@ -212,7 +215,7 @@ export class PlatformCampaignsService {
       if (u?.campaignsBlocked) throw new BadRequestException(COUPON_INVALID);
       await this.assertEligible(customerId, c);
     }
-    return toDto(c, true);
+    return toDto(c, true, true);
   }
 
   private async byCode(code: string) {

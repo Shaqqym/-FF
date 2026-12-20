@@ -200,6 +200,9 @@ function Main() {
           cart={cart}
           onBack={back}
           onCheckout={() => push({ name: 'checkout' })}
+          onOpenReferral={() =>
+            session.customer ? push({ name: 'account', section: 'referral' }) : setTab('account')
+          }
         />
       ) : (
         // Sepet, ödeme, hesap ve sipariş ekranları bilgisayarda okunur genişlikte, ortada
@@ -253,6 +256,9 @@ function Main() {
               setStack([{ name: 'restaurant', restaurant: cart.restaurant }, { name: 'checkout' }])
             }
             onOpenDeals={() => setTab('deals')}
+            onOpenReferral={() =>
+              session.customer ? push({ name: 'account', section: 'referral' }) : setTab('account')
+            }
           />
         ) : (
           <Column>

@@ -158,7 +158,7 @@ describe.skipIf(!dbReady)('ÜFF kampanyaları (e2e)', () => {
     await admin.patch(`/api/admin/platform-campaigns/${c.id}/active`).send({ active: false }).expect(200);
   });
 
-  it('kupon kodu: yazılınca uygulanır, kodsuz listede görünmez', async () => {
+  it('kupon kodu: açık kupon kodu ile görünür, gizli kupon görünmez, yazılınca uygulanır', async () => {
     const c = await createCampaign({
       title: `Kupon ${stamp}`,
       kind: 'DISCOUNT',
@@ -175,8 +175,22 @@ describe.skipIf(!dbReady)('ÜFF kampanyaları (e2e)', () => {
       .send({ title: 'Kopya', kind: 'DISCOUNT', type: 'AMOUNT', value: 100, code: `YAZ${stamp}` })
       .expect(409);
     const u = await signup('02');
+    // Açık kupon kodu ile listelenir (restoran kapaklarında gösterilir)
     const visible = (await u.agent.get('/api/platform-campaigns').expect(200)).body as PlatformCampaignDto[];
-    expect(visible.some((x) => x.id === c.id)).toBe(false);
+    expect(visible.find((x) => x.id === c.id)?.code).toBe(`YAZ${stamp}`);
+    // Gizli kupon listede yok, kodu yazan yine kullanır
+    const secret = await createCampaign({
+      title: `Gizli ${stamp}`,
+      kind: 'DISCOUNT',
+      type: 'AMOUNT',
+      value: 1000,
+      code: `GIZ${stamp}`,
+      hidden: true,
+    });
+    const again = (await u.agent.get('/api/platform-campaigns').expect(200)).body as PlatformCampaignDto[];
+    expect(again.some((x) => x.id === secret.id)).toBe(false);
+    await u.agent.post('/api/platform-campaigns/coupon').send({ code: `giz${stamp}`, restaurantId: restaurant.id }).expect(200);
+    await admin.delete(`/api/admin/platform-campaigns/${secret.id}`).expect(200);
     await u.agent.post('/api/platform-campaigns/coupon').send({ code: 'YANLIS', restaurantId: restaurant.id }).expect(400);
     const ok = (
       await u.agent.post('/api/platform-campaigns/coupon').send({ code: ` yaz${stamp} `, restaurantId: restaurant.id }).expect(200)

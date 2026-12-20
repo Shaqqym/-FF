@@ -7,9 +7,12 @@ import {
   effectiveTimes,
   formatTRY,
   isPackageLive,
+  platformCampaignShort,
+  platformCampaignsFor,
   servesArea,
   type CampaignDto,
   type OrderDto,
+  type PlatformCampaignDto,
   type RestaurantSummary,
   type SurprisePackageDto,
 } from '@uff/shared';
@@ -22,6 +25,8 @@ import { colors, shadow, ui } from '../theme';
 import { useAsync } from '../useAsync';
 import { WebFooter } from '../WebFooter';
 import { chunk, useLayout } from '../layout';
+import { usePlatformCampaigns } from '../coupon';
+import { CoverPromoBar, PromoCarousel } from './Promos';
 
 /** Türkçe büyük/küçük harf ve aksan farkını yok sayan arama anahtarı */
 const fold = (s: string) =>
@@ -39,6 +44,7 @@ export function RestaurantListScreen({
   cartRestaurant,
   onOpenCart,
   onOpenDeals,
+  onOpenReferral,
 }: {
   onOpen: (r: RestaurantSummary) => void;
   /** Süren siparişler (girişsizse son verilen sipariş) */
@@ -48,6 +54,7 @@ export function RestaurantListScreen({
   cartRestaurant: RestaurantSummary | null;
   onOpenCart: () => void;
   onOpenDeals: () => void;
+  onOpenReferral: () => void;
 }) {
   // Giriş/çıkışta liste yenilenir (test hesapları test restoranını görür)
   const customerId = useSession().customer?.id ?? null;
@@ -61,6 +68,9 @@ export function RestaurantListScreen({
       ]).then(([packages, campaigns]) => ({ packages, campaigns })),
     [],
   );
+  // ÜFF kampanyaları ve açık kuponlar: vitrinde ve restoran kapaklarında
+  const platform = usePlatformCampaigns();
+  const promosFor = (id: string) => platformCampaignsFor(platform, id);
   const settings = usePlatformSettings();
   const now = useTicker((deals.data?.packages.length ?? 0) > 0, 30_000);
   const [query, setQuery] = useState('');
@@ -99,7 +109,7 @@ export function RestaurantListScreen({
   const campaigns = deals.data?.campaigns ?? [];
   const servesHere = (r: RestaurantSummary) => !area || servesArea(r.deliveryAreas ?? [], area);
   // Zildeki nokta: satışta paket, kampanya ya da süren sipariş varsa
-  const hasNews = livePackages.length > 0 || campaigns.length > 0 || activeOrders.length > 0;
+  const hasNews = livePackages.length > 0 || campaigns.length > 0 || platform.length > 0 || activeOrders.length > 0;
 
   return (
     <FlatList
@@ -243,7 +253,16 @@ export function RestaurantListScreen({
 
           {/* Bütün restoranlar 2 saniyede bir değişen vitrin */}
           {!query && !cuisine && byRating.length ? (
-            <RestaurantCarousel restaurants={byRating} onOpen={onOpen} aspect={wide ? 3.2 : columns > 1 ? 2.6 : 1.9} />
+            <RestaurantCarousel
+              restaurants={byRating}
+              onOpen={onOpen}
+              aspect={wide ? 3.2 : columns > 1 ? 2.6 : 1.9}
+              promosFor={promosFor}
+            />
+          ) : null}
+
+          {!query && !cuisine ? (
+            <PromoCarousel campaigns={platform} onOpenDeals={onOpenDeals} onOpenReferral={onOpenReferral} />
           ) : null}
 
           {settings.freeDelivery || livePackages.length || campaigns.length ? (
@@ -312,6 +331,7 @@ export function RestaurantListScreen({
                   rank={!query && !cuisine && cell.item.rating?.count ? cell.index + 1 : null}
                   dim={!cell.item.isOpen || !servesHere(cell.item)}
                   servesHere={servesHere(cell.item)}
+                  promos={promosFor(cell.item.id)}
                   onPress={() => onOpen(cell.item)}
                 />
               </View>
@@ -374,9 +394,11 @@ function RestaurantCarousel({
   restaurants,
   onOpen,
   aspect,
+  promosFor,
 }: {
   restaurants: RestaurantSummary[];
   onOpen: (r: RestaurantSummary) => void;
+  promosFor: (restaurantId: string) => PlatformCampaignDto[];
   /** Genişlik / yükseklik (bilgisayarda daha basık) */
   aspect: number;
 }) {
@@ -423,7 +445,7 @@ function RestaurantCarousel({
             scrollEventThrottle={100}
           >
             {restaurants.map((r) => (
-              <CarouselSlide key={r.id} r={r} width={width} aspect={aspect} onPress={() => onOpen(r)} />
+              <CarouselSlide key={r.id} r={r} width={width} aspect={aspect} promo={promosFor(r.id)[0]} onPress={() => onOpen(r)} />
             ))}
           </ScrollView>
         ) : (
@@ -459,11 +481,13 @@ function CarouselSlide({
   r,
   width,
   aspect,
+  promo,
   onPress,
 }: {
   r: RestaurantSummary;
   width: number;
   aspect: number;
+  promo?: PlatformCampaignDto;
   onPress: () => void;
 }) {
   const cover = photoUrl(r.imageUrl);
@@ -484,7 +508,7 @@ function CarouselSlide({
           style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: `${h}%`, backgroundColor: 'rgba(20,6,9,0.11)' }}
         />
       ))}
-      <View style={{ position: 'absolute', top: 12, left: 12, flexDirection: 'row', gap: 6 }}>
+      <View style={{ position: 'absolute', top: 12, left: 12, right: 12, flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
         <Text
           style={{
             backgroundColor: r.isOpen ? colors.success : 'rgba(0,0,0,0.6)',
@@ -515,6 +539,25 @@ function CarouselSlide({
             {r.topCampaign.type === 'PERCENT' ? `%${r.topCampaign.value} indirim` : `${formatTRY(r.topCampaign.value)} indirim`}
           </Text>
         ) : null}
+        {promo ? (
+          <Text
+            style={{
+              backgroundColor: colors.brand,
+              color: colors.gold,
+              fontWeight: '900',
+              fontSize: 11,
+              borderRadius: 999,
+              borderWidth: 1,
+              borderColor: colors.gold,
+              paddingHorizontal: 9,
+              paddingVertical: 4,
+              overflow: 'hidden',
+            }}
+          >
+            🎁 ÜFF {platformCampaignShort(promo, formatTRY)}
+            {promo.code ? ` · ${promo.code}` : ''}
+          </Text>
+        ) : null}
       </View>
       <View style={{ position: 'absolute', left: 16, right: 16, bottom: 14, gap: 3 }}>
         <Text style={{ color: colors.gold, fontSize: 22, fontWeight: '900' }} numberOfLines={1}>
@@ -536,12 +579,14 @@ function RestaurantCard({
   rank,
   dim,
   servesHere,
+  promos,
   onPress,
 }: {
   item: RestaurantSummary;
   rank: number | null;
   dim: boolean;
   servesHere: boolean;
+  promos: PlatformCampaignDto[];
   onPress: () => void;
 }) {
   const cover = photoUrl(item.imageUrl);
@@ -586,6 +631,7 @@ function RestaurantCard({
           ) : null}
           {item.packageCount ? <Ribbon color={colors.warning} label={`🎁 ${item.packageCount} paket`} /> : null}
         </View>
+        <CoverPromoBar campaigns={promos} />
         <View
           style={{
             position: 'absolute',

@@ -573,6 +573,8 @@ model PlatformCampaign {
   minOrderAmount   Int                  @default(0)
   // Doluysa yalnızca bu kodu yazan müşteri yararlanır (büyük harf, benzersiz)
   code             String?              @unique
+  // Gizli kupon: listede ve restoran kapaklarında gösterilmez, yalnızca kodu bilen kullanır
+  hidden           Boolean              @default(false)
   firstOrderOnly   Boolean              @default(false)
   // Müşteri başına kullanım; null: sınırsız
   perCustomerLimit Int?                 @default(1)

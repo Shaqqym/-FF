@@ -32,18 +32,24 @@ import { formatOrderTime } from '../format';
 import { colors, ui } from '../theme';
 import { useAsync } from '../useAsync';
 import { chunk, useLayout } from '../layout';
+import { usePlatformCampaigns } from '../coupon';
+import { CoverPromoBar, RestaurantPromos } from './Promos';
 
 export function RestaurantScreen({
   restaurant,
   cart,
   onBack,
   onCheckout,
+  onOpenReferral,
 }: {
   restaurant: RestaurantSummary;
   cart: Cart;
   onBack: () => void;
   onCheckout: () => void;
+  onOpenReferral?: () => void;
 }) {
+  // ÜFF kampanyaları ve açık kuponlar (bu restorana uygun olanlar)
+  const platform = usePlatformCampaigns(restaurant.id);
   const { data, error, loading, reload } = useAsync(
     () => api.restaurant(restaurant.id),
     [restaurant.id],
@@ -95,17 +101,19 @@ export function RestaurantScreen({
       ) : (
         <ScrollView contentContainerStyle={{ padding: 16, paddingHorizontal: pad, gap: 16, paddingBottom: 120 }}>
           {cover ? (
-            <Image
-              source={{ uri: cover }}
-              style={{
-                width: '100%',
-                aspectRatio: wide ? 3.6 : columns > 1 ? 2.8 : 2,
-                borderRadius: 14,
-                backgroundColor: colors.brandSoft,
-              }}
-              resizeMode="cover"
-              accessibilityIgnoresInvertColors
-            />
+            <View style={{ borderRadius: 14, overflow: 'hidden' }}>
+              <Image
+                source={{ uri: cover }}
+                style={{
+                  width: '100%',
+                  aspectRatio: wide ? 3.6 : columns > 1 ? 2.8 : 2,
+                  backgroundColor: colors.brandSoft,
+                }}
+                resizeMode="cover"
+                accessibilityIgnoresInvertColors
+              />
+              <CoverPromoBar campaigns={platform} />
+            </View>
           ) : null}
           <View style={{ gap: 4 }}>
             {info.description ? <Text style={ui.muted}>{info.description}</Text> : null}
@@ -152,6 +160,8 @@ export function RestaurantScreen({
               <Text style={{ color: '#fff' }}>ÜFF kampanyası: bu restorandan siparişte teslimat ücreti yok.</Text>
             </View>
           ) : null}
+
+          <RestaurantPromos campaigns={platform} onOpenReferral={onOpenReferral} />
 
           {data?.campaigns.map((c) => (
             <View key={c.id} style={[ui.card, { backgroundColor: colors.brand, borderColor: colors.brand, gap: 4 }]}>

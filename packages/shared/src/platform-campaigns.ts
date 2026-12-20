@@ -36,11 +36,15 @@ export interface PlatformCampaignDto {
   endsAt: string | null;
   /** Kuponla gelen kampanya (müşteri kodu yazdı) */
   viaCode?: boolean;
+  /** Herkese açık kupon kodu (restoran kapaklarında gösterilir); gizli kuponda yok */
+  code?: string | null;
 }
 
 /** Yönetim paneli: tüm alanlar + kullanım */
 export interface AdminPlatformCampaignDto extends PlatformCampaignDto {
   code: string | null;
+  /** Gizli kupon: yalnızca kodu bilen kullanır, hiçbir yerde gösterilmez */
+  hidden: boolean;
   perCustomerLimit: number | null;
   active: boolean;
   createdAt: string;
@@ -62,6 +66,8 @@ export interface PlatformCampaignInput {
   minOrderAmount?: Kurus;
   /** Boş / null: kodsuz (herkese görünür) */
   code?: string | null;
+  /** Kuponu gizle (yalnızca kodu bilen kullanır) */
+  hidden?: boolean;
   firstOrderOnly?: boolean;
   /** null: sınırsız */
   perCustomerLimit?: number | null;
@@ -118,13 +124,13 @@ export function platformCampaignAppliesTo(c: Pick<PlatformCampaignDto, 'restaura
 }
 
 /**
- * Müşteriye en faydalı kampanya: önce sepet indirimi tutarı, eşitse ÜFFpara
- * iadesi tutarı. Kuponla gelen kampanyalar müşteri seçmeden uygulanmaz.
+ * Müşteriye en faydalı kodsuz kampanya. Kuponlu kampanyalar müşteri kodu
+ * uygulamadan (ya da kupona dokunmadan) kendiliğinden seçilmez.
  */
 export function bestPlatformCampaign<T extends PlatformCampaignDto>(campaigns: T[], base: Kurus) {
   let best: { campaign: T; value: Kurus } | null = null;
   for (const c of campaigns) {
-    if (c.viaCode) continue;
+    if (c.viaCode || c.code) continue;
     const value = platformCampaignAmount(c, base);
     if (value > 0 && (!best || value > best.value)) best = { campaign: c, value };
   }
@@ -146,4 +152,27 @@ export function platformCampaignLabel(
   if (c.minOrderAmount) s = `${format(c.minOrderAmount)} ve üzeri sepette ${s}`;
   if (c.firstOrderOnly) s += ' · ilk siparişe özel';
   return s;
+}
+
+/** Kapak rozeti için kısa metin: "%20 indirim", "50 TL indirim", "%10 ÜFFpara" */
+export function platformCampaignShort(
+  c: Pick<PlatformCampaignDto, 'kind' | 'type' | 'value'>,
+  format: (k: Kurus) => string,
+) {
+  if (c.kind === 'CASHBACK')
+    return c.type === 'PERCENT'
+      ? `%${c.value} ÜFFpara`
+      : `${Math.floor(c.value / POINT_VALUE_KURUS)} ÜFFpara`;
+  return c.type === 'PERCENT' ? `%${c.value} indirim` : `${format(c.value)} indirim`;
+}
+
+/** Gösterim sırası: önce kodsuz indirimler, sonra kuponlar, en son ÜFFpara iadeleri */
+const showRank = (c: Pick<PlatformCampaignDto, 'kind' | 'code'>) => (c.kind === 'CASHBACK' ? 2 : c.code ? 1 : 0);
+export function sortPlatformCampaigns<T extends PlatformCampaignDto>(campaigns: T[]): T[] {
+  return [...campaigns].sort((a, b) => showRank(a) - showRank(b));
+}
+
+/** Restorana uygun ÜFF kampanyaları, gösterim sırasıyla */
+export function platformCampaignsFor<T extends PlatformCampaignDto>(campaigns: T[], restaurantId: string): T[] {
+  return sortPlatformCampaigns(campaigns.filter((c) => platformCampaignAppliesTo(c, restaurantId)));
 }
