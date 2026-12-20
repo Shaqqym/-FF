@@ -5,8 +5,8 @@ import type {
   MenuImportMethod,
   MenuImportPlatform,
   OpeningHours,
-} from '@uff/shared';
-import { MENU_IMPORT_HOSTS } from '@uff/shared';
+} from './index.js';
+import { MENU_IMPORT_HOSTS } from './menu-import.js';
 
 /**
  * Restoran sayfasının HTML'inden menü taslağı çıkarır. Sırayla dener:
@@ -648,6 +648,51 @@ function restaurantInfo(blobs: { kind: string; value: Json }[]): {
   return { name: null, hours: null };
 }
 
+const COVER_KEYS =
+  /^(hero_?(listing_?)?image(_?url)?|cover_?(image|photo|picture)(_?url)?|banner_?image(_?url)?)$/i;
+const httpsUrl = (v: unknown): string | null => {
+  const s = str(isObj(v) ? (v.url ?? v.src) : v);
+  return s && /^https:\/\//i.test(s) ? s : null;
+};
+
+/**
+ * Restoranın kapak fotoğrafı: önce sayfa verisindeki hero/cover görseli
+ * (Yemeksepeti: vendor heroImage), sonra schema.org Restaurant.image,
+ * en son og:image.
+ */
+export function coverImageOf(
+  html: string,
+  blobs: { kind: string; value: Json }[],
+): string | null {
+  for (const b of blobs) {
+    if (b.kind !== 'data') continue;
+    for (const o of walk(b.value))
+      for (const [k, v] of Object.entries(o)) {
+        if (!COVER_KEYS.test(k)) continue;
+        const u = httpsUrl(Array.isArray(v) ? v[0] : v);
+        if (u) return u;
+      }
+  }
+  for (const b of blobs) {
+    if (b.kind !== 'ld') continue;
+    for (const o of walk(b.value)) {
+      const t = asArray(o['@type']).map(String);
+      if (!t.some((x) => /Restaurant|FoodEstablishment|LocalBusiness/.test(x)))
+        continue;
+      const u = httpsUrl(asArray(o.image)[0]);
+      if (u) return u;
+    }
+  }
+  const og =
+    /<meta[^>]+property=["']og:image(?::secure_url)?["'][^>]+content=["']([^"']+)/i.exec(
+      html,
+    )?.[1] ??
+    /<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:image["']/i.exec(
+      html,
+    )?.[1];
+  return og ? httpsUrl(decodeEntities(og)) : null;
+}
+
 function titleOf(html: string): string | null {
   const t = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(html)?.[1];
   return t ? cleanText(t) : null;
@@ -684,6 +729,7 @@ export function parseMenuHtml(
 ): MenuImportDraft {
   const blobs = jsonBlobsOf(html);
   const info = restaurantInfo(blobs);
+  const coverImageUrl = coverImageOf(html, blobs);
   const attempts: [
     MenuImportMethod,
     (b: typeof blobs, w: string[]) => MenuImportDraftCategory[],
@@ -710,6 +756,7 @@ export function parseMenuHtml(
         sourceUrl: url,
         restaurantName: info.name ?? titleOf(html),
         openingHours: info.hours,
+        coverImageUrl,
         categories,
         warnings,
       };
@@ -720,6 +767,7 @@ export function parseMenuHtml(
     sourceUrl: url,
     restaurantName: info.name ?? titleOf(html),
     openingHours: info.hours,
+    coverImageUrl,
     categories: [],
     warnings: [],
   };

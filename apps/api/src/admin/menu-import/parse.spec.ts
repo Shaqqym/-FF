@@ -5,12 +5,17 @@ import {
   parseMenuHtml,
   priceToKurus,
   visibleText,
-} from './parse.js';
+} from '@uff/shared';
 import { imageUrlAllowed } from './menu-import.service.js';
 import { checkStoreUrl } from './fetch.js';
 
 // Yemeksepeti sayfasının yapısını taklit eden örnek (2026-12'de gerçek sayfada görülen biçim)
 const apollo = {
+  'Vendor:abcd': {
+    __typename: 'Vendor',
+    name: 'Örnek Pide',
+    heroImage: 'https://images.deliveryhero.io/image/fd-tr/LH/abcd-hero.jpg',
+  },
   'RestaurantMenu:1': {
     __typename: 'RestaurantMenu',
     expeditionType: 'DELIVERY',
@@ -94,6 +99,16 @@ const ysHtml = `<!doctype html><html><head><title>Örnek Pide - Yemeksepeti</tit
 </body></html>`;
 
 describe('menü içe aktarma: HTML okuma', () => {
+  it('kapak fotoğrafı yoksa og:image kullanır', () => {
+    const d = parseMenuHtml(
+      '<html><head><meta property="og:image" content="https://images.deliveryhero.io/x/cover.jpg?a=1&amp;b=2"></head><body></body></html>',
+      null,
+    );
+    expect(d.coverImageUrl).toBe(
+      'https://images.deliveryhero.io/x/cover.jpg?a=1&b=2',
+    );
+  });
+
   it('Yemeksepeti Apollo önbelleğinden kategori sırası, boylar ve fiyatları okur', () => {
     const d = parseMenuHtml(ysHtml, null);
     expect(d.method).toBe('yemeksepeti');
@@ -102,6 +117,9 @@ describe('menü içe aktarma: HTML okuma', () => {
       'https://www.yemeksepeti.com/restaurant/abcd/ornek-pide-abcd',
     );
     expect(d.restaurantName).toBe('Örnek Pide');
+    expect(d.coverImageUrl).toBe(
+      'https://images.deliveryhero.io/image/fd-tr/LH/abcd-hero.jpg',
+    );
     expect(d.categories.map((c) => c.name)).toEqual(['Pideler', 'İçecekler']);
     const [pide, lahNormal, lahBuyuk] = d.categories[0]!.items;
     expect(pide).toMatchObject({

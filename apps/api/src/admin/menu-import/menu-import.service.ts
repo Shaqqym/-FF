@@ -25,7 +25,7 @@ import {
   parseMenuHtml,
   platformOf,
   visibleText,
-} from './parse.js';
+} from '@uff/shared';
 
 /** Sayfa metninden menü çıkaran model; MENU_IMPORT_MODEL ile değiştirilebilir. */
 const DEFAULT_MODEL = 'claude-sonnet-5-5';
@@ -48,7 +48,7 @@ const IMAGE_GAP_MS = 300;
 const fold = (s: string) => s.trim().toLocaleLowerCase('tr-TR');
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-export function imageUrlAllowed(raw: string): URL | null {
+export function imageUrlAllowed(raw: string, cover = false): URL | null {
   try {
     const u = new URL(raw);
     if (u.protocol !== 'https:') return null;
@@ -57,7 +57,7 @@ export function imageUrlAllowed(raw: string): URL | null {
       return null;
     // Delivery Hero fotoğrafları boyut parametresiyle küçültülebilir
     if (/deliveryhero\.io$|dhmedia\.io$/.test(host) && !u.search)
-      u.search = '?width=800&height=600';
+      u.search = cover ? '?width=1600' : '?width=800&height=600';
     return u;
   } catch {
     return null;
@@ -93,6 +93,7 @@ export const commitSchema = z.object({
   mode: z.enum(['append', 'replace']),
   downloadImages: z.boolean(),
   openingHours: hoursSchema.nullable(),
+  coverImageUrl: z.string().max(2000).nullable().optional(),
   categories: z
     .array(
       z.object({
@@ -249,6 +250,7 @@ export class MenuImportService {
       sourceUrl: sourceUrl || null,
       restaurantName: null,
       openingHours: null,
+      coverImageUrl: null,
       categories,
       warnings: [
         'Menü yapay zekâyla metinden okundu: ürün adlarını ve fiyatları tek tek kontrol edin. Fotoğraflar metinden alınamaz.',
@@ -405,7 +407,12 @@ export class MenuImportService {
     const totalItems = input.categories.reduce((n, c) => n + c.items.length, 0);
     if (!totalItems) throw new BadRequestException('Aktarılacak ürün yok');
 
-    const pendingImages: { itemId: string; url: string }[] = [];
+    // itemId null: restoranın kapak fotoğrafı
+    const pendingImages: { itemId: string | null; url: string }[] = [];
+    const cover = input.coverImageUrl
+      ? imageUrlAllowed(input.coverImageUrl, true)
+      : null;
+    if (cover) pendingImages.push({ itemId: null, url: cover.href });
     const record = await this.prisma.$transaction(
       async (tx) => {
         if (input.mode === 'replace') {
@@ -518,7 +525,7 @@ export class MenuImportService {
   async downloadImages(
     restaurantId: string,
     importId: string,
-    list: { itemId: string; url: string }[],
+    list: { itemId: string | null; url: string }[],
   ) {
     let ok = 0;
     let failed = 0;
@@ -536,10 +543,16 @@ export class MenuImportService {
         if (!mime || data.length > MAX_IMAGE_BYTES)
           throw new Error('Desteklenmeyen fotoğraf');
         const saved = await this.images.save(restaurantId, data, mime);
-        await this.prisma.menuItem.update({
-          where: { id: itemId },
-          data: { imageUrl: saved },
-        });
+        if (itemId)
+          await this.prisma.menuItem.update({
+            where: { id: itemId },
+            data: { imageUrl: saved },
+          });
+        else
+          await this.prisma.restaurant.update({
+            where: { id: restaurantId },
+            data: { imageUrl: saved },
+          });
         ok++;
       } catch {
         failed++;

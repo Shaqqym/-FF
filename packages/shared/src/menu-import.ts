@@ -47,6 +47,8 @@ export interface MenuImportDraft {
   sourceUrl: string | null;
   restaurantName: string | null;
   openingHours: OpeningHours | null;
+  /** Restoranın kapak fotoğrafı (sayfadaki büyük görsel), bulunduysa */
+  coverImageUrl: string | null;
   categories: MenuImportDraftCategory[];
   /** Kontrol edilmesi gerekenler, ör. "3 üründe fiyat bulunamadı" */
   warnings: string[];
@@ -89,6 +91,8 @@ export interface MenuImportCommitRequest {
   downloadImages: boolean;
   /** Bulunan çalışma saatlerini restorana da yaz */
   openingHours: OpeningHours | null;
+  /** Verilirse indirilip restoranın kapak fotoğrafı yapılır */
+  coverImageUrl?: string | null;
   categories: MenuImportDraftCategory[];
   consent: MenuImportConsent;
 }

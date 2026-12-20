@@ -7,6 +7,10 @@ import {
   MENU_IMPORT_CONSENT_LABELS,
   MENU_IMPORT_PLATFORM_LABELS,
   WEEKDAY_LABELS_TR,
+  draftItemCount,
+  looksBlocked,
+  parseMenuHtml,
+  visibleText,
   type MenuImportConsentMethod,
   type MenuImportDraft,
   type MenuImportRecord,
@@ -87,6 +91,7 @@ export function MenuImport() {
   const [draft, setDraft] = useState<MenuImportDraft | null>(null);
   const [cats, setCats] = useState<EditCategory[]>([]);
   const [useHours, setUseHours] = useState(false);
+  const [useCover, setUseCover] = useState(false);
   const [mode, setMode] = useState<"append" | "replace">("append");
   const [images, setImages] = useState(true);
 
@@ -137,11 +142,30 @@ export function MenuImport() {
       if (source === "url") d = await api.menuImportUrl(id, url.trim());
       else if (source === "html") {
         if (!file) throw new Error("Kaydettiğiniz .html dosyasını seçin");
-        d = await api.menuImportHtml(id, await file.text());
+        // Sayfa tarayıcıda okunur: çok MB'lık dosya sunucuya gönderilmez.
+        const html = await file.text();
+        if (!/<html|<script|<body/i.test(html)) throw new Error("Bu dosya bir web sayfası (HTML) değil");
+        if (looksBlocked(html))
+          throw new Error(
+            'Kaydedilen sayfa "erişim engellendi" sayfası. Sayfayı tarayıcıda normal açıp menü göründükten sonra kaydedin.',
+          );
+        const parsed = parseMenuHtml(html, null);
+        if (draftItemCount(parsed)) d = parsed;
+        else {
+          // Yapı tanınmadı: yalnızca görünen metin yapay zekâya gider (sunucuda ANTHROPIC_API_KEY gerekir)
+          const pageText = visibleText(html).slice(0, 400_000);
+          if (pageText.length < 20)
+            throw new Error(
+              "Bu sayfada menü bulunamadı. Sayfanın menü kısmı tamamen yüklendikten sonra kaydettiğinizden emin olun.",
+            );
+          const ai = await api.menuImportText(id, pageText, null);
+          d = { ...ai, coverImageUrl: parsed.coverImageUrl };
+        }
       } else d = await api.menuImportText(id, text, url.trim() || null);
       setDraft(d);
       setCats(toEdit(d));
       setUseHours(!!d.openingHours);
+      setUseCover(!!d.coverImageUrl);
     } catch (e) {
       setError((e as Error).message);
       setDraft(null);
@@ -179,6 +203,7 @@ export function MenuImport() {
         mode,
         downloadImages: images,
         openingHours: useHours ? draft.openingHours : null,
+        coverImageUrl: useCover ? draft.coverImageUrl : null,
         categories: chosen.map((c) => ({
           name: c.name.trim(),
           items: c.items.map((i) => ({
@@ -324,6 +349,17 @@ export function MenuImport() {
               {w}
             </p>
           ))}
+
+          {draft.coverImageUrl ? (
+            <div className="import-cover">
+              <label className="check">
+                <input type="checkbox" checked={useCover} onChange={(e) => setUseCover(e.target.checked)} />
+                Kapak fotoğrafını da restorana yaz (mevcut kapak fotoğrafının yerine geçer)
+              </label>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={draft.coverImageUrl} alt="Kapak fotoğrafı" referrerPolicy="no-referrer" />
+            </div>
+          ) : null}
 
           {draft.openingHours ? (
             <div className="import-hours">
