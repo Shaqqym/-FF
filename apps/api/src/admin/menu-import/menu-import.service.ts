@@ -25,7 +25,7 @@ import {
   parseMenuHtml,
   platformOf,
   visibleText,
-} from './parse.js';
+} from '@uff/shared';
 
 /** Sayfa metninden menü çıkaran model; MENU_IMPORT_MODEL ile değiştirilebilir. */
 const DEFAULT_MODEL = 'claude-sonnet-5-5';

@@ -4,7 +4,7 @@ import {
   HttpException,
   HttpStatus,
 } from '@nestjs/common';
-import { platformOf } from './parse.js';
+import { platformOf } from '@uff/shared';
 
 /**
  * Restoranın kendi mağaza sayfasını tek istekle indirir. Toplu tarama yok:

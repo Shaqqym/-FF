@@ -7,6 +7,10 @@ import {
   MENU_IMPORT_CONSENT_LABELS,
   MENU_IMPORT_PLATFORM_LABELS,
   WEEKDAY_LABELS_TR,
+  draftItemCount,
+  looksBlocked,
+  parseMenuHtml,
+  visibleText,
   type MenuImportConsentMethod,
   type MenuImportDraft,
   type MenuImportRecord,
@@ -137,7 +141,24 @@ export function MenuImport() {
       if (source === "url") d = await api.menuImportUrl(id, url.trim());
       else if (source === "html") {
         if (!file) throw new Error("Kaydettiğiniz .html dosyasını seçin");
-        d = await api.menuImportHtml(id, await file.text());
+        // Sayfa tarayıcıda okunur: çok MB'lık dosya sunucuya gönderilmez.
+        const html = await file.text();
+        if (!/<html|<script|<body/i.test(html)) throw new Error("Bu dosya bir web sayfası (HTML) değil");
+        if (looksBlocked(html))
+          throw new Error(
+            'Kaydedilen sayfa "erişim engellendi" sayfası. Sayfayı tarayıcıda normal açıp menü göründükten sonra kaydedin.',
+          );
+        const parsed = parseMenuHtml(html, null);
+        if (draftItemCount(parsed)) d = parsed;
+        else {
+          // Yapı tanınmadı: yalnızca görünen metin yapay zekâya gider (sunucuda ANTHROPIC_API_KEY gerekir)
+          const pageText = visibleText(html).slice(0, 400_000);
+          if (pageText.length < 20)
+            throw new Error(
+              "Bu sayfada menü bulunamadı. Sayfanın menü kısmı tamamen yüklendikten sonra kaydettiğinizden emin olun.",
+            );
+          d = await api.menuImportText(id, pageText, null);
+        }
       } else d = await api.menuImportText(id, text, url.trim() || null);
       setDraft(d);
       setCats(toEdit(d));

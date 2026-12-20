@@ -5,8 +5,8 @@ import type {
   MenuImportMethod,
   MenuImportPlatform,
   OpeningHours,
-} from '@uff/shared';
-import { MENU_IMPORT_HOSTS } from '@uff/shared';
+} from './index.js';
+import { MENU_IMPORT_HOSTS } from './menu-import.js';
 
 /**
  * Restoran sayfasının HTML'inden menü taslağı çıkarır. Sırayla dener:

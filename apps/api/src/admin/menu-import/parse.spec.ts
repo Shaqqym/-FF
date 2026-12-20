@@ -5,7 +5,7 @@ import {
   parseMenuHtml,
   priceToKurus,
   visibleText,
-} from './parse.js';
+} from '@uff/shared';
 import { imageUrlAllowed } from './menu-import.service.js';
 import { checkStoreUrl } from './fetch.js';
 
