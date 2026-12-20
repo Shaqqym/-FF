@@ -13,6 +13,7 @@ import { PlatformModule } from './platform/platform.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { RealtimeModule } from './realtime/realtime.module.js';
 import { ReferralModule } from './referral/referral.module.js';
+import { PlatformCampaignsModule } from './campaigns/platform-campaigns.module.js';
 
 @Module({
   imports: [
@@ -21,6 +22,7 @@ import { ReferralModule } from './referral/referral.module.js';
     AuthModule,
     PlatformModule,
     ReferralModule,
+    PlatformCampaignsModule,
     HealthModule,
     RealtimeModule,
     PaymentsModule,

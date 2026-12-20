@@ -4,6 +4,7 @@ import type {
   AdminCustomerSort,
   AdminLoginResponse,
   AdminOverview,
+  AdminPlatformCampaignDto,
   AdminPasswordResetDto,
   AdminReferralList,
   AdminRestaurantDetail,
@@ -11,6 +12,7 @@ import type {
   MenuImportCommitResponse,
   MenuImportDraft,
   MenuImportRecord,
+  PlatformCampaignInput,
   PlatformSettingsDto,
   PlatformSettingsInput,
   ReportPeriod,
@@ -101,6 +103,21 @@ export const api = {
   retryRefund: (orderId: string) =>
     call<{ ok: boolean; message: string }>(`/admin/orders/${encodeURIComponent(orderId)}/refund`, { method: "POST" }),
   settings: () => call<PlatformSettingsDto>("/admin/settings"),
+  platformCampaigns: () => call<AdminPlatformCampaignDto[]>("/admin/platform-campaigns"),
+  createPlatformCampaign: (input: PlatformCampaignInput) =>
+    call<AdminPlatformCampaignDto[]>("/admin/platform-campaigns", { method: "POST", body: JSON.stringify(input) }),
+  updatePlatformCampaign: (id: string, input: PlatformCampaignInput) =>
+    call<AdminPlatformCampaignDto[]>(`/admin/platform-campaigns/${encodeURIComponent(id)}`, {
+      method: "PUT",
+      body: JSON.stringify(input),
+    }),
+  setPlatformCampaignActive: (id: string, active: boolean) =>
+    call<AdminPlatformCampaignDto[]>(`/admin/platform-campaigns/${encodeURIComponent(id)}/active`, {
+      method: "PATCH",
+      body: JSON.stringify({ active }),
+    }),
+  deletePlatformCampaign: (id: string) =>
+    call<AdminPlatformCampaignDto[]>(`/admin/platform-campaigns/${encodeURIComponent(id)}`, { method: "DELETE" }),
   saveSettings: (input: PlatformSettingsInput) =>
     call<PlatformSettingsDto>("/admin/settings", { method: "POST", body: JSON.stringify(input) }),
   tickets: (status: SupportStatus | "ALL") => call<SupportTicketDto[]>(`/admin/support?status=${status}`),

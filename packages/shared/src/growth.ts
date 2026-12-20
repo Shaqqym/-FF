@@ -190,7 +190,8 @@ export type PointReason =
   | 'ORDER_PAYMENT'
   | 'ORDER_REFUND'
   | 'REFUND_TO_WALLET'
-  | 'REFERRAL_REWARD';
+  | 'REFERRAL_REWARD'
+  | 'CAMPAIGN_CASHBACK';
 
 export const POINT_REASON_LABELS_TR: Record<PointReason, string> = {
   GAME_WIN: 'Oyun ödülü',
@@ -198,6 +199,7 @@ export const POINT_REASON_LABELS_TR: Record<PointReason, string> = {
   ORDER_REFUND: 'Sipariş iptali, iade',
   REFUND_TO_WALLET: 'Sipariş iadesi (karttan cüzdana)',
   REFERRAL_REWARD: 'Arkadaş daveti ödülü',
+  CAMPAIGN_CASHBACK: 'ÜFF kampanyası iadesi',
 };
 
 /** Karttan cüzdana iade: ödenen tutar kadar ÜFFpara (küsurat müşteri lehine yukarı yuvarlanır) */

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { PACKAGE_SIZE_INFO, PACKAGE_SIZES, type PackageSize, type PlatformSettingsDto } from "@uff/shared";
 import { api } from "@/lib/api";
+import { PlatformCampaigns } from "./PlatformCampaigns";
 
 const toTL = (kurus: number) => String(kurus / 100).replace(".", ",");
 const parseTL = (s: string) => {
@@ -10,7 +11,7 @@ const parseTL = (s: string) => {
   return Number.isFinite(n) && n > 0 ? Math.round(n * 100) : null;
 };
 
-/** Platform ayarları: ücretsiz teslimat kampanyası ve sürpriz paket fiyat sınırları. */
+/** Platform ayarları: ücretsiz teslimat, ÜFF kampanyaları ve sürpriz paket fiyat sınırları. */
 export function PlatformSettings() {
   const [settings, setSettings] = useState<PlatformSettingsDto | null>(null);
   const [prices, setPrices] = useState<Record<PackageSize, string>>({ SMALL: "", MEDIUM: "", LARGE: "" });
@@ -88,6 +89,8 @@ export function PlatformSettings() {
           </button>
         </div>
       </section>
+
+      <PlatformCampaigns />
 
       <form className="card" onSubmit={savePrices}>
         <h2>Sürpriz paket fiyat sınırları</h2>

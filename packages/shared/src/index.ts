@@ -15,3 +15,4 @@ export * from './games.js';
 export * from './platform.js';
 export * from './menu-import.js';
 export * from './menu-parse.js';
+export * from './platform-campaigns.js';

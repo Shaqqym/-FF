@@ -36,6 +36,7 @@ import { PushService } from '../platform/push.service.js';
 import { SettingsService } from '../platform/settings.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { ReferralService } from '../referral/referral.service.js';
+import { PlatformCampaignsService } from '../campaigns/platform-campaigns.service.js';
 import { OrdersGateway } from '../realtime/orders.gateway.js';
 import { buildEarningsReport } from './earnings.js';
 import { commissionPercent } from '../auth/restaurant-terms.js';
@@ -56,6 +57,7 @@ export class OrdersService {
     private readonly settings: SettingsService,
     private readonly push: PushService,
     private readonly referral: ReferralService,
+    private readonly platformCampaigns: PlatformCampaignsService,
   ) {}
 
   /**
@@ -232,7 +234,28 @@ export class OrdersService {
     const delivery = noCampaigns
       ? { deliveryFee: restaurant.deliveryFee, waived: 0 }
       : await this.settings.deliveryFee(restaurant.deliveryFee);
-    const payable = subtotal + delivery.deliveryFee - campaignDiscount;
+    // ÜFF kampanyası (yönetim panelinden; ÜFF karşılar): restoran
+    // kampanyasıyla birlikte, onun düşüldüğü sepet tutarı üzerinden
+    let platform: Awaited<ReturnType<PlatformCampaignsService['resolveForOrder']>> = null;
+    if (noCampaigns) {
+      if (input.couponCode || input.platformCampaignId)
+        throw new BadRequestException(CAMPAIGNS_BLOCKED);
+    } else {
+      platform = await this.platformCampaigns.resolveForOrder({
+        customerId: customer.id,
+        restaurantId: restaurant.id,
+        base: subtotal - campaignDiscount,
+        platformCampaignId: input.platformCampaignId,
+        couponCode: input.couponCode,
+      });
+    }
+    const platformDiscount = platform?.discount ?? 0;
+    const payable =
+      subtotal + delivery.deliveryFee - campaignDiscount - platformDiscount;
+    if (online && payable <= 0)
+      throw new BadRequestException(
+        'Kampanyayla tutarın tamamı karşılanıyor, ödeme yöntemi olarak kapıda ödemeyi seç',
+      );
 
     const blocked = await this.prisma.customerBlock.findUnique({
       where: {
@@ -311,6 +334,10 @@ export class OrdersService {
               campaignTitle: campaign?.campaign.title ?? null,
               pointsUsed,
               pointsDiscount,
+              platformCampaignId: platform?.campaign.id ?? null,
+              platformCampaignTitle: platform?.campaign.title ?? null,
+              platformDiscount,
+              platformCashback: platform?.cashback ?? 0,
               total: payable - pointsDiscount,
               prepMinutes: times.prepMinutes,
               etaMinutes: times.etaMinutes,
@@ -504,6 +531,7 @@ export class OrdersService {
         select: {
           total: true,
           pointsDiscount: true,
+          platformDiscount: true,
           subtotal: true,
           deliveryFee: true,
           paymentMethod: true,
@@ -521,13 +549,14 @@ export class OrdersService {
         _count: { _all: true },
       }),
     ]);
-    // Puanla ödenen kısım restorana platformca ödenir: kazanca dahil
+    // Puanla ödenen kısım ve ÜFF kampanyası indirimi restorana platformca
+    // ödenir: kazanca dahil
     return buildEarningsReport(
       period,
       range,
-      delivered.map(({ pointsDiscount, ...r }) => ({
+      delivered.map(({ pointsDiscount, platformDiscount, ...r }) => ({
         ...r,
-        total: r.total + pointsDiscount,
+        total: r.total + pointsDiscount + platformDiscount,
       })),
       closed,
     );
@@ -594,7 +623,10 @@ export class OrdersService {
     )
       dto = await this.payments.askRefundChoice(id);
     // Davetle gelen müşterinin ilk uygun siparişi: davet edene ödül (bir kez)
-    if (status === 'DELIVERED') await this.referral.rewardIfEligible(id);
+    if (status === 'DELIVERED') {
+      await this.referral.rewardIfEligible(id);
+      await this.platformCampaigns.cashbackIfEligible(id);
+    }
     this.notifyStatus(dto, current.customerId);
     return dto;
   }

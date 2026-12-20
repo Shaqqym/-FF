@@ -71,6 +71,12 @@ export function Receipt({
           <span>-{formatTRY(order.campaignDiscount)}</span>
         </div>
       ) : null}
+      {order.platformDiscount ? (
+        <div className="r-row">
+          <span>ÜFF kampanyası{order.platformCampaignTitle ? ` (${order.platformCampaignTitle})` : ""}, ÜFF öder</span>
+          <span>-{formatTRY(order.platformDiscount)}</span>
+        </div>
+      ) : null}
       {order.pointsDiscount ? (
         <div className="r-row">
           <span>Puanla ödendi ({order.pointsUsed} puan, ÜFF öder)</span>
@@ -81,7 +87,7 @@ export function Receipt({
         <span>
           {isPrepaid(order)
             ? "ONLINE ÖDENDİ"
-            : order.pointsDiscount || order.campaignDiscount
+            : order.pointsDiscount || order.campaignDiscount || order.platformDiscount
               ? "KAPIDA ALINACAK"
               : "TOPLAM"}
         </span>

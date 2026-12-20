@@ -6,6 +6,8 @@ export interface AdminDeliveredRow {
   commissionBps?: number | null;
   total: number;
   pointsDiscount: number;
+  /** ÜFF kampanyası indirimi (ÜFF karşılar) */
+  platformDiscount?: number;
   subtotal: number;
   deliveryFee: number;
   paymentMethod: PaymentMethod;
@@ -58,8 +60,9 @@ export function buildStats(
   const prep: number[] = [];
   const delivery: number[] = [];
   for (const o of delivered) {
-    // Puanla ödenen kısım restorana platformca ödenir: kazanca dahil
-    const total = o.total + o.pointsDiscount;
+    // Puanla ödenen kısım ve ÜFF kampanyası indirimi restorana platformca
+    // ödenir: kazanca dahil
+    const total = o.total + o.pointsDiscount + (o.platformDiscount ?? 0);
     revenue += total;
     subtotal += o.subtotal;
     deliveryFee += o.deliveryFee;
