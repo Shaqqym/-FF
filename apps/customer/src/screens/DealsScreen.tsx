@@ -151,7 +151,7 @@ export function DealsScreen({
           <View style={{ gap: 4, marginTop: 12 }}>
             <Text style={ui.h2}>🎁 ÜFF kampanyaları</Text>
             <Text style={ui.muted}>
-              ÜFF'ten, restoran kampanyalarıyla birlikte geçerli. Koşulu sağlayan sepette kendiliğinden uygulanır.
+              ÜFF'ten, restoran kampanyalarıyla birlikte geçerli. Kodsuz olanlar sepette kendiliğinden, kuponlar kodu yazınca ya da dokununca uygulanır.
             </Text>
           </View>
           {platform.map((c) => (
@@ -159,6 +159,9 @@ export function DealsScreen({
               <Text style={{ fontWeight: '800', color: colors.brand }}>🎁 {c.title}</Text>
               <Text>{platformCampaignLabel(c, formatTRY)}</Text>
               {c.restaurantIds.length ? <Text style={ui.muted}>Seçili restoranlarda</Text> : null}
+              {c.code ? (
+                <Text style={{ fontWeight: '900', color: colors.brand, letterSpacing: 1 }}>🎟️ Kupon kodu: {c.code}</Text>
+              ) : null}
               {c.description ? <Text style={ui.muted}>{c.description}</Text> : null}
               {c.endsAt ? (
                 <Text style={ui.muted}>

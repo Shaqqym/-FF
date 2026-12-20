@@ -39,6 +39,7 @@ import { colors, ui } from '../theme';
 import { AuthForm } from './AuthForm';
 import { AddressForm, useAddresses } from './Addresses';
 import { CheckoutLegalNotice } from '../WebFooter';
+import { takePendingCoupon } from '../coupon';
 
 /** Sepette yapılan seçimler; ödeme adımına taşınır */
 export interface CheckoutDraft {
@@ -143,6 +144,10 @@ export function CartScreen({
       .platformCampaigns(restaurantId)
       .then(setPlatformList)
       .catch(() => undefined);
+    // Restoran sayfasında "Kuponu kullan"a dokunduysa kupon kendiliğinden uygulanır
+    const pending = takePendingCoupon();
+    if (pending) void applyCoupon(pending);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [restaurantId, customer, noCampaigns]);
 
   // Sepet eski olabilir (uygulama kapanıp açıldı): güncel menü ve fiyatlarla eşitle
@@ -265,15 +270,15 @@ export function CartScreen({
     });
   }
 
-  async function applyCoupon() {
-    const code = couponText.trim();
+  async function applyCoupon(given?: string) {
+    const code = (given ?? couponText).trim();
     if (!code || !restaurantId) return;
     setCouponError(null);
     setCouponBusy(true);
     try {
       const c = await api.checkCoupon(code, restaurantId);
       setCoupon({ code, campaign: c });
-      setCouponText('');
+      if (!given) setCouponText('');
     } catch (e) {
       setCouponError((e as Error).message);
     } finally {
@@ -387,7 +392,10 @@ export function CartScreen({
                 campaign={c}
                 base={t.platformBase}
                 selected={platformChosen?.id === c.id && !!t.platform}
-                onPress={() => setPlatformId(platformChosen?.id === c.id ? null : c.id)}
+                badge={c.code ? `Kupon: ${c.code} · dokun, uygulansın` : undefined}
+                onPress={() =>
+                  c.code ? void applyCoupon(c.code) : setPlatformId(platformChosen?.id === c.id ? null : c.id)
+                }
               />
             ))
           )}

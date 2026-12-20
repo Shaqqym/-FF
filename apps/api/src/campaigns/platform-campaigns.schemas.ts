@@ -23,6 +23,7 @@ export const platformCampaignSchema = z
       .refine((s) => !s || COUPON_CODE_RE.test(s), 'Kupon kodu 3-20 harf/rakam olmalı (boşluksuz)')
       .nullable()
       .optional(),
+    hidden: z.boolean().optional(),
     firstOrderOnly: z.boolean().optional(),
     perCustomerLimit: z.number().int().min(1).max(1000).nullable().optional(),
     restaurantIds: z.array(z.string().min(1).max(40)).max(500).optional(),
