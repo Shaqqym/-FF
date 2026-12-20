@@ -91,6 +91,7 @@ export function MenuImport() {
   const [draft, setDraft] = useState<MenuImportDraft | null>(null);
   const [cats, setCats] = useState<EditCategory[]>([]);
   const [useHours, setUseHours] = useState(false);
+  const [useCover, setUseCover] = useState(false);
   const [mode, setMode] = useState<"append" | "replace">("append");
   const [images, setImages] = useState(true);
 
@@ -157,12 +158,14 @@ export function MenuImport() {
             throw new Error(
               "Bu sayfada menü bulunamadı. Sayfanın menü kısmı tamamen yüklendikten sonra kaydettiğinizden emin olun.",
             );
-          d = await api.menuImportText(id, pageText, null);
+          const ai = await api.menuImportText(id, pageText, null);
+          d = { ...ai, coverImageUrl: parsed.coverImageUrl };
         }
       } else d = await api.menuImportText(id, text, url.trim() || null);
       setDraft(d);
       setCats(toEdit(d));
       setUseHours(!!d.openingHours);
+      setUseCover(!!d.coverImageUrl);
     } catch (e) {
       setError((e as Error).message);
       setDraft(null);
@@ -200,6 +203,7 @@ export function MenuImport() {
         mode,
         downloadImages: images,
         openingHours: useHours ? draft.openingHours : null,
+        coverImageUrl: useCover ? draft.coverImageUrl : null,
         categories: chosen.map((c) => ({
           name: c.name.trim(),
           items: c.items.map((i) => ({
@@ -345,6 +349,17 @@ export function MenuImport() {
               {w}
             </p>
           ))}
+
+          {draft.coverImageUrl ? (
+            <div className="import-cover">
+              <label className="check">
+                <input type="checkbox" checked={useCover} onChange={(e) => setUseCover(e.target.checked)} />
+                Kapak fotoğrafını da restorana yaz (mevcut kapak fotoğrafının yerine geçer)
+              </label>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={draft.coverImageUrl} alt="Kapak fotoğrafı" referrerPolicy="no-referrer" />
+            </div>
+          ) : null}
 
           {draft.openingHours ? (
             <div className="import-hours">

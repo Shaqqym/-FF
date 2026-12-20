@@ -745,6 +745,7 @@ a.button-link {
   font-size: 0.9rem;
 }
 .import-form label.check,
+.import-cover label.check,
 .import-hours label.check {
   flex-direction: row;
   align-items: flex-start;
@@ -776,6 +777,19 @@ a.button-link {
 }
 .import-hours {
   margin: 12px 0;
+}
+.import-cover {
+  margin: 12px 0;
+}
+.import-cover img {
+  display: block;
+  margin-top: 8px;
+  width: 100%;
+  max-width: 480px;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: 12px;
+  border: 1px solid var(--border);
 }
 .import-cat {
   border-top: 1px solid var(--border);
