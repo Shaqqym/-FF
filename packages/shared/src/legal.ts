@@ -40,9 +40,16 @@ export const LEGAL_PAGES: LegalPage[] = [
       {
         heading: 'Nasıl çalışır?',
         body:
-          'Siparişiniz doğrudan restorana iletilir. Yemeği restoran hazırlar ve kendi kuryesiyle ' +
-          'adresinize teslim eder. Ödemeyi kapıda nakit ya da kartla, online ödeme açıldığında ise ' +
-          'kartınızla güvenli ödeme altyapısı üzerinden yapabilirsiniz.',
+          'Siparişiniz ÜFF üzerinden anlaşmalı restorana iletilir. Yemeği restoran hazırlar ve kendi ' +
+          'kuryesiyle adresinize teslim eder. Ödemeyi kapıda nakit ya da kartla veya online olarak ' +
+          'kredi/banka kartınızla (Visa, MasterCard, Troy) iyzico güvenli ödeme altyapısı üzerinden ' +
+          'yapabilirsiniz. Sitemiz SSL sertifikasıyla korunur; kart bilgileriniz ÜFF tarafından görülmez ve saklanmaz.',
+      },
+      {
+        heading: 'Kimiz?',
+        body:
+          `ÜFF, ${c.address} adresinde faaliyet gösteren ${c.title} şahıs işletmesinin markasıdır. ` +
+          'Online siparişlerin satıcısı ve ödemeyi alan taraf ÜFF’tür.',
       },
       { heading: 'İşletme bilgileri', body: companyBlock() },
     ],
@@ -76,32 +83,32 @@ export const LEGAL_PAGES: LegalPage[] = [
       {
         heading: '1. Taraflar',
         body:
-          'SATICI: Siparişin verildiği restoran. Restoranın unvanı, adresi ve iletişim bilgileri sipariş ' +
-          'ekranında ve sipariş özetinde gösterilir.\n' +
-          `ARACI HİZMET SAĞLAYICI: ${companyLine()}.\n` +
+          `SATICI: ${companyLine()}.\n` +
+          'HAZIRLAYAN VE TESLİM EDEN İŞLETME: Siparişin verildiği, SATICI ile anlaşmalı restoran. ' +
+          'Restoranın adı ve iletişim bilgileri sipariş ekranında ve sipariş özetinde gösterilir.\n' +
           'ALICI: Siparişi veren ve sipariş sırasında adı, telefonu ve teslimat adresini bildiren kişi.',
       },
       {
         heading: '2. Konu',
         body:
-          'Bu sözleşme, ALICI’nın ÜFF web sitesi veya mobil uygulaması üzerinden SATICI’dan elektronik ' +
+          'Bu sözleşme, ALICI’nın ÜFF web sitesi (uffle.com.tr) veya mobil uygulaması üzerinden SATICI’dan elektronik ' +
           'ortamda sipariş verdiği yiyecek ve içeceklerin satışı ve teslimi ile ilgili olarak 6502 sayılı ' +
           'Tüketicinin Korunması Hakkında Kanun ve Mesafeli Sözleşmeler Yönetmeliği uyarınca tarafların hak ' +
-          've yükümlülüklerini düzenler. ÜFF, SATICI ile ALICI arasında aracılık eden elektronik ticaret ' +
-          'aracı hizmet sağlayıcıdır; ürünlerin satıcısı değildir.',
+          've yükümlülüklerini düzenler. Ürünler SATICI adına, anlaşmalı restoran tarafından hazırlanır ve teslim edilir.',
       },
       {
         heading: '3. Ürün, fiyat ve ödeme',
         body:
           'Siparişe konu ürünlerin adı, adedi, KDV dahil birim ve toplam fiyatları, teslimat ücreti ve ' +
           'ödeme yöntemi sipariş onayından önce sepet ekranında gösterilir ve sipariş özetinde yer alır. ' +
-          'Ödeme kapıda nakit, kapıda kart ya da (sunulduğunda) online kart ile yapılır. Online kart ' +
-          'ödemeleri lisanslı ödeme kuruluşu altyapısı üzerinden alınır; kart bilgileri ÜFF tarafından saklanmaz.',
+          'Ödeme kapıda nakit, kapıda kart ya da online kredi/banka kartı (Visa, MasterCard, Troy) ile yapılır. ' +
+          'Online kart ödemeleri lisanslı ödeme kuruluşu iyzico altyapısı üzerinden, 3D Secure ile alınır ve ' +
+          'SATICI’nın hesabına geçer; kart bilgileri ÜFF tarafından görülmez ve saklanmaz.',
       },
       {
         heading: '4. Teslimat',
         body:
-          'Ürünler, SATICI tarafından ALICI’nın bildirdiği teslimat adresine, sipariş ekranında gösterilen ' +
+          'Ürünler, SATICI adına anlaşmalı restoran tarafından ALICI’nın bildirdiği teslimat adresine, sipariş ekranında gösterilen ' +
           'tahmini süre içinde teslim edilir. Teslimat yalnızca restoranın hizmet verdiği mahallelere yapılır. ' +
           'Hava, trafik veya yoğunluk gibi nedenlerle gecikme olabilir; ALICI sipariş takip ekranından bilgilendirilir.',
       },
@@ -117,7 +124,7 @@ export const LEGAL_PAGES: LegalPage[] = [
         heading: '6. Ayıplı ürün',
         body:
           'Teslim edilen ürün eksik, hatalı veya ayıplı ise ALICI durumu teslimden sonra en kısa sürede ' +
-          'SATICI’ya veya ÜFF’e bildirir. Haklı bulunan durumlarda ürün yeniden gönderilir ya da ilgili ' +
+          'SATICI’ya veya restorana bildirir. Haklı bulunan durumlarda ürün yeniden gönderilir ya da ilgili ' +
           'tutar iade edilir.',
       },
       {
@@ -138,7 +145,7 @@ export const LEGAL_PAGES: LegalPage[] = [
   {
     slug: 'iptal-ve-iade',
     linkLabel: 'Teslimat ve İade Şartları',
-    title: 'Teslimat, İptal ve İade Şartları',
+    title: 'Teslimat ve İade Şartları',
     draftNotice: null,
     sections: [
       {
@@ -216,39 +223,89 @@ export const LEGAL_PAGES: LegalPage[] = [
     ],
   },
   {
-    slug: 'gizlilik-ve-kvkk',
-    linkLabel: 'Gizlilik Sözleşmesi ve KVKK',
-    title: KVKK_TEXT.title,
+    slug: 'gizlilik-sozlesmesi',
+    linkLabel: 'Gizlilik Sözleşmesi',
+    title: 'Gizlilik Sözleşmesi',
     draftNotice: null,
     sections: [
-      ...KVKK_TEXT.sections,
       {
-        heading: 'Çerezler ve tarayıcı depolama',
+        heading: '1. Kapsam',
+        body:
+          `Bu Gizlilik Sözleşmesi, ${c.brand} web sitesi (${c.website}) ve mobil uygulamasını kullanan ` +
+          `ziyaretçi ve müşterilerin bilgilerinin nasıl toplandığını, kullanıldığını ve korunduğunu açıklar. ` +
+          `Hizmet sağlayıcı ve veri sorumlusu: ${companyLine()}.`,
+      },
+      {
+        heading: '2. Toplanan bilgiler',
+        body:
+          'Hesap oluştururken ve sipariş verirken paylaştığınız ad soyad, telefon, e-posta, teslimat adresi; ' +
+          'sipariş içeriği, tutarlar ve ödeme yöntemi; puan, yorum ve cüzdan hareketleri; güvenlik için ' +
+          'oturum kayıtları toplanır.',
+      },
+      {
+        heading: '3. Bilgilerin kullanımı',
+        body:
+          'Bilgileriniz yalnızca siparişinizi almak, restorana iletmek ve teslim etmek, sipariş durumu ' +
+          'hakkında bilgi vermek, ödeme ve iadeleri yapmak, destek taleplerini yanıtlamak, hizmet ' +
+          'güvenliğini sağlamak ve yasal yükümlülükleri yerine getirmek için kullanılır. Bilgileriniz ' +
+          'reklam amacıyla kullanılmaz, satılmaz ve kiralanmaz.',
+      },
+      {
+        heading: '4. Bilgilerin paylaşımı',
+        body:
+          'Siparişin teslimi için ad, telefon, adres ve sipariş içeriği yalnızca siparişi hazırlayan ' +
+          'restoranla ve onun kuryesiyle paylaşılır. Online ödemeler için gerekli bilgiler lisanslı ödeme ' +
+          'kuruluşu iyzico ile paylaşılır. Bunların dışında bilgileriniz, yasal zorunluluk hâlinde yetkili ' +
+          'kamu kurumları dışında üçüncü kişilerle paylaşılmaz.',
+      },
+      {
+        heading: '5. Kart bilgileri ve ödeme güvenliği',
+        body:
+          'Online ödemede kart bilgileriniz SSL ile şifrelenmiş bağlantı üzerinden doğrudan iyzico’ya ' +
+          'iletilir ve 3D Secure ile doğrulanır. ÜFF kart numaranızı, son kullanma tarihini veya güvenlik ' +
+          'kodunu görmez ve saklamaz.',
+      },
+      {
+        heading: '6. SSL ve veri güvenliği',
+        body:
+          'Sitemizin ve uygulamamızın tüm sayfaları SSL sertifikası (https) ile korunur. Şifreniz geri ' +
+          'döndürülemez biçimde (özet olarak) saklanır. Bilgilerinize yetkisiz erişimi önlemek için gerekli ' +
+          'teknik ve idari tedbirler alınır.',
+      },
+      {
+        heading: '7. Çerezler ve tarayıcı depolama',
         body:
           'Web sitemiz reklam veya takip çerezi kullanmaz. Sepetiniz, seçtiğiniz mahalle ve oturumunuz ' +
           'yalnızca tarayıcınızın yerel depolamasında (localStorage) tutulur ve sitenin çalışması için gereklidir.',
       },
       {
-        heading: 'Kart bilgileri',
-        body:
-          'Online ödemede kart bilgileriniz doğrudan lisanslı ödeme kuruluşuna iletilir; ÜFF kart ' +
-          'numaranızı, son kullanma tarihini veya güvenlik kodunu görmez ve saklamaz.',
-      },
-      {
-        heading: 'Mobil uygulama izinleri',
+        heading: '8. Mobil uygulama izinleri',
         body:
           'ÜFF mobil uygulaması yalnızca, izin verirseniz, sipariş durumu bildirimleri göndermek için ' +
           'bildirim iznini kullanır. Konumunuza, kameranıza, fotoğraflarınıza veya rehberinize erişmez. ' +
-          'Uygulamada reklam veya üçüncü taraf takip aracı bulunmaz; verileriniz reklam amacıyla ' +
-          'kullanılmaz ve satılmaz.',
+          'Uygulamada reklam veya üçüncü taraf takip aracı bulunmaz.',
       },
       {
-        heading: 'Hesabınızı silme',
+        heading: '9. Haklarınız ve hesabınızı silme',
         body:
+          'Kişisel verilerinizle ilgili haklarınız KVKK Aydınlatma Metni’nde açıklanmıştır: /kvkk-aydinlatma-metni\n' +
           'Hesabınızı istediğiniz zaman uygulamada Hesabım > Kullanıcı bilgileri > Hesabı sil adımından kalıcı ' +
           'olarak silebilirsiniz. Ayrıntılar: /hesap-silme',
       },
+      {
+        heading: '10. Değişiklikler ve iletişim',
+        body:
+          'Bu sözleşme gerektiğinde güncellenir; güncel metin her zaman bu sayfada yayımlanır. ' +
+          `Sorularınız için: ${contactLine()}.`,
+      },
     ],
+  },
+  {
+    slug: 'kvkk-aydinlatma-metni',
+    linkLabel: 'KVKK Aydınlatma Metni',
+    title: KVKK_TEXT.title,
+    draftNotice: null,
+    sections: KVKK_TEXT.sections,
   },
   {
     slug: 'destek',
@@ -317,12 +374,15 @@ export const LEGAL_PAGES: LegalPage[] = [
   },
 ];
 
-/** Kısa adresler: /gizlilik → gizlilik-ve-kvkk (App Store gizlilik politikası bağlantısı) */
+/**
+ * Kısa ve eski adresler: /gizlilik → gizlilik-sozlesmesi (App Store gizlilik politikası
+ * bağlantısı). /gizlilik-ve-kvkk eski adrestir (iyzico başvurusu, uygulama), korunur.
+ */
 export const LEGAL_ALIASES: Record<string, string> = {
-  gizlilik: 'gizlilik-ve-kvkk',
-  'gizlilik-politikasi': 'gizlilik-ve-kvkk',
-  kvkk: 'gizlilik-ve-kvkk',
-  'gizlilik-sozlesmesi': 'gizlilik-ve-kvkk',
+  gizlilik: 'gizlilik-sozlesmesi',
+  'gizlilik-politikasi': 'gizlilik-sozlesmesi',
+  'gizlilik-ve-kvkk': 'gizlilik-sozlesmesi',
+  kvkk: 'kvkk-aydinlatma-metni',
   'teslimat-ve-iade': 'iptal-ve-iade',
   teslimat: 'iptal-ve-iade',
 };

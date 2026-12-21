@@ -105,8 +105,9 @@ mobil uygulamayla aynı API ve aynı hesaplarla. Altında yasal sayfalar vardır
 | Hakkımızda | `/hakkimizda` |
 | İletişim | `/iletisim` |
 | Mesafeli Satış Sözleşmesi | `/mesafeli-satis-sozlesmesi` |
-| İptal ve İade Koşulları | `/iptal-ve-iade` |
-| Gizlilik ve KVKK | `/gizlilik-ve-kvkk` |
+| Teslimat ve İade Şartları | `/iptal-ve-iade` (ve `/teslimat-ve-iade`) |
+| Gizlilik Sözleşmesi | `/gizlilik-sozlesmesi` (eski `/gizlilik-ve-kvkk` buraya gider) |
+| KVKK Aydınlatma Metni | `/kvkk-aydinlatma-metni` |
 
 1. Proje ekranında **+ Create** → **GitHub Repo** → **Shaqqym/-FF**.
 2. Yeni kutucuğun adını **Settings**'ten `web` yapın.

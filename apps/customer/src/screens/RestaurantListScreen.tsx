@@ -23,7 +23,7 @@ import { useSession } from '../session';
 import { usePlatformSettings } from '../settings';
 import { colors, shadow, ui } from '../theme';
 import { useAsync } from '../useAsync';
-import { WebFooter } from '../WebFooter';
+import { WebFooter, WebTrustBar } from '../WebFooter';
 import { chunk, useLayout } from '../layout';
 import { usePlatformCampaigns } from '../coupon';
 import { CoverPromoBar, PromoCarousel } from './Promos';
@@ -229,6 +229,7 @@ export function RestaurantListScreen({
             onPick={setArea}
             selected={area}
           />
+          <WebTrustBar />
 
           {activeOrders.map((o) => (
             <Pressable
