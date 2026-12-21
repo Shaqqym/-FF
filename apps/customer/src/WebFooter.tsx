@@ -42,6 +42,41 @@ export function WebFooter() {
   );
 }
 
+/**
+ * Ana sayfanın üstünde (yalnızca web): ödeme kuruluşu incelemesinde kart logoları ve
+ * güvenli ödeme bilgisi sayfa açılır açılmaz görünsün, aşağı kaydırmak gerekmesin.
+ */
+export function WebTrustBar() {
+  if (Platform.OS !== 'web') return null;
+  return (
+    <View
+      style={{
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        gap: 8,
+        paddingVertical: 8,
+        paddingHorizontal: 12,
+        borderRadius: 12,
+        borderWidth: 1,
+        borderColor: colors.border,
+        backgroundColor: colors.card,
+      }}
+    >
+      <Text style={[ui.muted, { fontSize: 12, fontWeight: '600' }]}>
+        🔒 SSL ile güvenli alışveriş · Visa, MasterCard ve Troy ile online ödeme
+      </Text>
+      <Image
+        source={IYZICO_BAND}
+        accessibilityLabel="iyzico ile Öde, Mastercard, Visa, American Express, Troy"
+        style={{ width: 322, height: 24, maxWidth: '100%' }}
+        resizeMode="contain"
+      />
+    </View>
+  );
+}
+
 /** Ödeme yöntemleri ve kart logoları alanı (iyzico'nun resmi logo bandı) */
 export function PaymentBadges() {
   return (
@@ -72,8 +107,9 @@ export function CheckoutLegalNotice() {
   return (
     <Text style={[ui.muted, { fontSize: 12 }]}>
       Siparişi onaylayarak {a('mesafeli-satis-sozlesmesi', 'Mesafeli Satış Sözleşmesi')}’ni,{' '}
-      {a('iptal-ve-iade', 'Teslimat ve İade Şartları')}’nı ve{' '}
-      {a('gizlilik-ve-kvkk', 'KVKK Aydınlatma Metni')}’ni okuduğunu kabul edersin.
+      {a('iptal-ve-iade', 'Teslimat ve İade Şartları')}’nı,{' '}
+      {a('gizlilik-sozlesmesi', 'Gizlilik Sözleşmesi')}’ni ve{' '}
+      {a('kvkk-aydinlatma-metni', 'KVKK Aydınlatma Metni')}’ni okuduğunu kabul edersin.
     </Text>
   );
 }

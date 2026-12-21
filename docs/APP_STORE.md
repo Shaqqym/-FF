@@ -15,7 +15,7 @@ incelemesi genelde 1-3 gün. Yani "bugün gönder, yarın mağazada" garanti de�
 | Apple şartı | Durum |
 | --- | --- |
 | Uygulama içinden hesap silme (Kural 5.1.1(v)) | Hesabım > Kullanıcı bilgileri > **Hesabı sil** (Hesabım'ın en altında da "Hesabımı sil" satırı var). Şifre + ikinci onay. Sipariş kayıtları kişisel bilgisi çıkarılarak saklanır. |
-| Gizlilik politikası bağlantısı | Web sitesinde **/gizlilik** (ve /gizlilik-ve-kvkk), uygulamada Hesabım > Gizlilik politikası |
+| Gizlilik politikası bağlantısı | Web sitesinde **/gizlilik** (ve /gizlilik-sozlesmesi), uygulamada Hesabım > Gizlilik politikası |
 | Destek bağlantısı | Web sitesinde **/destek**, hesap silme açıklaması **/hesap-silme** |
 | İnceleme için deneme hesabı | `REVIEW_ACCOUNT_PASSWORD` ile otomatik kurulur (aşağıda 2. adım) |
 | Her zaman açık restoran | "ÜFF Deneme Mutfağı": **yalnızca deneme hesabına görünür**, gerçek müşteriler görmez |

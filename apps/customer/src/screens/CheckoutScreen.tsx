@@ -38,7 +38,7 @@ import { loadCustomer, saveCustomer } from '../storage';
 import { colors, ui } from '../theme';
 import { AuthForm } from './AuthForm';
 import { AddressForm, useAddresses } from './Addresses';
-import { CheckoutLegalNotice } from '../WebFooter';
+import { CheckoutLegalNotice, PaymentBadges } from '../WebFooter';
 import { takePendingCoupon } from '../coupon';
 
 /** Sepette yapılan seçimler; ödeme adımına taşınır */
@@ -770,6 +770,7 @@ export function PaymentScreen({
         </View>
 
         {error ? <Text style={ui.error}>{error}</Text> : null}
+        <PaymentBadges />
         <CheckoutLegalNotice />
         <Button
           gold

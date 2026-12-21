@@ -36,7 +36,17 @@ index = index
   .replace('</head>', `<meta name="description" content="${esc(DESCRIPTION)}" /></head>`);
 // JavaScript kapalıyken (ve arama motorları için) yasal bağlantılar görünsün
 const noscriptLinks = LEGAL_PAGES.map((p) => `<a href="/${p.slug}">${esc(p.linkLabel)}</a>`).join(' · ');
-index = index.replace(/<noscript>[\s\S]*?<\/noscript>/, `<noscript>ÜFF'ü kullanmak için JavaScript'i açın. ${noscriptLinks}</noscript>`);
+const companyText = companyFields()
+  .filter(([k]) => k !== 'Marka' && k !== 'Web sitesi')
+  .map(([k, v]) => `${esc(k)}: ${esc(v)}`)
+  .join(' · ');
+index = index.replace(
+  /<noscript>[\s\S]*?<\/noscript>/,
+  `<noscript>ÜFF'ü kullanmak için JavaScript'i açın. ${noscriptLinks}` +
+    `<p>Güvenli ödeme: kapıda nakit, kapıda kart ve iyzico ile online kart (Visa, MasterCard, Troy) · SSL ile korunur</p>` +
+    `<img src="/iyzico-logo-band.png" width="429" height="32" alt="iyzico ile Öde, Mastercard, Visa, American Express, Troy" />` +
+    `<p>© ${new Date().getFullYear()} ${esc(COMPANY_INFO.brand)} · ${companyText}</p></noscript>`,
+);
 writeFileSync(join(dist, 'index.html'), index);
 
 // 2) Yasal sayfalar: /<slug>  (dist/<slug>.html)

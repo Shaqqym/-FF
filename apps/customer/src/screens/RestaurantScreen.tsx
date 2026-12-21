@@ -34,6 +34,7 @@ import { useAsync } from '../useAsync';
 import { chunk, useLayout } from '../layout';
 import { usePlatformCampaigns } from '../coupon';
 import { CoverPromoBar, RestaurantPromos } from './Promos';
+import { WebFooter } from '../WebFooter';
 
 export function RestaurantScreen({
   restaurant,
@@ -273,6 +274,7 @@ export function RestaurantScreen({
               ) : null}
             </View>
           ) : null}
+          <WebFooter />
         </ScrollView>
       )}
 
