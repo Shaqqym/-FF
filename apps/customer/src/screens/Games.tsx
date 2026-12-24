@@ -77,7 +77,7 @@ export function GameCard({ orderId, onWin }: { orderId: string; onWin?: () => vo
           <Text style={ui.muted}>
             Her siparişte 1 oyun hakkın var ve oyun sürpriz! Kelime bulmaca, emoji bilmece, bilgi
             yarışması, hızlı hesap, sayı avı ya da hafıza kartlarından biri çıkar. Kazanırsan{' '}
-            {GAME_WIN_POINTS} {POINTS_NAME} cüzdanına eklenir; {MIN_POINTS_TO_SPEND} {POINTS_NAME}{' '}
+            {GAME_WIN_POINTS} {POINTS_NAME} puanlarına eklenir; {MIN_POINTS_TO_SPEND} {POINTS_NAME}{' '}
             olunca siparişinde kullanabilirsin.
           </Text>
           <Button label="🎲 Oyunu başlat" loading={busy} onPress={() => void run(() => api.startGame(orderId))} />
@@ -107,7 +107,7 @@ function GameResult({ state }: { state: GameStateDto }) {
     <View style={{ gap: 6 }}>
       <Text style={{ fontWeight: '800', fontSize: 16, color: won ? colors.success : colors.text }}>
         {won
-          ? `🎉 Kazandın! Cüzdanına ${state.pointsAwarded ?? GAME_WIN_POINTS} ${POINTS_NAME} eklendi.`
+          ? `🎉 Kazandın! Puanlarına ${state.pointsAwarded ?? GAME_WIN_POINTS} ${POINTS_NAME} eklendi.`
           : 'Bu sefer olmadı. Bir sonraki siparişte yeni bir oyun seni bekliyor!'}
       </Text>
       {state.emojis ? <Text style={{ fontSize: 28 }}>{state.emojis}</Text> : null}

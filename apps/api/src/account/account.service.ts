@@ -24,7 +24,7 @@ const ACTIVE_STATUSES = [
 /**
  * Müşterinin uygulama içinden hesabını silmesi (App Store ve Google Play
  * şartı). Kayıt fiziksel olarak silinmez, anonimleştirilir:
- * - ad, telefon, e-posta, şifre, KVKK onayı, kart anahtarı, cüzdan bakiyesi silinir
+ * - ad, telefon, e-posta, şifre, KVKK onayı, kart anahtarı, ÜFFpara puanları silinir
  * - oturumlar, adresler, bildirim kayıtları, giriş geçmişi, destek talepleri silinir
  * - ödeme kuruluşunda saklanan kartlar silinir
  * - sipariş kayıtları (tutar, tarih, restoran) mali mevzuat gereği saklanır ama

@@ -272,13 +272,13 @@ export function SecondaryButton({
   );
 }
 
-export type Tab = 'home' | 'deals' | 'orders' | 'wallet' | 'account';
+export type Tab = 'home' | 'deals' | 'orders' | 'points' | 'account';
 
 const TABS: { key: Tab; label: string; icon: string }[] = [
   { key: 'home', label: 'Keşfet', icon: '🍽' },
   { key: 'deals', label: 'Fırsatlar', icon: '🎁' },
   { key: 'orders', label: 'Siparişlerim', icon: '🧾' },
-  { key: 'wallet', label: 'Cüzdan', icon: '👛' },
+  { key: 'points', label: 'Puanlarım', icon: '⭐' },
   { key: 'account', label: 'Hesabım', icon: '👤' },
 ];
 

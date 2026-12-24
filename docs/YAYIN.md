@@ -202,9 +202,9 @@ iptal olur. Ödenmiş sipariş iptal/ret edilirse para otomatik iade edilir; iad
 olmazsa yönetim panelinin ana ekranında **Online ödemeler** kartında görünür,
 oradan tekrar denenebilir.
 
-Ödenmiş sipariş restoran tarafından iptal/ret edilirse müşteriye "ÜFF cüzdana mı,
-karta mı?" diye sorulur. Cüzdanı seçerse tutar ÜFFpara olarak hemen yüklenir
-(1 ÜFFpara = 1 TL); 12 saat içinde seçmezse otomatik karta iade edilir.
+İade her zaman ödemenin yapıldığı karta yapılır. Cüzdan/bakiye yoktur (iyzico
+risk kuralı); ÜFFpara yalnızca oyun, davet ve kampanyalarla kazanılan, siparişte
+indirim olarak kullanılan bir ödül puanıdır (Puanlarım sekmesi).
 
 ### 5f. Bildirimler (push) ve şifre sıfırlama SMS'i
 

@@ -1,15 +1,18 @@
 /**
- * Cüzdan, oyun, kampanya, yorum, sürpriz paket ve süre (geri sayım)
+ * ÜFFpara puanı, oyun, kampanya, yorum, sürpriz paket ve süre (geri sayım)
  * kuralları. Müşteri uygulaması, panel ve API aynı değerleri kullanır.
  */
 import type { Kurus } from './money.js';
 
-/** Cüzdan birimi: uygulamada "ÜFFpara" diye görünür (kodda "puan"). */
+/**
+ * Ödül puanı: uygulamada "ÜFFpara" diye görünür (kodda "puan"). Cüzdan/bakiye
+ * değildir: satın alınamaz, para yüklenemez, nakde çevrilemez; yalnızca indirim.
+ */
 export const POINTS_NAME = 'ÜFFpara';
 
 /** 1 ÜFFpara'nın TL karşılığı (kuruş). Değiştirmek için yalnızca bu satır yeter. */
 export const POINT_VALUE_KURUS = 100;
-/** Puan harcamak için cüzdanda en az bu kadar puan olmalı */
+/** Puanı indirim olarak kullanmak için en az bu kadar puan olmalı */
 export const MIN_POINTS_TO_SPEND = 100;
 /** Sipariş sonrası oyunu kazanınca verilen ÜFFpara (her siparişte 1 oyun hakkı) */
 export const GAME_WIN_POINTS = 10;
@@ -20,7 +23,7 @@ export const GAME_TIME_LIMIT_SECONDS = 90;
 export const pointsToKurus = (points: number): Kurus => points * POINT_VALUE_KURUS;
 
 /**
- * Siparişte kullanılabilecek puan: bakiye en az MIN_POINTS_TO_SPEND ise,
+ * Siparişte kullanılabilecek puan: puan en az MIN_POINTS_TO_SPEND ise,
  * tutarı aşmayacak kadar (tam puan). Değilse 0.
  */
 export function usablePoints(balance: number, payable: Kurus): number {
@@ -197,15 +200,13 @@ export const POINT_REASON_LABELS_TR: Record<PointReason, string> = {
   GAME_WIN: 'Oyun ödülü',
   ORDER_PAYMENT: 'Siparişte kullanıldı',
   ORDER_REFUND: 'Sipariş iptali, iade',
-  REFUND_TO_WALLET: 'Sipariş iadesi (karttan cüzdana)',
+  REFUND_TO_WALLET: 'Sipariş iadesi (eski)',
   REFERRAL_REWARD: 'Arkadaş daveti ödülü',
-  CAMPAIGN_CASHBACK: 'ÜFF kampanyası iadesi',
+  CAMPAIGN_CASHBACK: 'ÜFF kampanyası ödülü',
 };
 
-/** Karttan cüzdana iade: ödenen tutar kadar ÜFFpara (küsurat müşteri lehine yukarı yuvarlanır) */
-export const kurusToPoints = (kurus: Kurus): number => Math.ceil(kurus / POINT_VALUE_KURUS);
-
-export interface WalletDto {
+/** Puan durumu ve geçmişi (GET /me/points) */
+export interface PointsDto {
   balance: number;
   balanceValue: Kurus;
   minToSpend: number;

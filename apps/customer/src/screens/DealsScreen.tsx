@@ -214,7 +214,7 @@ export function DealsScreen({
         <Text style={ui.muted}>
           Her teslim edilen siparişten sonra 1 oyun hakkın açılır; oyun sürpriz (kelime bulmaca, emoji
           bilmece, bilgi yarışması, hızlı hesap, sayı avı, hafıza kartları). Kazanırsan{' '}
-          {GAME_WIN_POINTS} {POINTS_NAME} cüzdanına eklenir; 100 {POINTS_NAME} olunca siparişinde
+          {GAME_WIN_POINTS} {POINTS_NAME} puanlarına eklenir; 100 {POINTS_NAME} olunca siparişinde
           kullanabilirsin.
         </Text>
       </View>

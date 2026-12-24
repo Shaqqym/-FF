@@ -9,7 +9,7 @@ import {
 } from './growth.controller.js';
 import { RestaurantGrowthService } from './restaurant-growth.service.js';
 
-/** Cüzdan, bulmaca, yorumlar, kampanyalar, sürpriz paketler ve panel asistanı */
+/** ÜFFpara puanları, bulmaca, yorumlar, kampanyalar, sürpriz paketler ve panel asistanı */
 @Module({
   imports: [RestaurantsModule],
   controllers: [

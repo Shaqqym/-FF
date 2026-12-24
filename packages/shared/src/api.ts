@@ -88,7 +88,7 @@ export interface CreateOrderRequest {
   surprisePackages?: { packageId: string; quantity: number }[];
   /** Teslimat bölgesi (DELIVERY_AREA_GROUPS içinden) */
   deliveryArea?: string;
-  /** Cüzdandaki ÜFFpara ile öde (bakiye en az MIN_POINTS_TO_SPEND olmalı) */
+  /** ÜFFpara puanıyla indirim (en az MIN_POINTS_TO_SPEND puan olmalı) */
   usePoints?: boolean;
   /**
    * Sepette seçilen kampanya. Verilmezse en çok indirim sağlayan uygulanır;
@@ -128,7 +128,7 @@ export interface OrderDto {
   paymentStatus?: PaymentStatus;
   paidAt?: string | null;
   refundedAt?: string | null;
-  /** İade tercihi (kart / ÜFF Cüzdan) için son an; REFUND_PENDING'de dolu */
+  /** Eski kayıtlar: iade tercihi süresi (cüzdan kaldırıldı, artık kullanılmaz) */
   refundChoiceUntil?: string | null;
   subtotal: Kurus;
   deliveryFee: Kurus;

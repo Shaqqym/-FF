@@ -11,7 +11,7 @@ import { Loading, TabBar, TopNav, type Tab } from './src/components';
 import { Column, useLayout } from './src/layout';
 import { AccountScreen } from './src/screens/AccountScreen';
 import { DealsScreen } from './src/screens/DealsScreen';
-import { WalletScreen } from './src/screens/WalletScreen';
+import { PointsScreen } from './src/screens/PointsScreen';
 import { CartScreen, PaymentScreen, type CheckoutDraft } from './src/screens/CheckoutScreen';
 import { HelpCenterScreen } from './src/screens/HelpCenterScreen';
 import { registerForPush, useNotificationTaps } from './src/push';
@@ -118,8 +118,9 @@ function Main() {
     if (data.type === 'order') setStack([{ name: 'order', orderId: data.orderId }]);
     else if (data.type === 'support') setStack([{ name: 'help' }]);
     else if (data.type === 'wallet') {
+      // Puan bildirimi (davet ödülü, kampanya iadesi): Puanlarım sekmesi
       setStack([]);
-      setTab('wallet');
+      setTab('points');
     }
     else if (data.type === 'package')
       void api
@@ -267,8 +268,8 @@ function Main() {
                 cart={cart}
                 onOpenRestaurant={(restaurant) => push({ name: 'restaurant', restaurant })}
               />
-            ) : tab === 'wallet' ? (
-              <WalletScreen onOpenOrders={() => setTab('orders')} />
+            ) : tab === 'points' ? (
+              <PointsScreen />
             ) : tab === 'orders' ? (
               <OrdersScreen
                 orders={orders}

@@ -15,7 +15,7 @@ import {
   type ReferralSummaryDto,
   type RestaurantDetail,
   type RestaurantSummary,
-  type WalletDto,
+  type PointsDto,
 } from '@uff/shared';
 import request from 'supertest';
 import { AppModule } from '../src/app.module.js';
@@ -142,19 +142,19 @@ describe.skipIf(!dbReady)('Arkadaşını davet et (e2e)', () => {
     if (Math.max(restaurant.minOrderAmount, item.price) < REFERRAL_MIN_ORDER_KURUS) {
       const small = await deliveredOrder(friend.agent!, 0, friend.phone!);
       expect(small.subtotal).toBeLessThan(REFERRAL_MIN_ORDER_KURUS);
-      const w0 = (await referrer.agent!.get('/api/me/wallet').expect(200)).body as WalletDto;
+      const w0 = (await referrer.agent!.get('/api/me/wallet').expect(200)).body as PointsDto;
       expect(w0.balance).toBe(0);
     }
 
     // 500 TL+ ilk teslim: ödül
     const big = await deliveredOrder(friend.agent!, REFERRAL_MIN_ORDER_KURUS, friend.phone!);
-    const w1 = (await referrer.agent!.get('/api/me/wallet').expect(200)).body as WalletDto;
+    const w1 = (await referrer.agent!.get('/api/me/wallet').expect(200)).body as PointsDto;
     expect(w1.balance).toBe(REFERRAL_REWARD_POINTS);
     expect(w1.entries[0]).toMatchObject({ reason: 'REFERRAL_REWARD', orderId: big.id });
 
     // İkinci büyük sipariş: tekrar ödül yok
     await deliveredOrder(friend.agent!, REFERRAL_MIN_ORDER_KURUS, friend.phone!);
-    const w2 = (await referrer.agent!.get('/api/me/wallet').expect(200)).body as WalletDto;
+    const w2 = (await referrer.agent!.get('/api/me/wallet').expect(200)).body as PointsDto;
     expect(w2.balance).toBe(REFERRAL_REWARD_POINTS);
 
     const after = (await referrer.agent!.get('/api/me/referral').expect(200)).body as ReferralSummaryDto;

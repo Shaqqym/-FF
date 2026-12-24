@@ -218,7 +218,7 @@ export class ReferralService {
       this.push.fire(
         this.push.toUsers([referrerId], {
           title: `🎉 ${REFERRAL_REWARD_POINTS} ${POINTS_NAME} kazandın!`,
-          body: `Davet ettiğin ${maskName(c.name)} ilk siparişini aldı. ${REFERRAL_REWARD_POINTS} ${POINTS_NAME} cüzdanına eklendi.`,
+          body: `Davet ettiğin ${maskName(c.name)} ilk siparişini aldı. ${REFERRAL_REWARD_POINTS} ${POINTS_NAME} puanlarına eklendi.`,
           data: { type: 'wallet' },
         }),
       );

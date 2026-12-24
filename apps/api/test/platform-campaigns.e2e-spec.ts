@@ -13,7 +13,7 @@ import {
   type PlatformCampaignDto,
   type RestaurantDetail,
   type RestaurantSummary,
-  type WalletDto,
+  type PointsDto,
 } from '@uff/shared';
 import request from 'supertest';
 import { AppModule } from '../src/app.module.js';
@@ -228,11 +228,11 @@ describe.skipIf(!dbReady)('ÜFF kampanyaları (e2e)', () => {
     expect(order.platformDiscount).toBe(0);
     const points = Math.floor(Math.round((order.subtotal * 10) / 100) / 100);
     expect(order.platformCashback).toBe(points);
-    const w0 = (await u.agent.get('/api/me/wallet').expect(200)).body as WalletDto;
+    const w0 = (await u.agent.get('/api/me/wallet').expect(200)).body as PointsDto;
     expect(w0.balance).toBe(0);
     for (const status of ['PREPARING', 'ON_THE_WAY', 'DELIVERED'])
       await panel.patch(`/api/orders/${order.id}/status`).send({ status }).expect(200);
-    const w1 = (await u.agent.get('/api/me/wallet').expect(200)).body as WalletDto;
+    const w1 = (await u.agent.get('/api/me/wallet').expect(200)).body as PointsDto;
     expect(w1.balance).toBe(points);
     expect(w1.entries[0]).toMatchObject({ reason: 'CAMPAIGN_CASHBACK', orderId: order.id });
 

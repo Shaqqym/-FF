@@ -159,11 +159,11 @@ export const HELP_FAQ: { q: string; a: string }[] = [
   },
   {
     q: 'Online ödediğim siparişin iadesi nereye yapılır?',
-    a: "İptal ya da red olursa iadeyi kartına ya da ÜFF Cüzdan'a (ÜFFpara) almayı seçebilirsin. Cüzdana iade hemen geçer; karta iade bankana göre birkaç iş günü sürebilir.",
+    a: 'İptal ya da red olursa ödediğin tutar her zaman ödeme yaptığın kartına iade edilir. Hesabına geçmesi bankana göre birkaç iş günü sürebilir.',
   },
   {
     q: 'ÜFFpara nedir, nasıl kazanırım?',
-    a: 'Her teslim edilen siparişten sonra rastgele bir oyun açılır. Kazanırsan 10 ÜFFpara cüzdanına eklenir. 1 ÜFFpara = 1 TL; 100 ÜFFpara olunca siparişinde kullanabilirsin.',
+    a: 'Her teslim edilen siparişten sonra rastgele bir oyun açılır. Kazanırsan 10 ÜFFpara puanlarına eklenir. 100 ÜFFpara olunca siparişinde indirim olarak kullanabilirsin (1 ÜFFpara = 1 TL indirim). ÜFFpara bir ödül puanıdır; satın alınamaz ve nakde çevrilemez.',
   },
   {
     q: 'Sürpriz paket nedir?',

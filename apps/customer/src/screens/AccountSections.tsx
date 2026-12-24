@@ -708,7 +708,7 @@ function DeleteAccount() {
             <Text style={{ fontWeight: '700' }}>Hesabını silersen:</Text>
             <Text style={{ fontSize: 13, lineHeight: 20 }}>
               {'• Adın, telefonun, e-postan, kayıtlı adreslerin ve kartların silinir.\n' +
-                '• ÜFF Cüzdan’daki ÜFFpara ve puanların silinir, geri alınamaz.\n' +
+                '• ÜFFpara puanların silinir, geri alınamaz.\n' +
                 '• Geçmiş siparişlerin, mali mevzuat gereği kişisel bilgilerin çıkarılarak saklanır.\n' +
                 '• Aynı telefon ya da e-postayla daha sonra yeni hesap açabilirsin, ama o hesap kampanyalardan ve ücretsiz teslimattan yararlanamaz.\n' +
                 '• Devam eden bir siparişin varsa önce tamamlanmasını beklemelisin.'}

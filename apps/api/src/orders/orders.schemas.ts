@@ -95,12 +95,13 @@ export const updateOrderStatusSchema: z.ZodType<UpdateOrderStatusRequest> =
     courier: courierSchema.nullish(),
   }) as z.ZodType<UpdateOrderStatusRequest>;
 
-export const refundChoiceSchema = z.object({
-  refundTo: z.enum(['CARD', 'WALLET'], { error: 'İade yöntemi seç' }),
-});
-
-/** İptal gövdesi isteğe bağlı (eski uygulama göndermez): iade kartına */
-export const cancelSchema = z
-  .object({ refundTo: z.enum(['CARD', 'WALLET']).optional() })
+/**
+ * Eski uygulamalar refundTo (CARD/WALLET) gönderir. Cüzdan kaldırıldı:
+ * değer yok sayılır, iade her zaman karta yapılır.
+ */
+export const refundChoiceSchema = z
+  .object({ refundTo: z.string().optional() })
   .nullish()
-  .transform((v) => ({ refundTo: v?.refundTo ?? ('CARD' as const) }));
+  .transform(() => ({}));
+
+export const cancelSchema = refundChoiceSchema;

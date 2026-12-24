@@ -16,7 +16,6 @@ import type {
   ForgotPasswordResponse,
   GameMoveRequest,
   PlatformSettingsDto,
-  RefundTarget,
   ResetPasswordRequest,
   SupportTicketDto,
   SupportTicketInput,
@@ -27,7 +26,7 @@ import type {
   ReviewInput,
   ReviewsPage,
   SurprisePackageDto,
-  WalletDto,
+  PointsDto,
   CreateOrderRequest,
   CustomerAuthResponse,
   CustomerDto,
@@ -118,10 +117,8 @@ export const api = {
   createOrder: (body: CreateOrderRequest) => post<OrderDto>('/orders', body),
   order: (id: string) => call<OrderDto>(`/orders/${id}`),
   myOrders: () => call<OrderDto[]>('/me/orders'),
-  cancelOrder: (id: string, refundTo: RefundTarget = 'CARD') =>
-    post<OrderDto>(`/orders/${id}/cancel`, { refundTo }),
-  refundChoice: (id: string, refundTo: RefundTarget) =>
-    post<OrderDto>(`/orders/${id}/refund-choice`, { refundTo }),
+  /** Online ödenmişse iade her zaman karta yapılır */
+  cancelOrder: (id: string) => post<OrderDto>(`/orders/${id}/cancel`, {}),
   paymentConfig: () => call<PaymentConfigDto>('/payments/config'),
   startPayment: (orderId: string) => post<StartPaymentResponse>(`/orders/${orderId}/payment`),
   checkPayment: (orderId: string) => post<OrderDto>(`/orders/${orderId}/payment/check`),
@@ -147,7 +144,7 @@ export const api = {
     call<SurprisePackageDto[]>(`/surprise-packages?city=${encodeURIComponent(city)}`),
   reviews: (restaurantId: string) => call<ReviewsPage>(`/restaurants/${restaurantId}/reviews`),
 
-  wallet: () => call<WalletDto>('/me/wallet'),
+  points: () => call<PointsDto>('/me/points'),
   referral: () => call<ReferralSummaryDto>('/me/referral'),
   game: (orderId: string) => call<GameStateDto>(`/me/orders/${orderId}/game`),
   /** random: sunucu oyunu rastgele seçer (eski sürümler yalnızca kelime bulmacası bilir) */

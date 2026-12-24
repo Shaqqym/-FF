@@ -241,7 +241,7 @@ export function PlatformCampaigns() {
                     className={form.kind === k ? "active" : ""}
                     onClick={() => set("kind", k)}
                   >
-                    {k === "DISCOUNT" ? "🏷️ " : "👛 "}
+                    {k === "DISCOUNT" ? "🏷️ " : "⭐ "}
                     {PLATFORM_CAMPAIGN_KIND_LABELS[k]}
                   </button>
                 ))}
@@ -249,7 +249,7 @@ export function PlatformCampaigns() {
               <p className="muted small" style={{ marginTop: 4 }}>
                 {form.kind === "DISCOUNT"
                   ? "Müşteri sepette daha az öder."
-                  : "Müşteri tam öder; sipariş teslim edilince ÜFFpara cüzdanına eklenir (1 ÜFFpara = 1 TL)."}
+                  : "Müşteri tam öder; sipariş teslim edilince ÜFFpara puanlarına eklenir (1 ÜFFpara = 1 TL indirim)."}
               </p>
             </div>
             <div className="consent-grid">

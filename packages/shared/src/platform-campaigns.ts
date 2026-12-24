@@ -14,7 +14,7 @@ export type PlatformCampaignKind = 'DISCOUNT' | 'CASHBACK';
 
 export const PLATFORM_CAMPAIGN_KIND_LABELS: Record<PlatformCampaignKind, string> = {
   DISCOUNT: 'Sepet indirimi',
-  CASHBACK: 'ÜFFpara iadesi',
+  CASHBACK: 'ÜFFpara ödülü',
 };
 
 /** Müşteriye gösterilen ÜFF kampanyası */
@@ -142,12 +142,12 @@ export function platformCampaignLabel(
   c: Pick<PlatformCampaignDto, 'kind' | 'type' | 'value' | 'maxAmount' | 'minOrderAmount' | 'firstOrderOnly'>,
   format: (k: Kurus) => string,
 ) {
-  const what = c.kind === 'CASHBACK' ? 'ÜFFpara iadesi' : 'indirim';
+  const what = c.kind === 'CASHBACK' ? 'ÜFFpara ödülü' : 'indirim';
   let s =
     c.type === 'PERCENT'
       ? `%${c.value} ${what}${c.maxAmount ? ` (en fazla ${format(c.maxAmount)})` : ''}`
       : c.kind === 'CASHBACK'
-        ? `${Math.floor(c.value / POINT_VALUE_KURUS)} ÜFFpara iadesi`
+        ? `${Math.floor(c.value / POINT_VALUE_KURUS)} ÜFFpara ödülü`
         : `${format(c.value)} indirim`;
   if (c.minOrderAmount) s = `${format(c.minOrderAmount)} ve üzeri sepette ${s}`;
   if (c.firstOrderOnly) s += ' · ilk siparişe özel';

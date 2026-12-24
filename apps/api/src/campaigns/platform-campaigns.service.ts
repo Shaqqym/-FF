@@ -335,7 +335,7 @@ export class PlatformCampaignsService {
 
   // ---------- Teslim ----------
 
-  /** Teslim edilen siparişin ÜFFpara iadesini (bir kez) cüzdana ekler */
+  /** Teslim edilen siparişin ÜFFpara ödülünü (bir kez) puanlara ekler */
   async cashbackIfEligible(orderId: string): Promise<boolean> {
     try {
       return await this.cashback(orderId);
@@ -388,8 +388,8 @@ export class PlatformCampaignsService {
     if (granted)
       this.push.fire(
         this.push.toUsers([order.customerId], {
-          title: `👛 ${order.platformCashback} ÜFFpara cüzdanında`,
-          body: `${order.platformCampaignTitle ?? 'ÜFF kampanyası'}: ${order.platformCashback} ÜFFpara iaden cüzdanına eklendi.`,
+          title: `⭐ ${order.platformCashback} ÜFFpara puanlarında`,
+          body: `${order.platformCampaignTitle ?? 'ÜFF kampanyası'}: ${order.platformCashback} ÜFFpara puanlarına eklendi.`,
           data: { type: 'wallet' },
         }),
       );
