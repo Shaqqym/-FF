@@ -44,15 +44,16 @@ import {
   reviewSchema,
 } from './schemas.js';
 
-/** Müşteri: cüzdan, bulmaca, değerlendirme */
+/** Müşteri: ÜFFpara puanları, bulmaca, değerlendirme */
 @Controller('me')
 @UseGuards(CustomerAuthGuard)
 export class CustomerGrowthController {
   constructor(private readonly growth: CustomerGrowthService) {}
 
-  @Get('wallet')
-  wallet(@CurrentCustomer() c: CustomerAuth) {
-    return this.growth.wallet(c.userId);
+  // /me/wallet eski uygulamalar için kalır; yeni uygulama /me/points kullanır
+  @Get(['points', 'wallet'])
+  points(@CurrentCustomer() c: CustomerAuth) {
+    return this.growth.points(c.userId);
   }
 
   @Get('orders/:id/game')

@@ -15,7 +15,7 @@ import type {
   RestaurantSummary,
   ReviewsPage,
   SurprisePackageDto,
-  WalletDto,
+  PointsDto,
 } from '@uff/shared';
 import request from 'supertest';
 import { AppModule } from '../src/app.module.js';
@@ -263,8 +263,8 @@ describe.skipIf(!dbReady)('Cüzdan, kampanya, paket, yorum (e2e)', () => {
         .expect(200)
     ).body as GameStateDto;
     expect(won.status).toBe('WON');
-    let wallet = (await customer.get('/api/me/wallet').expect(200))
-      .body as WalletDto;
+    let wallet = (await customer.get('/api/me/points').expect(200))
+      .body as PointsDto;
     expect(wallet.balance).toBe(GAME_WIN_POINTS);
     expect(wallet.canSpend).toBe(false);
 
@@ -297,13 +297,13 @@ describe.skipIf(!dbReady)('Cüzdan, kampanya, paket, yorum (e2e)', () => {
     const payable = paid.subtotal + paid.deliveryFee - paid.campaignDiscount;
     expect(paid.pointsUsed).toBe(Math.min(120, Math.floor(payable / 100)));
     expect(paid.total).toBe(payable - paid.pointsDiscount);
-    wallet = (await customer.get('/api/me/wallet').expect(200)).body;
+    wallet = (await customer.get('/api/me/points').expect(200)).body;
     expect(wallet.balance).toBe(120 - paid.pointsUsed);
     await panel
       .patch(`/api/orders/${paid.id}/status`)
       .send({ status: 'REJECTED' })
       .expect(200);
-    wallet = (await customer.get('/api/me/wallet').expect(200)).body;
+    wallet = (await customer.get('/api/me/points').expect(200)).body;
     expect(wallet.balance).toBe(120);
     expect(wallet.entries.map((e) => e.reason)).toContain('ORDER_REFUND');
 

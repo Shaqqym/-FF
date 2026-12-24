@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Linking, Pressable, ScrollView, View } from 'react-native';
+import { Linking, ScrollView, View } from 'react-native';
 import { Text } from '../Text';
 import { io } from 'socket.io-client';
 import {
@@ -11,13 +11,10 @@ import {
   CUSTOMER_CANCEL_WINDOW_MINUTES,
   FREE_DELIVERY_CAMPAIGN_TITLE,
   POINTS_NAME,
-  REFUND_CHOICE_HOURS,
   canCustomerCancel,
   customerCancelDeadline,
   formatCountdown,
   formatTRY,
-  kurusToPoints,
-  type RefundTarget,
   type OrderDto,
   type OrderStatus,
   type OrderStatusChangedEvent,
@@ -108,31 +105,15 @@ export function OrderTrackingScreen({
     };
   }, [orderId, setData, onChanged]);
 
-  const [refundTo, setRefundTo] = useState<RefundTarget>('CARD');
-  const [choosing, setChoosing] = useState<RefundTarget | null>(null);
   const cancelOpen = !!order && order.paymentStatus !== 'AWAITING' && canCustomerCancel(order);
   const now = useTicker(cancelOpen);
   const cancelLeft = order ? formatCountdown(customerCancelDeadline(order) - now) : null;
-
-  async function chooseRefund(to: RefundTarget) {
-    setActionError(null);
-    setChoosing(to);
-    try {
-      setData(await api.refundChoice(orderId, to));
-      onChanged?.();
-    } catch (e) {
-      setActionError((e as Error).message);
-      void reload();
-    } finally {
-      setChoosing(null);
-    }
-  }
 
   async function cancel() {
     setActionError(null);
     setCancelling(true);
     try {
-      setData(await api.cancelOrder(orderId, refundTo));
+      setData(await api.cancelOrder(orderId));
       setConfirmCancel(false);
       onChanged?.();
     } catch (e) {
@@ -212,27 +193,6 @@ export function OrderTrackingScreen({
             </Text>
             <Text style={ui.muted}>{hint(order)}</Text>
           </View>
-
-          {order.paymentStatus === 'REFUND_PENDING' && customer ? (
-            <View style={[ui.card, { gap: 10, borderColor: colors.brand, borderWidth: 2 }]}>
-              <Text style={ui.h2}>💸 İadeni nasıl almak istersin?</Text>
-              <Text style={ui.muted}>
-                Ödediğin {formatTRY(order.total)} iade edilecek. ÜFF Cüzdan'a anında {kurusToPoints(order.total)}{' '}
-                {POINTS_NAME} olarak geçer ve sonraki siparişlerinde kullanırsın. Kartına iade bankana göre birkaç iş
-                günü sürebilir. {REFUND_CHOICE_HOURS} saat içinde seçmezsen kartına iade edilir.
-              </Text>
-              <Button
-                label={`👛 ÜFF Cüzdan'a aktar (${kurusToPoints(order.total)} ${POINTS_NAME})`}
-                loading={choosing === 'WALLET'}
-                onPress={() => void chooseRefund('WALLET')}
-              />
-              <SecondaryButton
-                label="💳 Kartıma iade et"
-                loading={choosing === 'CARD'}
-                onPress={() => void chooseRefund('CARD')}
-              />
-            </View>
-          ) : null}
 
           {awaiting && customer ? (
             <View style={[ui.card, { gap: 10, borderColor: colors.brand }]}>
@@ -344,7 +304,7 @@ export function OrderTrackingScreen({
             ) : null}
             {order.pointsDiscount ? (
               <Text style={{ color: colors.success }}>
-                👛 {order.pointsUsed} {POINTS_NAME} −{formatTRY(order.pointsDiscount)}
+                ⭐ {order.pointsUsed} {POINTS_NAME} −{formatTRY(order.pointsDiscount)}
               </Text>
             ) : null}
             <Text style={{ fontWeight: '700', marginTop: 4 }}>
@@ -374,19 +334,10 @@ export function OrderTrackingScreen({
                 <Text style={ui.h2}>Sipariş iptal edilsin mi?</Text>
                 {cancelLeft ? <Text style={ui.muted}>İptal için kalan süre: {cancelLeft}</Text> : null}
                 {order.paymentStatus === 'PAID' ? (
-                  <View style={{ gap: 8 }}>
-                    <Text style={{ fontWeight: '700' }}>İaden nereye yapılsın?</Text>
-                    <RefundOption
-                      checked={refundTo === 'WALLET'}
-                      onPress={() => setRefundTo('WALLET')}
-                      title={`👛 ÜFF Cüzdan (${kurusToPoints(order.total)} ${POINTS_NAME}, hemen)`}
-                    />
-                    <RefundOption
-                      checked={refundTo === 'CARD'}
-                      onPress={() => setRefundTo('CARD')}
-                      title="💳 Kartıma (bankana göre birkaç iş günü)"
-                    />
-                  </View>
+                  <Text style={ui.muted}>
+                    Ödediğin {formatTRY(order.total)} kartına iade edilir; bankana göre hesabına geçmesi birkaç iş günü
+                    sürebilir.
+                  </Text>
                 ) : null}
                 <SecondaryButton
                   label="Evet, iptal et"
@@ -439,9 +390,9 @@ function hint(order: OrderDto): string {
   if (order.paymentStatus === 'REFUND_FAILED')
     return 'Sipariş iptal edildi. İaden işleniyor; ÜFF ekibi ilgileniyor.';
   if (order.paymentStatus === 'REFUND_PENDING')
-    return `${order.status === 'REJECTED' ? 'Restoran bu siparişi şu an karşılayamıyor.' : 'Sipariş iptal edildi.'} Aşağıdan iadeni nasıl almak istediğini seç.`;
+    return `${order.status === 'REJECTED' ? 'Restoran bu siparişi şu an karşılayamıyor.' : 'Sipariş iptal edildi.'} Ödediğin tutar kartına iade ediliyor.`;
   if (order.paymentStatus === 'WALLET_REFUNDED')
-    return `Sipariş iptal edildi. Ödediğin tutar ÜFF Cüzdan'ına ${kurusToPoints(order.total)} ${POINTS_NAME} olarak eklendi.`;
+    return 'Sipariş iptal edildi. Ödediğin tutar ÜFFpara olarak iade edilmişti.';
   if (order.paymentStatus === 'PAID' && order.status === 'ON_THE_WAY')
     return 'Kurye yolda. Ödemen alındı, kapıda ödeme yok.';
   return STEP_HINTS[order.status];
@@ -456,9 +407,9 @@ function paymentText(order: OrderDto): string {
     case 'REFUND_FAILED':
       return '💳 Online ödeme · iade işleniyor';
     case 'REFUND_PENDING':
-      return '💳 Online ödeme · iade tercihi bekleniyor';
+      return '💳 Online ödeme · kartına iade ediliyor';
     case 'WALLET_REFUNDED':
-      return "💳 Online ödeme · ÜFF Cüzdan'a iade edildi";
+      return '💳 Online ödeme · ÜFFpara olarak iade edildi';
     case 'AWAITING':
       return '💳 Online kartla ödenecek';
     case 'UNPAID':
@@ -468,23 +419,3 @@ function paymentText(order: OrderDto): string {
   }
 }
 
-function RefundOption({ checked, onPress, title }: { checked: boolean; onPress: () => void; title: string }) {
-  return (
-    <Pressable
-      onPress={onPress}
-      style={[ui.card, { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10 }, checked && { borderColor: colors.brand }]}
-    >
-      <View
-        style={{
-          width: 18,
-          height: 18,
-          borderRadius: 9,
-          borderWidth: 2,
-          borderColor: checked ? colors.brand : colors.muted,
-          backgroundColor: checked ? colors.brand : 'transparent',
-        }}
-      />
-      <Text style={{ flex: 1 }}>{title}</Text>
-    </Pressable>
-  );
-}

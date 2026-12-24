@@ -74,7 +74,7 @@ export function ReferralSection() {
         </Text>
         <Text style={ui.muted}>
           Arkadaşın üye olurken senin kodunu yazsın. {formatTRY(data.minOrderAmount)} ve üzeri ilk siparişi teslim
-          edilince cüzdanına {data.rewardPoints} {POINTS_NAME} eklenir.
+          edilince puanlarına {data.rewardPoints} {POINTS_NAME} eklenir.
         </Text>
       </View>
 

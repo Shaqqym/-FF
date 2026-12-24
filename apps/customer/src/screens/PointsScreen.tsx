@@ -10,29 +10,35 @@ import {
   formatTRY,
 } from '@uff/shared';
 import { api } from '../api';
-import { ErrorView, LinkButton, Loading } from '../components';
+import { ErrorView, Loading } from '../components';
 import { formatOrderTime } from '../format';
 import { useSession } from '../session';
 import { colors, ui } from '../theme';
 import { useAsync } from '../useAsync';
 import { AuthForm } from './AuthForm';
 
-/** Cüzdan: oyunlardan ve iadelerden gelen ÜFFpara ve hareketler */
-export function WalletScreen({ onOpenOrders }: { onOpenOrders: () => void }) {
+/** Puanlarım sekmesi (eski "Cüzdan" sekmesinin yerine) */
+export function PointsScreen() {
   const { customer } = useSession();
-  const { data, error, loading, reload } = useAsync(
-    () => (customer ? api.wallet() : Promise.resolve(null)),
-    [customer?.id],
-  );
-  const refresh = useCallback(() => void reload(), [reload]);
-
   if (!customer) {
     return (
       <ScrollView style={ui.screen} contentContainerStyle={{ padding: 16 }}>
-        <AuthForm intro="Cüzdanını görmek ve ÜFFpara biriktirmek için giriş yap." />
+        <AuthForm intro={`Puanlarını görmek ve ${POINTS_NAME} biriktirmek için giriş yap.`} />
       </ScrollView>
     );
   }
+  return <PointsBody />;
+}
+
+/**
+ * Puanlarım: oyun, davet ve kampanya ödülü puanlar.
+ * Cüzdan/bakiye değildir: para yüklenemez, nakde çevrilemez, karttan iade buraya
+ * yapılmaz (ödeme kuruluşu kuralı). Yalnızca siparişte indirim olarak kullanılır.
+ */
+function PointsBody() {
+  const { data, error, loading, reload } = useAsync(() => api.points(), []);
+  const refresh = useCallback(() => void reload(), [reload]);
+
   if (loading && !data) return <Loading />;
   if (error && !data) return <ErrorView message={error} onRetry={refresh} />;
   if (!data) return null;
@@ -45,14 +51,12 @@ export function WalletScreen({ onOpenOrders }: { onOpenOrders: () => void }) {
       contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: 32 }}
       refreshControl={<RefreshControl refreshing={loading} onRefresh={refresh} />}
     >
-      <Text style={ui.title}>Cüzdan</Text>
-
+      <Text style={ui.title}>Puanlarım</Text>
       <View style={[ui.card, { backgroundColor: colors.brand, borderColor: colors.brand, gap: 6 }]}>
-        <Text style={{ color: colors.onBrandMuted }}>{POINTS_NAME} bakiyen</Text>
+        <Text style={{ color: colors.onBrandMuted }}>Puanların</Text>
         <Text style={{ color: '#fff', fontSize: 40, fontWeight: '900' }}>
           {data.balance} {POINTS_NAME}
         </Text>
-        <Text style={{ color: '#fff' }}>≈ {formatTRY(data.balanceValue)} değerinde</Text>
         <View
           style={{
             height: 8,
@@ -66,32 +70,30 @@ export function WalletScreen({ onOpenOrders }: { onOpenOrders: () => void }) {
         </View>
         <Text style={{ color: '#fff', fontWeight: '600' }}>
           {data.canSpend
-            ? `Siparişinde kullanabilirsin! Sepette "${POINTS_NAME} kullan"ı seç.`
-            : `Harcamak için ${MIN_POINTS_TO_SPEND - data.balance} ${POINTS_NAME} daha topla.`}
+            ? `Siparişinde ${formatTRY(data.balanceValue)} indirim olarak kullanabilirsin. Sepette "${POINTS_NAME} kullan"ı seç.`
+            : `İndirim olarak kullanmak için ${MIN_POINTS_TO_SPEND - data.balance} ${POINTS_NAME} daha topla.`}
         </Text>
       </View>
 
       <View style={[ui.card, { gap: 6 }]}>
         <Text style={ui.h2}>Nasıl {POINTS_NAME} kazanırım?</Text>
         <Text style={ui.muted}>
-          • Her teslim edilen siparişten sonra sipariş ekranında 1 oyun hakkın açılır. Oyun her seferinde
-          rastgele gelir.
+          • Her teslim edilen siparişten sonra sipariş ekranında 1 oyun hakkın açılır. Oyunu kazanırsan{' '}
+          {GAME_WIN_POINTS} {POINTS_NAME} kazanırsın.
         </Text>
+        <Text style={ui.muted}>• Arkadaşını davet edersen ya da ÜFF kampanyalarından da kazanırsın.</Text>
         <Text style={ui.muted}>
-          • Oyunu kazanırsan {GAME_WIN_POINTS} {POINTS_NAME} kazanırsın.
+          • {MIN_POINTS_TO_SPEND} {POINTS_NAME} olunca siparişinde indirim olarak kullanabilirsin (1 {POINTS_NAME} ={' '}
+          {formatTRY(POINT_VALUE_KURUS)} indirim).
         </Text>
-        <Text style={ui.muted}>
-          • Online ödediğin bir sipariş iptal olursa iadeyi kartın yerine buraya alabilirsin.
+        <Text style={[ui.muted, { fontSize: 12 }]}>
+          {POINTS_NAME} bir ödül puanıdır: satın alınamaz, para yüklenemez, nakde çevrilemez ve
+          başkasına aktarılamaz. Online ödemelerin iadesi her zaman ödemeyi yaptığın karta yapılır.
         </Text>
-        <Text style={ui.muted}>
-          • 1 {POINTS_NAME} = {formatTRY(POINT_VALUE_KURUS)}. {MIN_POINTS_TO_SPEND} {POINTS_NAME}{' '}
-          olunca siparişinde kullanabilirsin.
-        </Text>
-        <LinkButton label="Siparişlerime git" onPress={onOpenOrders} />
       </View>
 
       <View style={[ui.card, { gap: 8 }]}>
-        <Text style={ui.h2}>Hareketler</Text>
+        <Text style={ui.h2}>Puan geçmişi</Text>
         {data.entries.length === 0 ? (
           <Text style={ui.muted}>Henüz hareket yok.</Text>
         ) : (

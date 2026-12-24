@@ -116,7 +116,7 @@ export function PromoCarousel({
           fg="#fff"
           big={`🎮 ${GAME_WIN_POINTS} ${POINTS_NAME}`}
           title="Sipariş ver, oyna, kazan"
-          sub="Her teslim edilen siparişte 1 oyun hakkı. Kazan, cüzdanına eklensin."
+          sub="Her teslim edilen siparişte 1 oyun hakkı. Kazan, puanlarına eklensin."
           onPress={onOpenDeals}
         />
         <PromoCard
@@ -238,7 +238,7 @@ export function RestaurantPromos({
           style={[ui.card, { flex: 1, minWidth: 150, backgroundColor: '#e3f4ee', borderColor: '#0f6e56', gap: 2 }]}
         >
           <Text style={{ fontWeight: '900', color: '#0f6e56' }}>🤝 Davet et, {REFERRAL_REWARD_POINTS} {POINTS_NAME} kazan ›</Text>
-          <Text style={[ui.muted, { fontSize: 13 }]}>Arkadaşın ilk siparişini alınca cüzdanına eklenir.</Text>
+          <Text style={[ui.muted, { fontSize: 13 }]}>Arkadaşın ilk siparişini alınca puanlarına eklenir.</Text>
         </Pressable>
       </View>
     </View>

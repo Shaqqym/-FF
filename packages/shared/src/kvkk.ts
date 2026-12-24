@@ -36,7 +36,7 @@ export const KVKK_TEXT: KvkkText = {
       heading: '2. İşlenen kişisel veriler',
       body:
         'Kimlik (ad soyad), iletişim (cep telefonu, teslimat adresi ve mahalle), müşteri işlem ' +
-        '(sipariş içeriği, tutarlar, ödeme yöntemi, sipariş notu, puan ve yorumlar, cüzdan hareketleri) ' +
+        '(sipariş içeriği, tutarlar, ödeme yöntemi, sipariş notu, ÜFFpara puan hareketleri ve yorumlar) ' +
         've işlem güvenliği (hesap şifresinin geri döndürülemez özeti, oturum kayıtları) verileriniz işlenir.',
     },
     {
@@ -44,7 +44,7 @@ export const KVKK_TEXT: KvkkText = {
       body:
         'Hesabınızı oluşturmak ve yönetmek; siparişinizi restorana iletmek, hazırlanmasını ve size ' +
         'teslim edilmesini sağlamak; sipariş durumu hakkında bilgi vermek; restoran ve kuryenin sizinle ' +
-        'iletişime geçebilmesi; puan, cüzdan ve kampanya hizmetlerini sunmak; şikâyet ve talepleri ' +
+        'iletişime geçebilmesi; ÜFFpara puan ve kampanya hizmetlerini sunmak; şikâyet ve talepleri ' +
         'yanıtlamak; hizmet güvenliğini sağlamak ve kötüye kullanımı önlemek; yasal yükümlülükleri yerine getirmek.',
     },
     {

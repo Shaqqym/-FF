@@ -180,7 +180,7 @@ export function CartScreen({
   useEffect(() => {
     if (!customer) return;
     api
-      .wallet()
+      .points()
       .then((w) => setPointsBalance(w.balance))
       .catch(() => undefined);
   }, [customer]);
@@ -428,7 +428,7 @@ export function CartScreen({
               <Check checked={usePoints} />
               <View style={{ flex: 1 }}>
                 <Text style={{ fontWeight: '700' }}>
-                  👛 {POINTS_NAME} kullan ({pointsBalance} {POINTS_NAME})
+                  ⭐ {POINTS_NAME} kullan ({pointsBalance} {POINTS_NAME})
                 </Text>
                 <Text style={ui.muted}>
                   {pointsBalance >= MIN_POINTS_TO_SPEND
@@ -486,7 +486,7 @@ export function CartScreen({
           )}
           {t.campaign ? <Row label={`🏷️ ${t.campaign.campaign.title}`} value={`−${formatTRY(t.campaign.discount)}`} green /> : null}
           <PlatformRows t={t} />
-          {t.points ? <Row label={`👛 ${t.points} ${POINTS_NAME}`} value={`−${formatTRY(pointsToKurus(t.points))}`} green /> : null}
+          {t.points ? <Row label={`⭐ ${t.points} ${POINTS_NAME}`} value={`−${formatTRY(pointsToKurus(t.points))}`} green /> : null}
           <Row label="Toplam" value={formatTRY(t.total)} bold />
         </View>
 
@@ -637,7 +637,7 @@ export function PaymentScreen({
       setPhone((p) => p || saved?.phone || '');
     });
     if (cart.restaurant) api.restaurant(cart.restaurant.id).then(setDetail, () => undefined);
-    if (draft.usePoints) api.wallet().then((w) => setPointsBalance(w.balance), () => undefined);
+    if (draft.usePoints) api.points().then((w) => setPointsBalance(w.balance), () => undefined);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -719,7 +719,7 @@ export function PaymentScreen({
           {t.waived ? <Row label={`🛵 ${FREE_DELIVERY_CAMPAIGN_TITLE}`} value={`−${formatTRY(t.waived)}`} green /> : null}
           {t.campaign ? <Row label={`🏷️ ${t.campaign.campaign.title}`} value={`−${formatTRY(t.campaign.discount)}`} green /> : null}
           <PlatformRows t={t} />
-          {t.points ? <Row label={`👛 ${t.points} ${POINTS_NAME}`} value={`−${formatTRY(pointsToKurus(t.points))}`} green /> : null}
+          {t.points ? <Row label={`⭐ ${t.points} ${POINTS_NAME}`} value={`−${formatTRY(pointsToKurus(t.points))}`} green /> : null}
           <Row label={online ? 'Kartla ödenecek' : 'Kapıda ödenecek'} value={formatTRY(t.total)} bold />
           <LinkButton label="Sepeti düzenle" onPress={onBack} />
         </View>
@@ -762,7 +762,7 @@ export function PaymentScreen({
           {online ? (
             <Text style={ui.muted}>
               Kart bilgilerin ÜFF'ye gelmez; iyzico'nun güvenli sayfasında ödersin. Sipariş ödeme alınınca restorana
-              iletilir. İptal olursa iadeyi kartına ya da ÜFF Cüzdan'a almayı seçebilirsin.
+              iletilir. İptal olursa ödediğin tutar kartına iade edilir.
               {sandbox ? ' (TEST ortamı: gerçek para çekilmez.)' : ''}
             </Text>
           ) : null}

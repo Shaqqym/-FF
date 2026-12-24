@@ -15,7 +15,7 @@ import {
   type GameType,
   type ReviewDto,
   type ReviewInput,
-  type WalletDto,
+  type PointsDto,
 } from '@uff/shared';
 import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -29,12 +29,12 @@ import {
   type GameRow,
 } from './games.js';
 
-/** Müşteri: cüzdan, sipariş sonrası oyun ve değerlendirme. */
+/** Müşteri: ÜFFpara puanları, sipariş sonrası oyun ve değerlendirme. */
 @Injectable()
 export class CustomerGrowthService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async wallet(userId: string): Promise<WalletDto> {
+  async points(userId: string): Promise<PointsDto> {
     const [user, entries] = await Promise.all([
       this.prisma.user.findUnique({
         where: { id: userId },

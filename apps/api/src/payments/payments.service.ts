@@ -9,9 +9,7 @@ import {
   type OnModuleInit,
 } from '@nestjs/common';
 import {
-  kurusToPoints,
   ONLINE_PAYMENT_TIMEOUT_MINUTES,
-  REFUND_CHOICE_HOURS,
   type OrderDto,
   type PaymentConfigDto,
   type SavedCardsResponse,
@@ -404,73 +402,15 @@ export class PaymentsService implements OnModuleInit, OnModuleDestroy {
   }
 
   /**
-   * Restoran ödenmiş siparişi iptal etti/reddetti: müşteriye iadeyi kartına mı
-   * ÜFF Cüzdan'a mı istediği sorulur. REFUND_CHOICE_HOURS içinde seçmezse
-   * zamanlayıcı kartına iade eder.
+   * Her dakika: süresi dolan ödemeleri kapatır. Eskiden iade tercihi (kart/cüzdan)
+   * bekleyen siparişler (REFUND_PENDING) beklemeden karta iade edilir; cüzdan kaldırıldı.
    */
-  async askRefundChoice(orderId: string): Promise<OrderDto> {
-    await this.prisma.order.updateMany({
-      where: { id: orderId, paymentStatus: 'PAID', status: { in: ['CANCELLED', 'REJECTED'] } },
-      data: {
-        paymentStatus: 'REFUND_PENDING',
-        refundChoiceUntil: new Date(Date.now() + REFUND_CHOICE_HOURS * 60 * 60_000),
-      },
-    });
-    return this.reload(orderId);
-  }
-
-  /**
-   * İadeyi karta değil ÜFF Cüzdan'a yapar: ödenen tutar kadar ÜFFpara
-   * (1 ÜFFpara = POINT_VALUE_KURUS). Para ÜFF hesabında kalır, karta iade yapılmaz.
-   */
-  async refundToWallet(orderId: string, customerId: string): Promise<OrderDto> {
-    const done = await this.prisma.$transaction(async (tx) => {
-      const order = await tx.order.findUnique({
-        where: { id: orderId },
-        select: { total: true, customerId: true },
-      });
-      if (!order || order.customerId !== customerId) return false;
-      const { count } = await tx.order.updateMany({
-        where: {
-          id: orderId,
-          paymentStatus: { in: ['PAID', 'REFUND_PENDING'] },
-          status: { in: ['CANCELLED', 'REJECTED'] },
-        },
-        data: {
-          paymentStatus: 'WALLET_REFUNDED',
-          refundedAt: new Date(),
-          refundChoiceUntil: null,
-          paymentError: null,
-        },
-      });
-      if (!count) return false;
-      const points = kurusToPoints(order.total);
-      await tx.user.update({
-        where: { id: customerId },
-        data: { pointsBalance: { increment: points } },
-      });
-      await tx.pointTransaction.create({
-        data: { userId: customerId, amount: points, reason: 'REFUND_TO_WALLET', orderId },
-      });
-      return true;
-    });
-    if (!done) {
-      const current = await this.reload(orderId);
-      if (current.paymentStatus === 'WALLET_REFUNDED' || current.paymentStatus === 'REFUNDED')
-        return current;
-      throw new BadRequestException('Bu siparişin iadesi cüzdana aktarılamadı');
-    }
-    this.logger.log(`İade cüzdana aktarıldı: sipariş ${orderId}`);
-    return this.reload(orderId);
-  }
-
-  /** Her dakika: süresi dolan ödemeleri kapatır, iade tercihi yapılmayanları karta iade eder. */
   async tick() {
     if (this.running || !this.provider.configured) return;
     this.running = true;
     try {
       const pending = await this.prisma.order.findMany({
-        where: { paymentStatus: 'REFUND_PENDING', refundChoiceUntil: { lt: new Date() } },
+        where: { paymentStatus: 'REFUND_PENDING' },
         select: { id: true },
         take: 20,
       });

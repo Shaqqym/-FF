@@ -24,7 +24,6 @@ import {
   type OrderDto,
   type EarningsReport,
   type OrderStatus,
-  type RefundTarget,
   type ReportPeriod,
   periodRange,
   trDateKey,
@@ -277,7 +276,7 @@ export class OrdersService {
     for (let attempt = 0; !order; attempt++) {
       try {
         order = await this.prisma.$transaction(async (tx) => {
-          // Puanla ödeme: yalnızca girişli müşteri, bakiye en az 100 puan
+          // Puanla indirim: yalnızca girişli müşteri, en az 100 puan
           let pointsUsed = 0;
           if (input.usePoints && customerUserId) {
             const user = await tx.user.findUnique({
@@ -287,14 +286,14 @@ export class OrdersService {
             pointsUsed = usablePoints(user?.pointsBalance ?? 0, payable);
             if (!pointsUsed)
               throw new BadRequestException(
-                'Puanla ödemek için cüzdanında en az 100 puan olmalı',
+                'ÜFFpara ile indirim için en az 100 puanın olmalı',
               );
             const { count } = await tx.user.updateMany({
               where: { id: customerUserId, pointsBalance: { gte: pointsUsed } },
               data: { pointsBalance: { decrement: pointsUsed } },
             });
             if (!count)
-              throw new BadRequestException('Puan bakiyen değişti, tekrar dene');
+              throw new BadRequestException('Puanların değişti, tekrar dene');
           }
           for (const line of packageLines) {
             const { count } = await tx.surprisePackage.updateMany({
@@ -398,14 +397,10 @@ export class OrdersService {
 
   /**
    * Müşteri siparişini ilk CUSTOMER_CANCEL_WINDOW_MINUTES dakika içinde iptal
-   * eder (kurye yola çıkmadıysa). Online ödenmişse iade kartına ya da
-   * müşterinin seçimiyle ÜFF Cüzdan'a yapılır.
+   * eder (kurye yola çıkmadıysa). Online ödenmişse iade her zaman ödemenin
+   * yapıldığı karta yapılır (cüzdana iade yok: ödeme kuruluşu kuralı).
    */
-  async cancelByCustomer(
-    id: string,
-    customerId: string,
-    refundTo: RefundTarget = 'CARD',
-  ): Promise<OrderDto> {
+  async cancelByCustomer(id: string, customerId: string): Promise<OrderDto> {
     const current = await this.prisma.order.findUnique({
       where: { id },
       select: { status: true, customerId: true, paymentStatus: true, createdAt: true },
@@ -448,16 +443,15 @@ export class OrdersService {
       );
     let dto = await this.get(id);
     this.gateway.emitStatusChanged(dto.id, dto.restaurant.id, dto.status);
-    if (dto.paymentStatus === 'PAID')
-      dto =
-        refundTo === 'WALLET'
-          ? await this.payments.refundToWallet(id, customerId)
-          : await this.payments.refund(id);
+    if (dto.paymentStatus === 'PAID') dto = await this.payments.refund(id);
     return dto;
   }
 
-  /** Restoran iptal ettiyse müşteri iadesini kartına mı cüzdana mı istediğini seçer */
-  async chooseRefund(id: string, customerId: string, refundTo: RefundTarget): Promise<OrderDto> {
+  /**
+   * Eski uygulamalar için: iade tercihi bekleyen (REFUND_PENDING) siparişi
+   * hemen karta iade eder. "Cüzdan" seçilse de iade karta yapılır.
+   */
+  async chooseRefund(id: string, customerId: string): Promise<OrderDto> {
     const order = await this.prisma.order.findUnique({
       where: { id },
       select: { customerId: true, paymentStatus: true },
@@ -466,9 +460,7 @@ export class OrdersService {
       throw new NotFoundException('Sipariş bulunamadı');
     if (order.paymentStatus !== 'REFUND_PENDING')
       throw new BadRequestException('Bu siparişin iadesi zaten yapıldı');
-    return refundTo === 'WALLET'
-      ? this.payments.refundToWallet(id, customerId)
-      : this.payments.refund(id);
+    return this.payments.refund(id);
   }
 
   /**
@@ -615,13 +607,12 @@ export class OrdersService {
 
     let dto = await this.get(id);
     this.gateway.emitStatusChanged(dto.id, dto.restaurant.id, dto.status);
-    // Online ödenmiş sipariş iptal/ret edildiyse müşteriye iade tercihi sorulur
-    // (kart ya da ÜFF Cüzdan); süresinde seçmezse kartına iade edilir.
+    // Online ödenmiş sipariş iptal/ret edildiyse ödeme hemen karta iade edilir
     if (
       (status === 'CANCELLED' || status === 'REJECTED') &&
       dto.paymentStatus === 'PAID'
     )
-      dto = await this.payments.askRefundChoice(id);
+      dto = await this.payments.refund(id);
     // Davetle gelen müşterinin ilk uygun siparişi: davet edene ödül (bir kez)
     if (status === 'DELIVERED') {
       await this.referral.rewardIfEligible(id);
@@ -649,8 +640,8 @@ export class OrdersService {
       msg = {
         title: dto.status === 'REJECTED' ? '😔 Sipariş reddedildi' : '❌ Sipariş iptal edildi',
         body:
-          dto.paymentStatus === 'REFUND_PENDING'
-            ? `${name} siparişini karşılayamadı. İadeni kartına mı ÜFF Cüzdan'a mı istersin? Seçmek için dokun.`
+          dto.paymentStatus === 'REFUNDED'
+            ? `${name} siparişini karşılayamadı. Ödediğin tutar kartına iade edildi.`
             : `${name} siparişini karşılayamadı.`,
       };
     if (!msg) return;

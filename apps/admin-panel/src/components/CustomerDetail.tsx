@@ -74,7 +74,7 @@ export function CustomerDetail() {
               <strong>{ago(c.lastOrderAt)}</strong>
             </div>
             <div className="kpi">
-              <span>Puan (cüzdan)</span>
+              <span>ÜFFpara puanı</span>
               <strong>{c.pointsBalance}</strong>
             </div>
           </div>

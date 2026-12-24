@@ -214,11 +214,17 @@ export const LEGAL_PAGES: LegalPage[] = [
       {
         heading: 'İade nasıl yapılır?',
         body:
-          'Online kartla ödenen siparişlerde iadeyi ödemenin yapıldığı karta ya da, tercih ederseniz, ' +
-          'ÜFF Cüzdan’a ÜFFpara olarak (1 ÜFFpara = 1 TL, hemen) alabilirsiniz. Tercih 12 saat içinde ' +
-          'yapılmazsa iade karta yapılır. Karta iade tutarının hesabınıza yansıma süresi bankanıza ' +
-          'bağlı olarak 2-10 iş günüdür. Kapıda nakit ödenen siparişlerde iade, restoran tarafından ' +
-          'nakit veya banka havalesiyle yapılır. ÜFFpara ile ödenen kısım cüzdanınıza geri yüklenir.',
+          'Online kartla ödenen siparişlerin iadesi her zaman ödemenin yapıldığı karta yapılır. ' +
+          'İade tutarının hesabınıza yansıma süresi bankanıza bağlı olarak 2-10 iş günüdür. Kapıda ' +
+          'nakit ödenen siparişlerde iade, restoran tarafından nakit veya banka havalesiyle yapılır. ' +
+          'Siparişte ÜFFpara puanıyla indirim kullandıysanız, kullanılan puanlar hesabınıza geri yüklenir.',
+      },
+      {
+        heading: 'ÜFFpara puanları',
+        body:
+          'ÜFFpara; oyun, arkadaş daveti ve ÜFF kampanyalarıyla kazanılan bir ödül puanıdır. Satın ' +
+          'alınamaz, hesaba para yüklenemez, nakde çevrilemez ve başkasına aktarılamaz; yalnızca ÜFF ' +
+          'siparişlerinde indirim olarak kullanılır. ÜFF’te para yüklenen veya para saklanan bir hesap yoktur.',
       },
     ],
   },
@@ -239,7 +245,7 @@ export const LEGAL_PAGES: LegalPage[] = [
         heading: '2. Toplanan bilgiler',
         body:
           'Hesap oluştururken ve sipariş verirken paylaştığınız ad soyad, telefon, e-posta, teslimat adresi; ' +
-          'sipariş içeriği, tutarlar ve ödeme yöntemi; puan, yorum ve cüzdan hareketleri; güvenlik için ' +
+          'sipariş içeriği, tutarlar ve ödeme yöntemi; ÜFFpara puan hareketleri ve yorumlar; güvenlik için ' +
           'oturum kayıtları toplanır.',
       },
       {
@@ -361,7 +367,7 @@ export const LEGAL_PAGES: LegalPage[] = [
         body:
           'Silinenler: adınız, telefonunuz, e-postanız, şifreniz, kayıtlı adresleriniz, ödeme ' +
           'kuruluşunda saklanan kartlarınız, bildirim kayıtlarınız, giriş geçmişiniz, destek ' +
-          'talepleriniz ve ÜFF Cüzdan bakiyeniz.\n\n' +
+          'talepleriniz ve ÜFFpara puanlarınız.\n\n' +
           'Saklananlar: geçmiş siparişlerin tutar, tarih ve restoran bilgileri, vergi ve ticaret ' +
           'mevzuatının öngördüğü süre (en fazla 10 yıl) boyunca, sizinle ilişkilendirilebilecek ' +
           'kişisel bilgiler (ad, telefon, adres, not) çıkarılarak saklanır.\n\n' +
